@@ -434,19 +434,47 @@ document.addEventListener('DOMContentLoaded', () => {
   };
 
   // Betriebsurlaub: first/last closed day (inclusive, YYYY-MM-DD) come from
-  // data-from / data-to on #closureNotice (the popup) in index.html. Until the last
-  // closed day is over, the popup is shown on every visit (OK / Escape / a click on the
-  // backdrop closes it for that page view - nothing is stored), the note in the
-  // reservation section is shown, and the form refuses those days (see validateDate).
-  // The form stays usable; picking a closed day shows the red #closureWarning and is refused.
-  // No such element -> nothing happens.
+  // data-from / data-to on #closureNotice (the popup) in index.html. Empty -> off.
+  // Until the last closed day is over, the popup is shown on every visit (OK / Escape /
+  // a click on the backdrop closes it for that page view - nothing is stored), the note
+  // in the reservation section is shown, and the form refuses those days (see validateDate).
+  // All texts are generated from the two dates: [data-closure-range] gets
+  // "vom 25. bis 30. November" ([data-capitalize] -> "Vom ..."), [data-closure-reopen]
+  // gets the first open day after the closure, e.g. "Mittwoch, 2. Dezember" (Tuesday is Ruhetag).
   const closureNotice = document.getElementById('closureNotice');
   const closureFrom = closureNotice ? closureNotice.dataset.from || '' : '';
   const closureTo = closureNotice ? closureNotice.dataset.to || '' : '';
   const closureWarning = document.getElementById('closureWarning');
-  const closureActive = Boolean(closureFrom && closureTo) && todayStr() <= closureTo;
-  const dayMonth = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+  const closureActive = isoDate.test(closureFrom) && isoDate.test(closureTo) &&
+    closureFrom <= closureTo && todayStr() <= closureTo;
+  const localDate = (iso) => new Date(iso + 'T00:00:00');
+  const fmtDay = (d, opts) => d.toLocaleDateString('de-DE', opts).replace(/ /g, '\u00a0');
+  const closureRangeText = () => {
+    const from = localDate(closureFrom);
+    const to = localDate(closureTo);
+    if (closureFrom === closureTo) return `am ${fmtDay(to, {day: 'numeric', month: 'long'})}`;
+    const longOpts = {day: 'numeric', month: 'long'};
+    if (from.getFullYear() !== to.getFullYear()) {
+      const withYear = {...longOpts, year: 'numeric'};
+      return `vom ${fmtDay(from, withYear)} bis ${fmtDay(to, withYear)}`;
+    }
+    const fromText = from.getMonth() !== to.getMonth() ? fmtDay(from, longOpts) : `${from.getDate()}.`;
+    return `vom ${fromText} bis ${fmtDay(to, longOpts)}`;
+  };
+  const closureReopenText = () => {
+    const d = localDate(closureTo);
+    do { d.setDate(d.getDate() + 1); } while (d.getDay() === 2); // skip the Tuesday Ruhetag
+    return fmtDay(d, {weekday: 'long', day: 'numeric', month: 'long'});
+  };
   if (closureActive) {
+    const range = closureRangeText();
+    document.querySelectorAll('[data-closure-range]').forEach((el) => {
+      el.textContent = 'capitalize' in el.dataset ? range[0].toUpperCase() + range.slice(1) : range;
+    });
+    const reopen = closureReopenText();
+    document.querySelectorAll('[data-closure-reopen]').forEach((el) => { el.textContent = reopen; });
+
     const closeClosureNotice = () => { closureNotice.hidden = true; };
     document.querySelectorAll('[data-closure-note]').forEach((el) => { el.hidden = false; });
     closureNotice.hidden = false;
@@ -475,7 +503,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const inClosure = closureActive && dateInput.value >= closureFrom && dateInput.value <= closureTo;
     if (closureWarning) closureWarning.hidden = !inClosure;
     if (inClosure) {
-      dateInput.setCustomValidity(`Vom ${dayMonth(closureFrom)} bis ${dayMonth(closureTo)} sind wir im Betriebsurlaub. Bitte wählen Sie einen anderen Tag.`);
+      const range = closureRangeText();
+      dateInput.setCustomValidity(`${range[0].toUpperCase() + range.slice(1)} sind wir im Betriebsurlaub. Bitte wählen Sie einen anderen Tag.`);
       return;
     }
     const day = new Date(dateInput.value + 'T00:00:00').getDay();
