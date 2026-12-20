@@ -1,20 +1,21 @@
-// Demo-Start: der eine QR-Code für alle Tische (druckbar als Tischaufsteller) + Links zu den Tablets.
+// Demo-Start: ein QR-Aufsteller je Tisch (druckbar) + Links zu den Tablets.
+// Der QR-Code enthält die Tischnummer, damit das Personal weiß, wohin es die Bestellung bringt.
 
 import QRCode from 'qrcode';
+import {TABLES} from '../../lib/order/tables.js';
 import {resetDemo} from './store.js';
 
-const COPIES_PRINTED = 6; // ein A4-Blatt voller Tischaufsteller
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 
-const url = `${location.origin}/bestellen.html`;
-QRCode.toString(url, {type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: {dark: '#1f3529', light: '#ffffff'}})
-  .then((svg) => {
-    const card = (i) => `
-      <a class="t-card${i ? ' print-only' : ''}" href="bestellen.html" target="_blank" rel="noopener">
-        <span class="t-num">Hier bestellen</span>
-        <span class="t-qr">${svg}</span>
-        <span class="t-cta">Scannen, bestellen, bezahlen.<br>Mit Ihrer Abholnummer holen Sie alles an der Theke ab.</span>
-      </a>`;
-    document.getElementById('grid').innerHTML = Array.from({length: COPIES_PRINTED}, (_, i) => card(i)).join('');
+Promise.all(TABLES.map((t) => QRCode.toString(`${location.origin}/bestellen.html?t=${encodeURIComponent(t)}`,
+  {type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: {dark: '#1f3529', light: '#ffffff'}})))
+  .then((svgs) => {
+    document.getElementById('grid').innerHTML = TABLES.map((t, i) => `
+      <a class="t-card" href="bestellen.html?t=${encodeURIComponent(t)}" target="_blank" rel="noopener">
+        <span class="t-num">Tisch ${esc(t)}</span>
+        <span class="t-qr">${svgs[i]}</span>
+        <span class="t-cta">Scannen, bestellen, bezahlen.<br>Wir bringen alles an Ihren Tisch.</span>
+      </a>`).join('');
   });
 
 document.getElementById('resetBtn').addEventListener('click', () => {

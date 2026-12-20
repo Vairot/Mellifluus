@@ -9,7 +9,7 @@ const KEY = 'mellifluus-qr-demo-v1';
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(KEY) : null;
 const listeners = new Set();
 
-// Abholnummern starten jeden Tag neu bei FIRST_NUMBER (Abstand zu Nummern der Kasse, falls es dort welche gibt).
+// Bestellnummern starten jeden Tag neu bei FIRST_NUMBER (Abstand zu Nummern der Kasse, falls es dort welche gibt).
 export const FIRST_NUMBER = 101;
 
 const empty = () => ({orders: [], soldOut: [], counter: {day: '', n: FIRST_NUMBER - 1}});
@@ -51,7 +51,7 @@ export const getState = read;
 const today = () => new Date().toLocaleDateString('sv-SE'); // JJJJ-MM-TT, lokale Zeit
 
 // priced = Ergebnis von priceCart(); payment = {method, ref}
-export function createOrder({priced, payment}) {
+export function createOrder({priced, payment, table}) {
   const data = read();
   if (data.counter.day !== today()) data.counter = {day: today(), n: FIRST_NUMBER - 1};
   data.counter.n += 1;
@@ -60,7 +60,8 @@ export function createOrder({priced, payment}) {
   const now = Date.now();
   const order = {
     id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-    number: data.counter.n, // persönliche Abholnummer
+    number: data.counter.n, // persönliche Bestellnummer des Gastes
+    table, // wohin das Personal die Bestellung bringt
     createdAt: now,
     paidAt: now,
     payment: {...payment, test: true},
@@ -69,7 +70,7 @@ export function createOrder({priced, payment}) {
     vat: priced.vat,
     stations, // { kitchen: 'neu' | 'in-arbeit' | 'fertig', bar: ... }
     times: {},
-    pickedUp: false,
+    served: false,
   };
   data.orders.push(order);
   write(data);
@@ -85,13 +86,13 @@ export function setStationStatus(orderId, station, status) {
   write(data);
 }
 
-// An der Theke übergeben: verschwindet vom Abhol-Bildschirm.
-export function setPickedUp(orderId, pickedUp) {
+// Am Tisch serviert: verschwindet aus der Liste "Fertig, noch nicht serviert".
+export function setServed(orderId, served) {
   const data = read();
   const order = data.orders.find((o) => o.id === orderId);
   if (!order) return;
-  order.pickedUp = pickedUp;
-  order.times.pickedUp = pickedUp ? Date.now() : undefined;
+  order.served = served;
+  order.times.served = served ? Date.now() : undefined;
   write(data);
 }
 

@@ -14,13 +14,12 @@ await build({
   target: ['es2020'],
 }).catch(() => process.exit(1));
 
-// --- 1b. QR-Bestellung (Prototyp): Bestellseite, Küchen-/Bar-Tablet, Abhol-Bildschirm, QR-Code ---
+// --- 1b. QR-Bestellung (Prototyp): Bestellseite, Küchen-/Bar-Tablet, QR-Aufsteller je Tisch --------
 await build({
   entryPoints: {
     bestellen: 'js/order/guest-source.js',
     station: 'js/order/station-source.js',
     qr: 'js/order/qr-source.js',
-    abholung: 'js/order/abholung-source.js',
   },
   bundle: true,
   minify: true,

@@ -38,7 +38,7 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 }
 .o-brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-family: var(--font-heading); font-size: 1.2rem; }
 .o-brand img { border-radius: 50%; }
-.o-table { font-weight: 700; background: var(--gold); color: var(--green-dark); padding: 4px 12px; border-radius: 999px; }
+.o-table { font-weight: 700; background: var(--gold); color: var(--green-dark); padding: 6px 14px; border: 0; border-radius: 999px; cursor: pointer; }
 .o-demo-bar { margin: 0; padding: 6px 16px; background: #fff3d6; color: var(--gold-deep); font-size: .85rem; text-align: center; }
 .o-main { max-width: 640px; margin: 0 auto; padding: 8px 16px 24px; }
 
@@ -180,7 +180,7 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-open, .s-done { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; align-items: start; }
 .s-ticket { display: flex; flex-direction: column; gap: 10px; padding: 16px; background: #fff; border-radius: 14px; border-top: 8px solid var(--gold); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
 .s-ticket-in-arbeit { border-top-color: var(--green-light); }
-.s-ticket-fertig { border-top-color: var(--ok); opacity: .75; }
+.s-ticket-fertig { border-top-color: var(--ok); }
 .s-late { border-top-color: var(--closed); }
 .s-late .s-meta { color: var(--closed); font-weight: 700; }
 .s-ticket header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -211,7 +211,7 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .t-note { background: #fff3d6; color: var(--gold-deep); padding: 12px 14px; border-radius: 10px; }
 .t-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
 .t-tools input { width: 70px; padding: 8px; border: 1px solid #cdbf9f; border-radius: 8px; margin-left: 6px; }
-.t-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 300px)); gap: 16px; }
+.t-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
 .t-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: var(--text-dark); break-inside: avoid; }
 .t-qr svg { width: 160px; height: 160px; display: block; }
 .t-num { font-family: var(--font-heading); font-size: 1.4rem; font-weight: 700; color: var(--green-dark); }
@@ -238,21 +238,11 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-row .s-btn { flex: 1; }
 .s-btn:disabled { opacity: .4; cursor: not-allowed; }
 
-/* ------------------------------------------------------------ Abhol-Bildschirm */
-.pickup-body { margin: 0; min-height: 100vh; background: var(--green-dark); color: #fff; display: flex; flex-direction: column; }
-.p-board { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
-.p-col { padding: 32px 40px; }
-.p-col + .p-col { border-left: 2px solid rgba(255, 255, 255, .15); }
-.p-col h1 { margin: 0 0 24px; font-size: clamp(1.6rem, 3vw, 2.6rem); color: var(--gold); }
-.p-col-ready h1 { color: #9fe0b0; }
-.p-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 16px; }
-.p-list li { font-family: var(--font-heading); font-weight: 700; font-size: clamp(2.4rem, 6vw, 5rem); line-height: 1; min-width: 2.6em; text-align: center; padding: 12px 8px; border-radius: 16px; background: rgba(255, 255, 255, .08); }
-.p-col-ready .p-list li { background: #2f7a45; }
-.p-list li.p-new { animation: o-pulse 1s ease-in-out 4; }
-.p-foot { margin: 0; padding: 10px; text-align: center; color: rgba(255, 255, 255, .5); font-size: .85rem; }
 
-.print-only { display: none; }
-@media print {
-  .print-only { display: flex; }
-  .t-grid { grid-template-columns: repeat(2, 1fr); }
-}
+
+/* ------------------------------------------------------------ Tischwahl */
+.o-tables { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 8px; }
+.o-table-btn { min-height: 56px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-size: 1.3rem; font-weight: 700; cursor: pointer; }
+.o-table-btn.active { background: var(--green); border-color: var(--green); color: #fff; }
+.o-place { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.o-link { background: none; border: 0; padding: 6px; color: var(--green); font-weight: 700; text-decoration: underline; cursor: pointer; }

@@ -1,10 +1,12 @@
-// Bestellseite für Gäste: bestellen.html (ein QR-Code für alle Tische, keine Tischnummern).
-// Ablauf: Karte -> Warenkorb -> (Test-)Zahlung -> persönliche Abholnummer -> Bestellung geht an
-// Küche/Bar -> Live-Status, Hinweis "Bitte abholen" + Beleg.
+// Bestellseite für Gäste: bestellen.html?t=<Tisch> (jeder Tisch hat einen eigenen QR-Aufsteller).
+// Ablauf: Karte -> Warenkorb -> (Test-)Zahlung -> persönliche Bestellnummer -> Bestellung geht an
+// Küche/Bar -> Personal bringt alles an den Tisch. Live-Status + Beleg auf dem Handy.
+// Ohne ?t= (oder wenn der Gast den Platz wechselt) wählt der Gast seinen Tisch selbst.
 
 import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
 import {subscribe, getState, createOrder} from './store.js';
+import {TABLES, isTable} from '../../lib/order/tables.js';
 import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc} from './shared.js';
 
 const params = new URLSearchParams(location.search);
@@ -18,11 +20,17 @@ const toastEl = document.getElementById('toast');
 const CART_KEY = 'mellifluus-cart';
 const MINE_KEY = 'mellifluus-mine';
 const PENDING_KEY = 'mellifluus-pending';
+const TABLE_KEY = 'mellifluus-table';
 
 // Warenkorb nur für diesen Tab; "meine Bestellungen" bleiben auch nach Neuladen/Schließen erhalten.
 let cart = loadJSON(sessionStorage, CART_KEY, []);
 let mine = loadJSON(localStorage, MINE_KEY, []);
-const announced = new Set(); // Bestellungen, für die "Bitte abholen" schon gemeldet wurde
+const announced = new Set(); // Bestellungen, für die "fertig" schon gemeldet wurde
+
+// Tisch aus dem QR-Code (?t=5) hat Vorrang, sonst der zuletzt gewählte in diesem Tab.
+let table = isTable(params.get('t')) ? params.get('t') : sessionStorage.getItem(TABLE_KEY);
+if (!isTable(table)) table = null;
+if (table) sessionStorage.setItem(TABLE_KEY, table);
 let state = getState();
 let activeCat = CATEGORIES[0].id;
 let view = 'menu';
@@ -76,12 +84,12 @@ function renderMenu() {
 }
 
 function myOrdersHtml() {
-  const orders = state.orders.filter((o) => mine.includes(o.id) && !o.pickedUp);
+  const orders = state.orders.filter((o) => mine.includes(o.id) && !o.served);
   if (!orders.length) return '';
   const rows = orders.slice().reverse().map((o) => `
     <li><button type="button" class="o-mine-row" data-show-order="${o.id}">
-      <span>Abholnummer <strong>${o.number}</strong></span>
-      <span>${isReady(o) ? '<span class="o-status o-status-fertig">Bitte abholen</span>' : o.pickedUp ? 'Abgeholt' : stationSummary(o)}</span>
+      <span>Nr. <strong>${o.number}</strong> · Tisch ${esc(o.table)}</span>
+      <span>${isReady(o) ? '<span class="o-status o-status-fertig">Kommt gleich</span>' : stationSummary(o)}</span>
     </button></li>`).join('');
   return `<section class="o-mine"><h2>Ihre Bestellungen</h2><ul>${rows}</ul></section>`;
 }
@@ -205,7 +213,11 @@ function openCart() {
     ${priced ? `
       <div class="o-total"><span>Gesamt</span><strong>${euro(priced.total)}</strong></div>
       <p class="o-vat">enthält ${priced.vat.map((v) => `${v.rate} % MwSt. ${euro(v.tax)}`).join(', ')}</p>
-      <p class="o-hint">Nach dem Bezahlen bekommen Sie eine Abholnummer. Sobald alles fertig ist, sehen Sie es hier und auf dem Bildschirm an der Theke.</p>
+      <div class="o-place">
+        <span>Ihr Platz: <strong>${table ? `Tisch ${esc(table)}` : 'noch nicht gewählt'}</strong></span>
+        <button type="button" class="o-link" data-pick-table>${table ? 'ändern' : 'Tisch wählen'}</button>
+      </div>
+      <p class="o-hint">Nach dem Bezahlen bekommen Sie Ihre Bestellnummer. Wir bringen alles an Ihren Tisch.</p>
       <button type="button" class="o-btn o-btn-primary o-btn-block" data-go-pay>Weiter zur Zahlung</button>`
     : `<p class="o-error">${esc(sheetForm.dataset.error || 'Bitte prüfen Sie den Warenkorb.')}</p>`}
   `;
@@ -248,6 +260,7 @@ function openPay() {
 }
 
 async function pay() {
+  if (!table) { openTablePicker(true); return; }
   const btn = document.getElementById('payBtn');
   btn.disabled = true;
   btn.textContent = 'Zahlung läuft …';
@@ -261,7 +274,7 @@ async function pay() {
   }
   if (stripeEnabled) {
     try {
-      sessionStorage.setItem(PENDING_KEY, JSON.stringify(cart));
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify({cart, table}));
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -284,7 +297,7 @@ async function pay() {
 }
 
 function finishOrder(priced, payment) {
-  const order = createOrder({priced, payment});
+  const order = createOrder({priced, payment, table});
   mine.push(order.id);
   saveMine();
   cart = [];
@@ -303,8 +316,10 @@ async function handleStripeReturn() {
   }
   if (!sessionId) return;
   history.replaceState(null, '', location.pathname);
-  const pending = loadJSON(sessionStorage, PENDING_KEY, null);
-  if (!pending) return;
+  const saved = loadJSON(sessionStorage, PENDING_KEY, null);
+  if (!saved?.cart) return;
+  const pending = saved.cart;
+  table = isTable(saved.table) ? saved.table : table;
   try {
     const res = await fetch(`/api/checkout?session_id=${encodeURIComponent(sessionId)}`);
     const data = await res.json();
@@ -332,7 +347,7 @@ function showOrder(id) {
   window.scrollTo(0, 0);
 }
 
-const isReady = (o) => !o.pickedUp && Object.values(o.stations).every((st) => st === 'fertig');
+const isReady = (o) => !o.served && Object.values(o.stations).every((st) => st === 'fertig');
 
 function renderOrder(id) {
   const o = state.orders.find((x) => x.id === id);
@@ -344,15 +359,15 @@ function renderOrder(id) {
       <span class="o-step-items">${esc(o.lines.filter((l) => l.station === st).map((l) => `${l.qty}× ${l.name}`).join(', '))}</span>
       <span class="o-status o-status-${s}">${STATUS_TEXT[s]}</span>
     </li>`).join('');
-  const lead = o.pickedUp
-    ? 'Abgeholt. Guten Appetit!'
+  const lead = o.served
+    ? 'Serviert. Guten Appetit!'
     : ready
-      ? 'Alles ist fertig. Bitte holen Sie Ihre Bestellung an der Theke ab.'
-      : 'Ihre Bestellung ist angekommen. Diese Seite aktualisiert sich von selbst und meldet sich, wenn alles fertig ist.';
+      ? `Alles ist fertig und kommt gleich an Tisch ${esc(o.table)}.`
+      : `Wir bringen Ihre Bestellung an Tisch ${esc(o.table)}. Diese Seite aktualisiert sich von selbst.`;
   app.innerHTML = `
     <section class="o-confirm${ready ? ' o-confirm-ready' : ''}">
-      <p class="o-confirm-kicker">${ready ? 'Bitte abholen' : 'Bezahlt · Ihre Abholnummer'}</p>
-      <p class="o-pickup" aria-label="Abholnummer ${o.number}">${o.number}</p>
+      <p class="o-confirm-kicker">${ready ? 'Fertig · kommt gleich' : 'Bezahlt · Ihre Bestellnummer'}</p>
+      <p class="o-pickup" aria-label="Bestellnummer ${o.number}">${o.number}</p>
       <p>${lead}</p>
       <ul class="o-steps">${steps}</ul>
       <div class="o-confirm-actions">
@@ -363,7 +378,29 @@ function renderOrder(id) {
   cartBar.hidden = true;
 }
 
-// Meldet einmal pro Bestellung, wenn sie abholbereit ist: Vibration (Android) + kurzer Ton.
+// Tischwahl, wenn der QR-Code keinen Tisch mitbringt oder der Gast umgezogen ist.
+function openTablePicker(thenPay) {
+  sheetForm.dataset.mode = 'table';
+  sheetForm.dataset.thenPay = thenPay ? '1' : '';
+  sheetForm.innerHTML = `
+    <div class="o-sheet-head">
+      <h2 id="sheetTitle">Wo sitzen Sie?</h2>
+      <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
+    </div>
+    <p class="o-sheet-desc">Die Nummer steht auf dem QR-Aufsteller an Ihrem Tisch. Wir bringen Ihre Bestellung dorthin.</p>
+    <div class="o-tables">${TABLES.map((t) => `
+      <button type="button" class="o-table-btn${t === table ? ' active' : ''}" data-table="${esc(t)}" aria-pressed="${t === table}">${esc(t)}</button>`).join('')}
+    </div>`;
+  openSheet();
+}
+
+function setTable(t) {
+  table = t;
+  sessionStorage.setItem(TABLE_KEY, t);
+  document.getElementById('tableLabel').textContent = `Tisch ${t}`;
+}
+
+// Meldet einmal pro Bestellung, wenn alles fertig ist: Vibration (Android) + kurzer Ton.
 function announceReady() {
   for (const o of state.orders) {
     if (!mine.includes(o.id) || announced.has(o.id) || !isReady(o)) continue;
@@ -377,7 +414,7 @@ function announceReady() {
       osc.start();
       osc.stop(ctx.currentTime + 0.2);
     } catch { /* Ton ist ohne vorheriges Tippen evtl. blockiert */ }
-    toast(`Nummer ${o.number}: bitte abholen!`);
+    toast(`Nr. ${o.number} ist fertig und kommt gleich an Ihren Tisch.`);
     if (view !== `order:${o.id}`) showOrder(o.id);
   }
 }
@@ -432,7 +469,12 @@ sheetForm.addEventListener('click', (e) => {
     updateItemPrice();
   }
   if (t.dataset.cartQty) changeCartQty(Number(t.dataset.cartQty), Number(t.dataset.delta));
-  if (t.hasAttribute('data-go-pay')) openPay();
+  if (t.hasAttribute('data-go-pay')) { if (table) openPay(); else openTablePicker(true); }
+  if (t.hasAttribute('data-pick-table')) openTablePicker(false);
+  if (t.dataset.table) {
+    setTable(t.dataset.table);
+    if (sheetForm.dataset.thenPay) openPay(); else if (cart.length) openCart(); else closeSheet();
+  }
   if (t.dataset.print) printReceipt(t.dataset.print);
 });
 
@@ -469,6 +511,9 @@ function render() {
 }
 
 {
+  const label = document.getElementById('tableLabel');
+  label.textContent = table ? `Tisch ${table}` : 'Tisch wählen';
+  label.addEventListener('click', () => openTablePicker(false));
   subscribe((s) => {
     state = s;
     // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).

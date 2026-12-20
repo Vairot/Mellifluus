@@ -1,9 +1,10 @@
 # QR-Bestellung am Tisch (Prototyp, Testmodus)
 
-Gäste scannen den QR-Code (derselbe auf allen Tischen), bestellen und bezahlen am Handy und bekommen
-eine **persönliche Abholnummer** (wie im Schnellrestaurant, es gibt keine festen Tischnummern).
-Speisen erscheinen auf dem Küchen-Tablet, Getränke auf dem Bar-Tablet. Ist alles fertig, meldet sich das
-Handy des Gastes und die Nummer erscheint auf dem Abhol-Bildschirm an der Theke. Plan und Hintergründe (TSE, Kosten, Recht):
+Gäste scannen den QR-Aufsteller an ihrem Tisch, bestellen und bezahlen am Handy und bekommen eine
+**persönliche Bestellnummer**. Jeder Aufsteller trägt eine Tischnummer, die im QR-Code steckt
+(`bestellen.html?t=5`); so weiß das Personal, wohin es die Bestellung bringt. Wer umgezogen ist oder einen
+Code ohne Tisch scannt, wählt den Tisch auf der Bestellseite. Speisen erscheinen auf dem Küchen-Tablet,
+Getränke auf dem Bar-Tablet, jeweils mit Tisch und Nummer. Das Personal serviert wie im Restaurant. Plan und Hintergründe (TSE, Kosten, Recht):
 siehe den Plan im Projekt.
 
 **Status: Prototyp.** Keine echten Zahlungen, keine TSE, kein gültiger Kassenbeleg. Nicht für den
@@ -13,14 +14,14 @@ echten Betrieb freigegeben. Die bestehende Website ist unverändert; es gibt nur
 
 | Seite | Wofür |
 | --- | --- |
-| `qr.html` | Demo-Start: der QR-Code (druckbar als Tischaufsteller), Links zu Tablets und Abhol-Bildschirm, Demo zurücksetzen |
-| `bestellen.html` | Bestellseite: Karte, Optionen, Warenkorb, Testzahlung, Abholnummer, Live-Status, Beleg |
-| `station.html?s=kueche` | Küchen-Tablet: nur Speisen, Starten / Fertig / Ausgegeben, Ausverkauft-Schalter, Ton |
+| `qr.html` | Demo-Start: QR-Aufsteller je Tisch (druckbar), Links zu den Tablets, Demo zurücksetzen |
+| `bestellen.html?t=5` | Bestellseite für Tisch 5: Karte, Optionen, Warenkorb, Tischwahl, Testzahlung, Bestellnummer, Live-Status, Beleg |
+| `station.html?s=kueche` | Küchen-Tablet: nur Speisen, Starten / Fertig / Serviert, Ausverkauft-Schalter, Ton |
 | `station.html?s=bar` | Bar-Tablet: nur Getränke |
-| `abholung.html` | Abhol-Bildschirm (Fernseher an der Theke): „In Zubereitung“ und „Bitte abholen“ |
 
-Abholnummern starten jeden Tag bei 101 (`FIRST_NUMBER` in `js/order/store.js`), damit sie sich nicht
-mit Nummern der Kasse überschneiden. „Ausgegeben“ geht erst, wenn Küche und Bar fertig sind.
+Tische stehen in `lib/order/tables.js` (Demo: 1 bis 12). Bestellnummern starten jeden Tag bei 101
+(`FIRST_NUMBER` in `js/order/store.js`), damit sie sich nicht mit Nummern der Kasse überschneiden.
+„Serviert“ geht erst, wenn Küche und Bar fertig sind.
 
 ## Wie es gebaut ist
 
@@ -45,7 +46,7 @@ npm install
 npm run dev          # http://localhost:3000/qr.html
 ```
 
-Küche, Bar und Abhol-Bildschirm in eigenen Fenstern öffnen, dann den QR-Code anklicken und bestellen.
+Küche und Bar in eigenen Fenstern öffnen, dann einen Tisch anklicken und bestellen.
 
 ## Was vor einem echten Einsatz fehlt
 
@@ -53,4 +54,4 @@ Küche, Bar und Abhol-Bildschirm in eigenen Fenstern öffnen, dann den QR-Code a
 2. Stripe-Konto des Cafés (nicht eines Entwicklers), Webhook statt Rückleitungs-Prüfung.
 3. TSE (z. B. fiskaly SIGN DE) und echter Beleg mit TSE-Daten; DSFinV-K-Export; Meldung über ELSTER.
 4. Freigabe durch den Steuerberater; Datenschutzerklärung (Stripe, Supabase, fiskaly) und Impressum ergänzen.
-5. Allergene je Artikel. Klären: Bestellen nur im Café (z. B. QR-Code mit wechselndem Code oder WLAN-Prüfung), damit niemand von zu Hause bestellt.
+5. Allergene je Artikel. Tischnummern im Café festlegen und Aufsteller drucken. Klären, wie Bestellungen von außerhalb verhindert werden (alle sind vorab bezahlt, das Risiko ist klein).
