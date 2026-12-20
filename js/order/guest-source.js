@@ -32,7 +32,13 @@ const announced = new Set(); // Bestellungen, für die "fertig" schon gemeldet w
 
 // Tisch aus dem QR-Code (?t=5) hat Vorrang, sonst der zuletzt gewählte in diesem Tab.
 // In Variante C wählt der Gast immer selbst (ein QR-Code für alle).
-let table = isTable(params.get('t')) ? params.get('t') : sessionStorage.getItem(TABLE_KEY);
+// Ein neuer Scan (anderer ?t= als zuletzt in diesem Tab) setzt den Tisch neu; beim Neuladen derselben Adresse
+// bleibt eine vom Gast geänderte Wahl erhalten.
+const SCANNED_KEY = 'mellifluus-table-scanned';
+const urlTable = isTable(params.get('t')) ? params.get('t') : null;
+const rescanned = urlTable && urlTable !== sessionStorage.getItem(SCANNED_KEY);
+if (urlTable) sessionStorage.setItem(SCANNED_KEY, urlTable);
+let table = rescanned ? urlTable : (sessionStorage.getItem(TABLE_KEY) || urlTable);
 if (!isTable(table)) table = null;
 if (table) sessionStorage.setItem(TABLE_KEY, table);
 let state = getState();
@@ -89,13 +95,15 @@ function renderMenu() {
 
 function myOrdersHtml() {
   const orders = state.orders.filter((o) => mine.includes(o.id) && !o.served);
-  if (!orders.length) return '';
+  const served = state.orders.filter((o) => mine.includes(o.id) && o.served).slice(-5).reverse();
+  const receipts = served.length ? `<p class="o-receipts">Belege: ${served.map((o) => `<button type="button" class="o-link" data-receipt="${o.id}">Nr. ${o.number}</button>`).join('')}</p>` : '';
+  if (!orders.length) return receipts ? `<section class="o-mine">${receipts}</section>` : '';
   const rows = orders.slice().reverse().map((o) => `
     <li><button type="button" class="o-mine-row" data-show-order="${o.id}">
       <span>Nr. <strong>${o.number}</strong>${o.table ? ` · Tisch ${esc(o.table)}` : ''}</span>
       <span>${isReady(o) ? `<span class="o-status o-status-fertig">${modeOf(o.mode).serve ? 'Kommt gleich' : 'Bitte abholen'}</span>` : stationSummary(o)}</span>
     </button></li>`).join('');
-  return `<section class="o-mine"><h2>Ihre Bestellungen</h2><ul>${rows}</ul></section>`;
+  return `<section class="o-mine"><h2>Ihre Bestellungen</h2><ul>${rows}</ul>${receipts}</section>`;
 }
 
 function stationSummary(o) {
@@ -109,7 +117,8 @@ function renderCartBar() {
   cartBar.hidden = count === 0 || view !== 'menu';
   if (!count) return;
   let total = 0;
-  try { total = priceCart(cart).total; } catch { /* veraltete Position, wird im Warenkorb gemeldet */ }
+  const off = new Set(state.soldOut);
+  try { total = priceCart(cart.filter((r) => !off.has(r.id))).total; } catch { /* veraltete Position, wird im Warenkorb gemeldet */ }
   document.getElementById('cartCount').textContent = count;
   document.getElementById('cartTotal').textContent = euro(total);
 }
@@ -167,6 +176,7 @@ function updateItemPrice() {
 }
 
 function addToCart({item, sel, qty, note}) {
+  if (getState().soldOut.includes(item.id)) { toast(`${item.name} ist gerade ausverkauft.`); return; }
   const key = JSON.stringify([item.id, sel, note]);
   const existing = cart.find((r) => JSON.stringify([r.id, r.sel, r.note]) === key);
   if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
@@ -179,6 +189,7 @@ function addToCart({item, sel, qty, note}) {
 // ---------------------------------------------------------------- Warenkorb
 function openCart() {
   let priced;
+  delete sheetForm.dataset.error;
   try {
     priced = priceCart(cart, {soldOut: state.soldOut});
   } catch (err) {
@@ -244,7 +255,8 @@ function changeCartQty(idx, delta) {
 
 // ---------------------------------------------------------------- Zahlung
 function openPay() {
-  const priced = priceCart(cart, {soldOut: state.soldOut});
+  let priced;
+  try { priced = priceCart(cart, {soldOut: getState().soldOut}); } catch { openCart(); return; } // etwas ist inzwischen ausverkauft: Warenkorb zeigt es
   sheetForm.dataset.mode = 'pay';
   sheetForm.innerHTML = `
     <div class="o-sheet-head">
@@ -299,11 +311,16 @@ async function pay() {
   // Simulierte Testzahlung
   const method = new FormData(sheetForm).get('method') || 'karte';
   await new Promise((r) => setTimeout(r, 900));
-  finishOrder(priced, {method, ref: `demo_${Date.now().toString(36)}`});
+  try {
+    finishOrder(priced, {method, ref: `demo_${Date.now().toString(36)}`});
+  } catch (err) { // z. B. während der Zahlung ausverkauft
+    toast(err.message);
+    openCart();
+  }
 }
 
 function finishOrder(priced, payment) {
-  const order = createOrder({priced, payment, table: placeFor(), mode: state.mode});
+  const order = createOrder({priced, payment, table: placeFor(), mode: state.mode, paid: payment.method === 'stripe'});
   mine.push(order.id);
   saveMine();
   cart = [];

@@ -7,14 +7,17 @@ import {STATION_NAMES, esc} from './shared.js';
 import {modeOf} from '../../lib/order/modes.js';
 
 const SLUGS = {kueche: 'kitchen', bar: 'bar'};
-const station = SLUGS[new URLSearchParams(location.search).get('s')];
+const slugParam = new URLSearchParams(location.search).get('s');
+const station = Object.hasOwn(SLUGS, slugParam) ? SLUGS[slugParam] : undefined;
 const board = document.getElementById('board');
 const LATE_MIN = 10; // ab so vielen Minuten wird ein Bon rot markiert
-const DONE_SHOWN = 12;
+const DONE_SHOWN = 24;
+const SOUND_KEY = 'mellifluus-station-sound';
+const UNDO_MIN = 15; // so lange kann „Serviert“ zurückgenommen werden
 
 let state = null;
 let knownIds = null;
-let soundOn = false;
+let soundOn = localStorage.getItem(SOUND_KEY) === '1';
 let audioCtx = null;
 
 function tick() {
@@ -46,7 +49,7 @@ function ticket(o, done) {
   const action = done
     ? `<div class="s-row">
         <button type="button" class="s-btn" data-set="in-arbeit" data-id="${o.id}">Rückgängig</button>
-        <button type="button" class="s-btn s-btn-done" data-served="${o.id}" ${allDone ? '' : 'disabled title="Andere Station ist noch nicht fertig"'}>${m.serve ? 'Serviert' : 'Ausgegeben'}</button>
+        <button type="button" class="s-btn ${allDone ? 's-btn-done' : 's-btn-warn'}" data-served="${o.id}">${allDone ? (m.serve ? 'Serviert' : 'Ausgegeben') : `${m.serve ? 'Serviert' : 'Ausgegeben'} (${others.map((s) => STATION_NAMES[s]).join(', ')} noch offen)`}</button>
       </div>`
     : status === 'neu'
       ? `<button type="button" class="s-btn s-btn-go" data-set="in-arbeit" data-id="${o.id}">Starten</button>`
@@ -68,13 +71,17 @@ function render() {
   const open = mine.filter((o) => o.stations[station] !== 'fertig').sort((a, b) => a.paidAt - b.paidAt);
   // Fertig, aber noch nicht am Tisch.
   const done = mine.filter((o) => o.stations[station] === 'fertig' && !o.served)
-    .sort((a, b) => (a.times[`${station}-fertig`] || 0) - (b.times[`${station}-fertig`] || 0))
-    .slice(0, DONE_SHOWN);
+    .sort((a, b) => (b.times[`${station}-fertig`] || 0) - (a.times[`${station}-fertig`] || 0)); // neueste zuerst
+  const doneAll = done.length;
+  done.length = Math.min(done.length, DONE_SHOWN);
+  const undo = mine.filter((o) => o.served && Date.now() - (o.times.served || 0) < UNDO_MIN * 60000)
+    .sort((a, b) => b.times.served - a.times.served).slice(0, 3);
   board.innerHTML = `
     <section class="s-open" aria-label="Offene Bons">
       ${open.length ? open.map((o) => ticket(o, false)).join('') : '<p class="s-empty">Keine offenen Bestellungen.</p>'}
     </section>
-    ${done.length ? `<h2 class="s-done-title">Fertig, noch nicht serviert / abgeholt</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}`;
+    ${done.length ? `<h2 class="s-done-title">Fertig, noch nicht serviert / abgeholt${doneAll > done.length ? ` (${doneAll - done.length} weitere nicht angezeigt)` : ''}</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}
+    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${o.mode === 'tisch' && o.table ? `Tisch ${esc(o.table)} · ` : ''}Nr. ${o.number}</span><button type="button" class="s-btn" data-unserve="${o.id}">Zurücknehmen</button></div>`).join('')}` : ''}`;
   document.title = `${open.length ? `(${open.length}) ` : ''}${STATION_NAMES[station]} – Mellifluus`;
 }
 
@@ -133,13 +140,17 @@ if (!station) {
     if (b) setStationStatus(b.dataset.id, station, b.dataset.set);
     const p = e.target.closest('button[data-served]');
     if (p) setServed(p.dataset.served, true);
+    const u = e.target.closest('button[data-unserve]');
+    if (u) setServed(u.dataset.unserve, false);
   });
 
   const soundBtn = document.getElementById('soundBtn');
+  if (soundOn) { soundBtn.textContent = 'Ton an'; soundBtn.setAttribute('aria-pressed', 'true'); } // Browser spielt Ton erst nach dem ersten Tippen
   soundBtn.addEventListener('click', () => {
     soundOn = !soundOn;
     soundBtn.textContent = soundOn ? 'Ton an' : 'Ton aus';
     soundBtn.setAttribute('aria-pressed', String(soundOn));
+    localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0');
     if (soundOn) beep(); // Browser erlauben Ton erst nach einem Tippen
   });
 

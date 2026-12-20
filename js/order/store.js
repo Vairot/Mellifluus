@@ -53,8 +53,11 @@ export const getState = read;
 const today = () => new Date().toLocaleDateString('sv-SE'); // JJJJ-MM-TT, lokale Zeit
 
 // priced = Ergebnis von priceCart(); payment = {method, ref}
-export function createOrder({priced, payment, table, mode}) {
+export function createOrder({priced, payment, table, mode, paid = false}) {
   const data = read();
+  // Schon bezahlte Bestellungen (Stripe) werden nie abgelehnt.
+  const gone = paid ? null : priced.lines.find((l) => data.soldOut.includes(l.id));
+  if (gone) throw new Error(`${gone.name} ist gerade ausverkauft.`);
   if (data.counter.day !== today()) data.counter = {day: today(), n: FIRST_NUMBER - 1};
   data.counter.n += 1;
   const stations = {};
@@ -95,7 +98,7 @@ export function setServed(orderId, served) {
   const order = data.orders.find((o) => o.id === orderId);
   if (!order) return;
   order.served = served;
-  order.times.served = served ? Date.now() : undefined;
+  if (served) order.times.served = Date.now(); else delete order.times.served;
   write(data);
 }
 
