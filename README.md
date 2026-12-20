@@ -92,23 +92,24 @@ A popup in the middle of the screen (`#closureNotice` in `index.html`, dimmed ba
 announces a closure, a matching note appears under "Öffnungszeiten" in the reservation section, and the
 form blocks those days.
 
-- **The dates are set once**, as `data-from` / `data-to` on `#closureNotice` (first and last closed
-  day, `YYYY-MM-DD`, inclusive). `js/script-source.js` shows the popup and the note until the last closed
-  day is over — then everything disappears by itself.
+- **Only the two dates are set**, as `data-from` / `data-to` on `#closureNotice` (first and last closed
+  day, `YYYY-MM-DD`, inclusive; both empty = off). `js/script-source.js` shows the popup and the note until
+  the last closed day is over — then everything disappears by itself.
+- **All wording is generated from the dates**: `[data-closure-range]` becomes e.g. "vom 25. bis 30. November"
+  (with the year when the break crosses New Year), `[data-closure-reopen]` the first open day after it,
+  e.g. "Mittwoch, 2. Dezember" (a Tuesday is skipped, as it is the Ruhetag).
 - **The popup appears on every visit/page load.** OK, Escape or a click on the backdrop closes it for that
   page view only; nothing is stored in the browser. The reservation note stays.
 - The cookie banner is shown at the same time and stays on top (higher `z-index`). On phones the popup
   centres in the space above it (`padding-bottom` while `#cookieBanner` exists) so they don't overlap.
 - **The reservation form stays fully usable.** Only the closed days are refused: picking one of them shows a
   red text box under the date/time row (`#closureWarning`, with the vacation dates) and the browser's
-  message "Vom 25.11. bis 30.11. sind wir im Betriebsurlaub …"; the form can't be sent with such a date.
+  message "Vom 25. bis 30. November sind wir im Betriebsurlaub …"; the form can't be sent with such a date.
   All other days (before and after the break) can be booked as usual.
 - This is a browser-side check like the Tuesday rule — there is no backend behind the form that could
   enforce it.
-- **Next closure:** edit the two dates plus the German wording in the popup, the note and the red warning (the text is
-  hand-written, not generated), and double-check the reopening weekday (Tuesday is the Ruhetag). Only
-  `index.html` changes — no JS rebuild needed. After the break the markup can stay or be deleted;
-  without `#closureNotice` the feature does nothing.
+- **Next closure:** set `data-from` / `data-to` in `index.html` and deploy — nothing else to edit, no JS rebuild.
+  After the break, the dates can stay (it is off once they are past) or be cleared.
 
 ## Analytics
 

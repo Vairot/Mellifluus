@@ -13,22 +13,23 @@
 </head>
 <body>
 
-<!-- Betriebsurlaub-Hinweis: Popup in der Bildschirmmitte mit OK-Button, erscheint bei jedem Besuch.
-     data-from / data-to = erster / letzter Urlaubstag (JJJJ-MM-TT, inklusive).
-     Erscheint automatisch bis zum letzten Urlaubstag und blendet sich danach aus. Der Cookie-Banner
-     bleibt darüber sichtbar und bedienbar. Das Reservierungsformular bleibt benutzbar, lehnt aber
-     die Urlaubstage ab und zeigt dann den roten Hinweis #closureWarning (js/script-source.js).
-     Nächstes Mal: Daten + Text hier, die Notiz unter "Öffnungszeiten" und den roten Hinweis im Formular anpassen. -->
-<div class="closure-overlay" id="closureNotice" data-from="2026-11-25" data-to="2026-11-30" hidden>
+<!-- Betriebsurlaub-Hinweis (wiederverwendbar): zum Einschalten nur data-from / data-to setzen,
+     erster / letzter Urlaubstag im Format JJJJ-MM-TT (inklusive), z. B. data-from="2027-07-12" data-to="2027-07-25".
+     Leer = aus. Alle Texte (Popup, Notiz unter "Öffnungszeiten", roter Hinweis im Formular) werden aus diesen
+     Daten erzeugt (js/script-source.js), auch der Tag der Wiedereröffnung (nächster Tag nach dem Urlaub, der
+     kein Dienstag/Ruhetag ist). Nach dem letzten Urlaubstag blendet sich alles automatisch wieder aus.
+     Das Popup erscheint bei jedem Besuch, OK / Escape / Klick daneben schließt es. Der Cookie-Banner bleibt
+     darüber bedienbar. Das Reservierungsformular bleibt benutzbar, lehnt aber die Urlaubstage ab. -->
+<div class="closure-overlay" id="closureNotice" data-from="" data-to="" hidden>
   <div class="closure-card" role="dialog" aria-labelledby="closureTitle">
     <p class="closure-card-title" id="closureTitle">
       <svg class="closure-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="4"></circle>
         <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"></path>
       </svg>
-      <span>Betriebsurlaub vom 25.&nbsp;bis&nbsp;30.&nbsp;November</span>
+      <span>Betriebsurlaub <span data-closure-range></span></span>
     </p>
-    <p class="closure-card-text">Ab Mittwoch, 2.&nbsp;Dezember sind wir wieder für Sie da. In dieser Zeit sind leider keine Reservierungen möglich.</p>
+    <p class="closure-card-text">Ab <span data-closure-reopen></span> sind wir wieder für Sie da. In dieser Zeit sind leider keine Reservierungen möglich.</p>
     <button type="button" class="btn btn-dark" id="closureOkBtn">OK</button>
   </div>
 </div>
@@ -465,7 +466,7 @@
           <span class="reservation-hours-label">Öffnungszeiten</span>
           <span>Mo, Mi, Do 9–18 Uhr · Fr–So 9–19 Uhr</span>
           <span class="reservation-hours-note">Dienstags ist Ruhetag – an diesem Tag sind leider keine Reservierungen möglich.</span>
-          <span class="reservation-hours-note reservation-closure-note" data-closure-note hidden>Vom 25.&nbsp;bis&nbsp;30.&nbsp;November ist Betriebsurlaub – in dieser Zeit sind keine Reservierungen möglich.</span>
+          <span class="reservation-hours-note reservation-closure-note" data-closure-note hidden><span data-closure-range data-capitalize></span> ist Betriebsurlaub – in dieser Zeit sind keine Reservierungen möglich.</span>
         </div>
       </div>
 
@@ -497,7 +498,7 @@
           </label>
         </div>
 
-        <p class="form-closure-warning" id="closureWarning" role="alert" hidden>Vom 25.&nbsp;bis&nbsp;30.&nbsp;November ist Betriebsurlaub – an diesen Tagen sind keine Reservierungen möglich. Bitte wählen Sie einen anderen Tag. Ab Mittwoch, 2.&nbsp;Dezember sind wir wieder für Sie da.</p>
+        <p class="form-closure-warning" id="closureWarning" role="alert" hidden><span data-closure-range data-capitalize></span> ist Betriebsurlaub – an diesen Tagen sind keine Reservierungen möglich. Bitte wählen Sie einen anderen Tag. Ab <span data-closure-reopen></span> sind wir wieder für Sie da.</p>
 
         <label class="field">Nachricht (optional)
           <textarea id="message" name="Nachricht" rows="2" placeholder="Besondere Wünsche, Allergien, Anlass ..."></textarea>
