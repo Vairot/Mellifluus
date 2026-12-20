@@ -10,11 +10,15 @@ Mellifluus/
 ├── danke.html               Thank-you page shown after a reservation is submitted
 ├── datenschutz.html         Privacy policy (Datenschutzerklärung)
 ├── impressum.html           Legal notice (Impressum, § 5 DDG)
+├── api/
+│   └── sanity-rebuild.js    Vercel Function: Sanity webhook → rebuild (see MONATSSPECIAL-SETUP.md)
 ├── css/
-│   └── style.css            All site styling
+│   ├── style.css            All site styling
+│   └── fonts.css            Self-hosted fonts (@font-face)
 ├── js/
 │   └── script.js            Mobile nav, menu tabs, form date validation
 ├── assets/
+│   ├── fonts/                Playfair Display + Karla (.woff2)
 │   ├── images/
 │   │   └── logo/             mellifluus-logo.jpg
 │   └── video/
