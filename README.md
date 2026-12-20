@@ -147,8 +147,8 @@ page's footer, alongside a "Cookie-Einstellungen" button. The consent logic live
   Analytics/Speed Insights actually loaded. Otherwise the map stays a click-to-load placeholder
   (clicking it loads the map for that visit only, independent of the general banner choice) and
   the two Vercel scripts are never injected.
-- Google Fonts are **not** gated (loaded on every page load regardless of consent) — self-hosting
-  them would be the way to close that gap fully; see `datenschutz.html` §7 for how it's disclosed.
+- The fonts (Playfair Display, Karla) are self-hosted: `css/fonts.css` + `assets/fonts/*.woff2`.
+  No page contacts Google for fonts, so they need no consent (see `datenschutz.html` §7).
 
 **Before going live, edit the placeholders:**
 - The controller name/address/email in `datenschutz.html` and `impressum.html` (currently
