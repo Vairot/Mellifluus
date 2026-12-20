@@ -9,6 +9,8 @@ import {subscribe, setMode, resetDemo} from './store.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const qrSvg = (url) => QRCode.toString(url, {type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: {dark: '#1f3529', light: '#ffffff'}});
 const SHARED_COPIES = 4;
+// Kopf jeder Karte: Logo + Name, wie auf der Website.
+const brand = `<span class="t-brand"><img src="assets/images/logo/mellifluus-logo.jpg" alt="" width="34" height="34">Mellifluus</span>`;
 
 let shown = null;
 
@@ -18,9 +20,11 @@ async function renderGrid(mode) {
     const svgs = await Promise.all(TABLES.map((t) => qrSvg(`${location.origin}/bestellen.html?t=${encodeURIComponent(t)}`)));
     grid.innerHTML = TABLES.map((t, i) => `
       <a class="t-card" href="bestellen.html?t=${encodeURIComponent(t)}" target="_blank" rel="noopener">
-        <span class="t-num">Tisch ${esc(t)}</span>
+        ${brand}
+        <span class="t-num"><small>Tisch</small>${esc(t)}</span>
         <span class="t-qr">${svgs[i]}</span>
-        <span class="t-cta">Scannen, bestellen, bezahlen.<br>Wir bringen alles an Ihren Tisch.</span>
+        <span class="t-steps-line">Scannen · Bestellen · Bezahlen</span>
+        <span class="t-cta">Ohne Warteschlange. Wir bringen alles an Ihren Tisch.</span>
       </a>`).join('');
   } else {
     const svg = await qrSvg(`${location.origin}/bestellen.html`);
@@ -29,8 +33,10 @@ async function renderGrid(mode) {
       : 'Scannen, bestellen, bezahlen.<br>Bitte die Tischnummer vom Schild eingeben.';
     grid.innerHTML = Array.from({length: SHARED_COPIES}, (_, i) => `
       <a class="t-card${i ? ' t-copy' : ''}" href="bestellen.html" target="_blank" rel="noopener">
-        <span class="t-num">Hier bestellen</span>
+        ${brand}
+        <span class="t-num t-num-text">Hier bestellen</span>
         <span class="t-qr">${svg}</span>
+        <span class="t-steps-line">Scannen · Bestellen · Bezahlen</span>
         <span class="t-cta">${cta}</span>
       </a>`).join('');
   }

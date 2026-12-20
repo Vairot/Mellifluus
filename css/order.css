@@ -265,3 +265,30 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .t-compare tbody th { color: var(--text-muted); font-weight: 600; width: 18%; }
 .t-copy { display: none; }
 @media print { .t-copy { display: flex; } }
+
+/* ------------------------------------------------------------ QR-Aufsteller (Karte + Druck) */
+.t-brand { display: flex; align-items: center; gap: 8px; font-family: var(--font-heading); font-size: 1.05rem; color: var(--green-dark); }
+.t-brand img { border-radius: 50%; }
+.t-num small { display: block; font-family: var(--font-body); font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-deep); text-align: center; }
+.t-num { text-align: center; line-height: 1.05; }
+.t-steps-line { font-weight: 700; color: var(--green-dark); font-size: .9rem; text-align: center; }
+
+@media print {
+  @page { size: A4 portrait; margin: 8mm; }
+  body.tables-body { background: #fff; }
+  .t-main { max-width: none; padding: 0; }
+  /* 4 Karten (95 × 138 mm, etwa A6) pro A4-Seite, gestrichelte Schnittkante */
+  .t-grid { display: grid; grid-template-columns: repeat(2, 95mm); grid-auto-rows: 138mm; gap: 4mm; justify-content: center; }
+  .t-card {
+    box-sizing: border-box; height: 138mm; padding: 8mm 6mm; justify-content: space-between;
+    border: 1px dashed #999; border-radius: 0; break-inside: avoid; page-break-inside: avoid;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .t-brand { font-size: 13pt; }
+  .t-num { font-size: 44pt; }
+  .t-num small { font-size: 10pt; }
+  .t-num-text { font-size: 26pt; }
+  .t-qr svg { width: 58mm; height: 58mm; }
+  .t-steps-line { font-size: 12pt; }
+  .t-cta { font-size: 10pt; }
+}
