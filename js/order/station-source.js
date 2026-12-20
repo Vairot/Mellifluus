@@ -1,0 +1,145 @@
+// Tablet-Ansicht für Küche oder Bar: station.html?s=kueche | station.html?s=bar
+// Zeigt nur die Positionen dieser Station aus bezahlten Bestellungen, älteste zuerst.
+
+import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
+import {subscribe, setStationStatus, setSoldOut} from './store.js';
+import {STATION_NAMES, esc} from './shared.js';
+
+const SLUGS = {kueche: 'kitchen', bar: 'bar'};
+const station = SLUGS[new URLSearchParams(location.search).get('s')];
+const board = document.getElementById('board');
+const LATE_MIN = 10; // ab so vielen Minuten wird ein Bon rot markiert
+const DONE_SHOWN = 6;
+
+let state = null;
+let knownIds = null;
+let soundOn = false;
+let audioCtx = null;
+
+function tick() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
+  if (state) render();
+}
+
+const minutesSince = (t) => Math.max(0, Math.floor((Date.now() - t) / 60000));
+
+function ticket(o, done) {
+  const status = o.stations[station];
+  const mine = o.lines.filter((l) => l.station === station);
+  const others = Object.keys(o.stations).filter((s) => s !== station);
+  const otherCount = o.lines.filter((l) => l.station !== station).reduce((s, l) => s + l.qty, 0);
+  const mins = minutesSince(o.paidAt);
+  const items = mine.map((l) => `
+    <li><span class="s-qty">${l.qty}×</span> <span class="s-name">${esc(l.name)}</span>
+      ${l.options.length ? `<span class="s-opts">${esc(l.options.map((x) => x.choice).join(' · '))}</span>` : ''}
+      ${l.note ? `<span class="s-note">„${esc(l.note)}“</span>` : ''}</li>`).join('');
+  const other = others.length
+    ? `<p class="s-other">+ ${otherCount} ${otherCount === 1 ? 'Position' : 'Positionen'} von ${others.map((s) => STATION_NAMES[s]).join(', ')}: ${o.stations[others[0]] === 'fertig' ? 'fertig' : 'noch offen'}</p>`
+    : '';
+  const action = done
+    ? `<button type="button" class="s-btn" data-set="in-arbeit" data-id="${o.id}">Rückgängig</button>`
+    : status === 'neu'
+      ? `<button type="button" class="s-btn s-btn-go" data-set="in-arbeit" data-id="${o.id}">Starten</button>`
+      : `<button type="button" class="s-btn s-btn-done" data-set="fertig" data-id="${o.id}">Fertig</button>`;
+  return `
+    <article class="s-ticket s-ticket-${status}${!done && mins >= LATE_MIN ? ' s-late' : ''}">
+      <header>
+        <span class="s-table">Tisch ${o.table}</span>
+        <span class="s-meta">#${o.number} · ${done ? 'fertig' : `${mins} min`}</span>
+      </header>
+      <ul class="s-items">${items}</ul>
+      ${other}
+      ${action}
+    </article>`;
+}
+
+function render() {
+  const mine = state.orders.filter((o) => station in o.stations);
+  const open = mine.filter((o) => o.stations[station] !== 'fertig').sort((a, b) => a.paidAt - b.paidAt);
+  const done = mine.filter((o) => o.stations[station] === 'fertig')
+    .sort((a, b) => (b.times[`${station}-fertig`] || 0) - (a.times[`${station}-fertig`] || 0))
+    .slice(0, DONE_SHOWN);
+  board.innerHTML = `
+    <section class="s-open" aria-label="Offene Bons">
+      ${open.length ? open.map((o) => ticket(o, false)).join('') : '<p class="s-empty">Keine offenen Bestellungen.</p>'}
+    </section>
+    ${done.length ? `<h2 class="s-done-title">Zuletzt fertig</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}`;
+  document.title = `${open.length ? `(${open.length}) ` : ''}${STATION_NAMES[station]} – Mellifluus`;
+}
+
+function beep() {
+  if (!soundOn) return;
+  audioCtx ||= new AudioContext();
+  [0, 0.18].forEach((delay) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.25, audioCtx.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + 0.15);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + delay);
+    osc.stop(audioCtx.currentTime + delay + 0.16);
+  });
+}
+
+function renderSoldOut() {
+  const off = new Set(state.soldOut);
+  const groups = GROUPS.map((g) => {
+    const items = ITEMS.filter((i) => i.group === g.id && i.station === station);
+    if (!items.length) return '';
+    return `<fieldset class="o-fieldset"><legend>${esc(g.name)}</legend>${items.map((i) => `
+      <label class="o-choice"><input type="checkbox" data-soldout="${i.id}" ${off.has(i.id) ? 'checked' : ''}>
+      <span>${esc(i.name)}</span><span class="o-choice-price">${off.has(i.id) ? 'aus' : ''}</span></label>`).join('')}</fieldset>`;
+  }).join('');
+  document.getElementById('soldOutList').innerHTML = groups;
+}
+
+if (!station) {
+  document.getElementById('stationTitle').textContent = 'Station wählen';
+  board.innerHTML = `
+    <div class="s-choose">
+      <a class="s-btn s-btn-big" href="?s=kueche">Küche<br><small>nur Speisen</small></a>
+      <a class="s-btn s-btn-big" href="?s=bar">Bar<br><small>nur Getränke</small></a>
+    </div>`;
+} else {
+  document.getElementById('stationTitle').textContent = `${STATION_NAMES[station]} · ${station === 'kitchen' ? 'nur Speisen' : 'nur Getränke'}`;
+  document.getElementById('stationActions').hidden = false;
+  const other = document.getElementById('otherStation');
+  other.href = `?s=${station === 'kitchen' ? 'bar' : 'kueche'}`;
+  other.textContent = `Zur ${station === 'kitchen' ? 'Bar' : 'Küche'}`;
+
+  subscribe((s) => {
+    state = s;
+    const ids = new Set(s.orders.filter((o) => station in o.stations).map((o) => o.id));
+    if (knownIds && [...ids].some((id) => !knownIds.has(id))) beep();
+    knownIds = ids;
+    render();
+    if (document.getElementById('soldOutSheet').open) renderSoldOut();
+  });
+
+  board.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-set]');
+    if (b) setStationStatus(b.dataset.id, station, b.dataset.set);
+  });
+
+  const soundBtn = document.getElementById('soundBtn');
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = soundOn ? 'Ton an' : 'Ton aus';
+    soundBtn.setAttribute('aria-pressed', String(soundOn));
+    if (soundOn) beep(); // Browser erlauben Ton erst nach einem Tippen
+  });
+
+  const sheet = document.getElementById('soldOutSheet');
+  document.getElementById('soldOutBtn').addEventListener('click', () => { renderSoldOut(); sheet.showModal(); });
+  document.getElementById('soldOutClose').addEventListener('click', () => sheet.close());
+  sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
+  document.getElementById('soldOutList').addEventListener('change', (e) => {
+    const box = e.target.closest('input[data-soldout]');
+    if (box) setSoldOut(box.dataset.soldout, box.checked);
+  });
+}
+
+tick();
+setInterval(tick, 30000);

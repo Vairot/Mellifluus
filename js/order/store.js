@@ -1,0 +1,95 @@
+// Demo-Speicher für Bestellungen: localStorage + BroadcastChannel.
+//
+// Alle Seiten (Bestellseite, Küchen- und Bar-Tablet) sehen dieselben Daten, solange sie im
+// SELBEN Browser laufen (z. B. drei Tabs oder Fenster). Für echte Geräte (Handy des Gastes,
+// zwei Tablets) wird dieses Modul später durch eine Datenbank mit Live-Updates ersetzt
+// (Plan: Supabase). Die Funktionen unten sind die Schnittstelle, die dann gleich bleibt.
+
+const KEY = 'mellifluus-qr-demo-v1';
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(KEY) : null;
+const listeners = new Set();
+
+const empty = () => ({orders: [], soldOut: [], counter: {day: '', n: 0}});
+
+function read() {
+  try {
+    const data = JSON.parse(localStorage.getItem(KEY));
+    return data && Array.isArray(data.orders) ? {...empty(), ...data} : empty();
+  } catch {
+    return empty();
+  }
+}
+
+function write(data) {
+  // Ältere Bestellungen als 2 Tage fliegen raus, damit der Demo-Speicher klein bleibt.
+  const cutoff = Date.now() - 2 * 24 * 3600 * 1000;
+  data.orders = data.orders.filter((o) => o.createdAt > cutoff);
+  localStorage.setItem(KEY, JSON.stringify(data));
+  channel?.postMessage('changed');
+  emit();
+}
+
+function emit() {
+  const data = read();
+  listeners.forEach((fn) => fn(data));
+}
+
+channel?.addEventListener('message', emit);
+window.addEventListener('storage', (e) => { if (e.key === KEY) emit(); });
+
+export function subscribe(fn) {
+  listeners.add(fn);
+  fn(read());
+  return () => listeners.delete(fn);
+}
+
+export const getState = read;
+
+const today = () => new Date().toLocaleDateString('sv-SE'); // JJJJ-MM-TT, lokale Zeit
+
+// priced = Ergebnis von priceCart(); payment = {method, ref}
+export function createOrder({table, priced, payment}) {
+  const data = read();
+  if (data.counter.day !== today()) data.counter = {day: today(), n: 0};
+  data.counter.n += 1;
+  const stations = {};
+  for (const l of priced.lines) stations[l.station] = 'neu';
+  const now = Date.now();
+  const order = {
+    id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    number: data.counter.n,
+    table,
+    createdAt: now,
+    paidAt: now,
+    payment: {...payment, test: true},
+    lines: priced.lines,
+    total: priced.total,
+    vat: priced.vat,
+    stations, // { kitchen: 'neu' | 'in-arbeit' | 'fertig', bar: ... }
+    times: {},
+  };
+  data.orders.push(order);
+  write(data);
+  return order;
+}
+
+export function setStationStatus(orderId, station, status) {
+  const data = read();
+  const order = data.orders.find((o) => o.id === orderId);
+  if (!order || !(station in order.stations)) return;
+  order.stations[station] = status;
+  order.times[`${station}-${status}`] = Date.now();
+  write(data);
+}
+
+export function setSoldOut(itemId, soldOut) {
+  const data = read();
+  const set = new Set(data.soldOut);
+  soldOut ? set.add(itemId) : set.delete(itemId);
+  data.soldOut = [...set];
+  write(data);
+}
+
+export function resetDemo() {
+  write(empty());
+}

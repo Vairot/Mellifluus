@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Am Tisch bestellen – Mellifluus</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f3529">
+<link rel="icon" href="assets/images/logo/mellifluus-logo.jpg">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/order.css">
+</head>
+<body class="order-body">
+
+<header class="o-header">
+  <a href="index.html" class="o-brand"><img src="assets/images/logo/mellifluus-logo.jpg" alt="" width="36" height="36"><span>Mellifluus</span></a>
+  <span class="o-table" id="tableLabel"></span>
+</header>
+<p class="o-demo-bar">Testmodus: keine echte Zahlung, kein gültiger Kassenbeleg.</p>
+
+<main id="app" class="o-main">
+  <noscript><p class="o-empty">Bitte JavaScript aktivieren, um zu bestellen.</p></noscript>
+</main>
+
+<div class="o-cartbar" id="cartBar" hidden>
+  <button type="button" class="o-cartbar-btn" id="cartOpenBtn">
+    <span class="o-cartbar-count" id="cartCount">0</span>
+    <span>Warenkorb ansehen</span>
+    <span id="cartTotal"></span>
+  </button>
+</div>
+
+<dialog class="o-sheet" id="sheet" aria-labelledby="sheetTitle">
+  <form method="dialog" class="o-sheet-inner" id="sheetForm"></form>
+</dialog>
+
+<div class="o-toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/bestellen.js"></script>
+</body>
+</html>
