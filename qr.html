@@ -15,17 +15,33 @@
   <header class="t-head no-print">
     <h1>QR-Bestellung · Demo</h1>
     <p>Prototyp im <strong>Testmodus</strong>: keine echten Zahlungen, keine TSE, keine echten Kundendaten.</p>
-    <p>Jeder Tisch bekommt einen eigenen QR-Aufsteller mit Tischnummer. So weiß das Personal, wohin es die Bestellung bringt.
-      Der Gast bekommt seine <strong>persönliche Bestellnummer</strong> und sieht auf dem Handy, wann alles fertig ist.
-      Wer umgezogen ist, kann den Tisch auf der Bestellseite ändern.</p>
-    <ol class="t-steps">
-      <li>Diese Seiten öffnen, am besten jeweils in einem eigenen Fenster:
-        <a class="o-btn" href="station.html?s=kueche" target="_blank" rel="noopener">Küchen-Tablet</a>
-        <a class="o-btn" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a></li>
-      <li>Einen Tisch anklicken (oder den QR-Code scannen) und etwas bestellen.</li>
-      <li>Speisen erscheinen in der Küche, Getränke an der Bar, jeweils mit Tisch und Bestellnummer.
-        Wenn beide „Fertig“ gedrückt haben, bringt das Personal alles an den Tisch und drückt „Serviert“.</li>
-    </ol>
+
+    <h2 class="t-h2">1. Variante wählen</h2>
+    <div class="t-modes" id="modes" role="radiogroup" aria-label="Service-Variante"></div>
+
+    <details class="t-compare" open>
+      <summary>Vergleich für das Gespräch mit dem Küchenchef</summary>
+      <table>
+        <thead><tr><th></th><th>A · Fester Tisch-QR-Code</th><th>B · Nur Nummer</th><th>C · Nummer und Tisch</th></tr></thead>
+        <tbody>
+          <tr><th>QR-Codes</th><td>einer pro Tisch</td><td>einer für alle</td><td>einer für alle</td></tr>
+          <tr><th>Gast muss</th><td>nur scannen</td><td>nur scannen, später abholen</td><td>Tischnummer eintippen</td></tr>
+          <tr><th>Wer bringt das Essen?</th><td>Personal an den Tisch</td><td>Gast holt an der Theke</td><td>Personal an den Tisch</td></tr>
+          <tr><th>Auf dem Bon</th><td>Tisch 5 (Nr. 101 klein)</td><td>Nr. 101</td><td>Nr. 101 · Tisch 5</td></tr>
+          <tr><th>Gut, wenn …</th><td>Tische fest stehen; wie im normalen Café</td><td>viel los ist, wenig Personal</td><td>Tische oft verschoben werden</td></tr>
+          <tr><th>Risiko</th><td>Gast wechselt den Platz (kann ihn in der Seite ändern)</td><td>Gast verpasst die Meldung; Theke wird voll</td><td>Gast tippt falsche Nummer</td></tr>
+          <tr><th>Vorbereitung</th><td>Nummernschild + QR-Aufsteller je Tisch</td><td>ein paar gleiche Aufsteller</td><td>Nummernschild je Tisch + gleiche Aufsteller</td></tr>
+        </tbody>
+      </table>
+    </details>
+
+    <h2 class="t-h2">2. Tablets öffnen</h2>
+    <p>Am besten jeweils in einem eigenen Fenster:
+      <a class="o-btn" href="station.html?s=kueche" target="_blank" rel="noopener">Küchen-Tablet</a>
+      <a class="o-btn" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a></p>
+
+    <h2 class="t-h2">3. Bestellen</h2>
+    <p id="howto"></p>
     <p class="t-note">Wichtig für die Demo: Ohne Datenbank sehen sich die Seiten nur <strong>im selben Browser</strong>.
       Eine Bestellung vom Handy erscheint also nur auf Küche/Bar-Seiten, die auf demselben Handy offen sind.
       Mit der geplanten Datenbank (Supabase) funktioniert es zwischen allen Geräten.</p>
@@ -34,7 +50,7 @@
       <button type="button" class="o-btn" id="resetBtn">Demo-Bestellungen löschen</button>
     </div>
   </header>
-  <section class="t-grid" id="grid" aria-label="QR-Aufsteller je Tisch"></section>
+  <section class="t-grid" id="grid" aria-label="QR-Aufsteller"></section>
 </main>
 
 <script src="js/qr.js"></script>

@@ -5,6 +5,8 @@
 // zwei Tablets) wird dieses Modul später durch eine Datenbank mit Live-Updates ersetzt
 // (Plan: Supabase). Die Funktionen unten sind die Schnittstelle, die dann gleich bleibt.
 
+import {DEFAULT_MODE} from '../../lib/order/modes.js';
+
 const KEY = 'mellifluus-qr-demo-v1';
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(KEY) : null;
 const listeners = new Set();
@@ -12,7 +14,7 @@ const listeners = new Set();
 // Bestellnummern starten jeden Tag neu bei FIRST_NUMBER (Abstand zu Nummern der Kasse, falls es dort welche gibt).
 export const FIRST_NUMBER = 101;
 
-const empty = () => ({orders: [], soldOut: [], counter: {day: '', n: FIRST_NUMBER - 1}});
+const empty = () => ({orders: [], soldOut: [], counter: {day: '', n: FIRST_NUMBER - 1}, mode: DEFAULT_MODE});
 
 function read() {
   try {
@@ -51,7 +53,7 @@ export const getState = read;
 const today = () => new Date().toLocaleDateString('sv-SE'); // JJJJ-MM-TT, lokale Zeit
 
 // priced = Ergebnis von priceCart(); payment = {method, ref}
-export function createOrder({priced, payment, table}) {
+export function createOrder({priced, payment, table, mode}) {
   const data = read();
   if (data.counter.day !== today()) data.counter = {day: today(), n: FIRST_NUMBER - 1};
   data.counter.n += 1;
@@ -61,7 +63,8 @@ export function createOrder({priced, payment, table}) {
   const order = {
     id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
     number: data.counter.n, // persönliche Bestellnummer des Gastes
-    table, // wohin das Personal die Bestellung bringt
+    table, // wohin das Personal die Bestellung bringt (null in Variante B)
+    mode, // Service-Variante zum Zeitpunkt der Bestellung
     createdAt: now,
     paidAt: now,
     payment: {...payment, test: true},
@@ -104,6 +107,14 @@ export function setSoldOut(itemId, soldOut) {
   write(data);
 }
 
+// Demo: Service-Variante umschalten (A/B/C), gilt für alle Seiten im selben Browser.
+export function setMode(mode) {
+  const data = read();
+  data.mode = mode;
+  write(data);
+}
+
 export function resetDemo() {
-  write(empty());
+  const {mode} = read();
+  write({...empty(), mode});
 }

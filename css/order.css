@@ -246,3 +246,22 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .o-table-btn.active { background: var(--green); border-color: var(--green); color: #fff; }
 .o-place { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 12px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
 .o-link { background: none; border: 0; padding: 6px; color: var(--green); font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+/* ------------------------------------------------------------ Varianten (Demo-Start) */
+.t-h2 { font-size: 1.2rem; margin: 24px 0 10px; color: var(--green-dark); }
+.t-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.t-mode { display: grid; grid-template-columns: 40px 1fr; gap: 4px 12px; text-align: left; padding: 14px; background: #fff; border: 2px solid var(--line); border-radius: 14px; cursor: pointer; }
+.t-mode.active { border-color: var(--green); box-shadow: 0 0 0 3px rgba(47, 77, 58, .15); }
+.t-mode-letter { grid-row: span 2; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--cream); font-family: var(--font-heading); font-size: 1.3rem; font-weight: 700; color: var(--green-dark); }
+.t-mode.active .t-mode-letter { background: var(--green); color: #fff; }
+.t-mode-title { font-weight: 700; }
+.t-mode-title small { font-weight: 400; color: var(--text-muted); }
+.t-mode-text { color: var(--text-muted); font-size: .9rem; }
+.t-compare { margin: 14px 0; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.t-compare summary { font-weight: 700; cursor: pointer; }
+.t-compare table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; }
+.t-compare th, .t-compare td { text-align: left; vertical-align: top; padding: 8px; border-top: 1px solid var(--line); }
+.t-compare thead th { border-top: 0; color: var(--green-dark); }
+.t-compare tbody th { color: var(--text-muted); font-weight: 600; width: 18%; }
+.t-copy { display: none; }
+@media print { .t-copy { display: flex; } }

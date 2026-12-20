@@ -1,21 +1,21 @@
 # QR-Bestellung am Tisch (Prototyp, Testmodus)
 
-Gäste scannen den QR-Aufsteller an ihrem Tisch, bestellen und bezahlen am Handy und bekommen eine
-**persönliche Bestellnummer**. Jeder Aufsteller trägt eine Tischnummer, die im QR-Code steckt
-(`bestellen.html?t=5`); so weiß das Personal, wohin es die Bestellung bringt. Wer umgezogen ist oder einen
-Code ohne Tisch scannt, wählt den Tisch auf der Bestellseite. Speisen erscheinen auf dem Küchen-Tablet,
-Getränke auf dem Bar-Tablet, jeweils mit Tisch und Nummer. Das Personal serviert wie im Restaurant. Plan und Hintergründe (TSE, Kosten, Recht):
-siehe den Plan im Projekt.
+Gäste scannen einen QR-Code, bestellen und bezahlen am Handy. Speisen erscheinen auf dem Küchen-Tablet,
+Getränke auf dem Bar-Tablet. Wie das Essen zum Gast kommt, ist noch offen; die Demo zeigt drei Varianten,
+umschaltbar auf `qr.html` (`lib/order/modes.js`):
 
-**Status: Prototyp.** Keine echten Zahlungen, keine TSE, kein gültiger Kassenbeleg. Nicht für den
-echten Betrieb freigegeben. Die bestehende Website ist unverändert; es gibt nur neue Seiten.
+| Variante | QR-Codes | Bon zeigt | Wer bringt |
+| --- | --- | --- | --- |
+| **A · Fester Tisch-QR-Code** (Standard) | einer pro Tisch, Tisch steckt im Code (`bestellen.html?t=5`) | Tisch 5 (Nr. 101 klein) | Personal an den Tisch, „Serviert“ |
+| **B · Nur Nummer** | einer für alle | Nr. 101 | Gast holt an der Theke ab, wenn sein Handy „Bitte abholen“ zeigt; „Ausgegeben“ |
+| **C · Nummer und Tisch** | einer für alle, Gast wählt seinen Tisch | Nr. 101 · Tisch 5 | Personal an den Tisch, „Serviert“ |
 
 ## Seiten
 
 | Seite | Wofür |
 | --- | --- |
-| `qr.html` | Demo-Start: QR-Aufsteller je Tisch (druckbar), Links zu den Tablets, Demo zurücksetzen |
-| `bestellen.html?t=5` | Bestellseite für Tisch 5: Karte, Optionen, Warenkorb, Tischwahl, Testzahlung, Bestellnummer, Live-Status, Beleg |
+| `qr.html` | Demo-Start: Variante wählen, Vergleich für den Küchenchef, QR-Aufsteller (druckbar), Links zu den Tablets, Demo zurücksetzen |
+| `bestellen.html?t=5` | Bestellseite (A: für Tisch 5): Karte, Optionen, Warenkorb, Tischwahl, Testzahlung, Bestellnummer, Live-Status, Beleg |
 | `station.html?s=kueche` | Küchen-Tablet: nur Speisen, Starten / Fertig / Serviert, Ausverkauft-Schalter, Ton |
 | `station.html?s=bar` | Bar-Tablet: nur Getränke |
 
@@ -46,7 +46,7 @@ npm install
 npm run dev          # http://localhost:3000/qr.html
 ```
 
-Küche und Bar in eigenen Fenstern öffnen, dann einen Tisch anklicken und bestellen.
+Variante wählen, Küche und Bar in eigenen Fenstern öffnen, dann einen QR-Code anklicken und bestellen.
 
 ## Was vor einem echten Einsatz fehlt
 

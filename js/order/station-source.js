@@ -4,6 +4,7 @@
 import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {subscribe, setStationStatus, setSoldOut, setServed} from './store.js';
 import {STATION_NAMES, esc} from './shared.js';
+import {modeOf} from '../../lib/order/modes.js';
 
 const SLUGS = {kueche: 'kitchen', bar: 'bar'};
 const station = SLUGS[new URLSearchParams(location.search).get('s')];
@@ -31,6 +32,10 @@ function ticket(o, done) {
   const otherCount = o.lines.filter((l) => l.station !== station).reduce((s, l) => s + l.qty, 0);
   const mins = minutesSince(o.paidAt);
   const allDone = Object.values(o.stations).every((s) => s === 'fertig');
+  const m = modeOf(o.mode);
+  // A: Tisch groß; B: nur Nummer; C: Nummer und Tisch gleich groß.
+  const title = o.mode === 'nummer' || !o.table ? `Nr. ${o.number}` : o.mode === 'beides' ? `Nr. ${o.number} · Tisch ${esc(o.table)}` : `Tisch ${esc(o.table)}`;
+  const sub = o.mode === 'tisch' && o.table ? `Nr. ${o.number} · ` : '';
   const items = mine.map((l) => `
     <li><span class="s-qty">${l.qty}×</span> <span class="s-name">${esc(l.name)}</span>
       ${l.options.length ? `<span class="s-opts">${esc(l.options.map((x) => x.choice).join(' · '))}</span>` : ''}
@@ -41,7 +46,7 @@ function ticket(o, done) {
   const action = done
     ? `<div class="s-row">
         <button type="button" class="s-btn" data-set="in-arbeit" data-id="${o.id}">Rückgängig</button>
-        <button type="button" class="s-btn s-btn-done" data-served="${o.id}" ${allDone ? '' : 'disabled title="Andere Station ist noch nicht fertig"'}>Serviert</button>
+        <button type="button" class="s-btn s-btn-done" data-served="${o.id}" ${allDone ? '' : 'disabled title="Andere Station ist noch nicht fertig"'}>${m.serve ? 'Serviert' : 'Ausgegeben'}</button>
       </div>`
     : status === 'neu'
       ? `<button type="button" class="s-btn s-btn-go" data-set="in-arbeit" data-id="${o.id}">Starten</button>`
@@ -49,8 +54,8 @@ function ticket(o, done) {
   return `
     <article class="s-ticket s-ticket-${status}${!done && mins >= LATE_MIN ? ' s-late' : ''}">
       <header>
-        <span class="s-table">Tisch ${esc(o.table)}</span>
-        <span class="s-meta">Nr. ${o.number} · ${done ? (allDone ? 'bereit zum Servieren' : 'wartet auf andere Station') : `${mins} min`}</span>
+        <span class="s-table">${title}</span>
+        <span class="s-meta">${sub}${done ? (allDone ? (m.serve ? 'bereit zum Servieren' : 'abholbereit') : 'wartet auf andere Station') : `${mins} min`}</span>
       </header>
       <ul class="s-items">${items}</ul>
       ${other}
@@ -69,7 +74,7 @@ function render() {
     <section class="s-open" aria-label="Offene Bons">
       ${open.length ? open.map((o) => ticket(o, false)).join('') : '<p class="s-empty">Keine offenen Bestellungen.</p>'}
     </section>
-    ${done.length ? `<h2 class="s-done-title">Fertig, noch nicht serviert</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}`;
+    ${done.length ? `<h2 class="s-done-title">Fertig, noch nicht serviert / abgeholt</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}`;
   document.title = `${open.length ? `(${open.length}) ` : ''}${STATION_NAMES[station]} – Mellifluus`;
 }
 
