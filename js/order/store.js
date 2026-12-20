@@ -93,10 +93,19 @@ export function setStationStatus(orderId, station, status) {
 }
 
 // Am Tisch serviert: verschwindet aus der Liste "Fertig, noch nicht serviert".
-export function setServed(orderId, served) {
+// Mit station: nur der Teil dieser Station ist serviert (die andere ist noch nicht fertig).
+export function setServed(orderId, served, station) {
   const data = read();
   const order = data.orders.find((o) => o.id === orderId);
   if (!order) return;
+  order.stationServed ||= {};
+  if (served && station && !Object.values(order.stations).every((s) => s === 'fertig')) {
+    order.stationServed[station] = true;
+    order.times[`${station}-served`] = Date.now();
+    write(data);
+    return;
+  }
+  if (station) { delete order.stationServed[station]; delete order.times[`${station}-served`]; }
   order.served = served;
   if (served) order.times.served = Date.now(); else delete order.times.served;
   write(data);

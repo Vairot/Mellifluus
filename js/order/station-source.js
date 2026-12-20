@@ -70,18 +70,19 @@ function render() {
   const mine = state.orders.filter((o) => station in o.stations);
   const open = mine.filter((o) => o.stations[station] !== 'fertig').sort((a, b) => a.paidAt - b.paidAt);
   // Fertig, aber noch nicht am Tisch.
-  const done = mine.filter((o) => o.stations[station] === 'fertig' && !o.served)
+  const done = mine.filter((o) => o.stations[station] === 'fertig' && !o.served && !(o.stationServed && o.stationServed[station]))
     .sort((a, b) => (b.times[`${station}-fertig`] || 0) - (a.times[`${station}-fertig`] || 0)); // neueste zuerst
   const doneAll = done.length;
   done.length = Math.min(done.length, DONE_SHOWN);
-  const undo = mine.filter((o) => o.served && Date.now() - (o.times.served || 0) < UNDO_MIN * 60000)
-    .sort((a, b) => b.times.served - a.times.served).slice(0, 3);
+  const servedAt = (o) => o.times[`${station}-served`] || o.times.served || 0;
+  const undo = mine.filter((o) => (o.served || (o.stationServed && o.stationServed[station])) && Date.now() - servedAt(o) < UNDO_MIN * 60000)
+    .sort((a, b) => servedAt(b) - servedAt(a)).slice(0, 3);
   board.innerHTML = `
     <section class="s-open" aria-label="Offene Bons">
       ${open.length ? open.map((o) => ticket(o, false)).join('') : '<p class="s-empty">Keine offenen Bestellungen.</p>'}
     </section>
     ${done.length ? `<h2 class="s-done-title">Fertig, noch nicht serviert / abgeholt${doneAll > done.length ? ` (${doneAll - done.length} weitere nicht angezeigt)` : ''}</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}
-    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${o.mode === 'tisch' && o.table ? `Tisch ${esc(o.table)} · ` : ''}Nr. ${o.number}</span><button type="button" class="s-btn" data-unserve="${o.id}">Zurücknehmen</button></div>`).join('')}` : ''}`;
+    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${o.table ? `Tisch ${esc(o.table)} · ` : ''}Nr. ${o.number}</span><button type="button" class="s-btn" data-unserve="${o.id}">Zurücknehmen</button></div>`).join('')}` : ''}`;
   document.title = `${open.length ? `(${open.length}) ` : ''}${STATION_NAMES[station]} – Mellifluus`;
 }
 
@@ -139,9 +140,9 @@ if (!station) {
     const b = e.target.closest('button[data-set]');
     if (b) setStationStatus(b.dataset.id, station, b.dataset.set);
     const p = e.target.closest('button[data-served]');
-    if (p) setServed(p.dataset.served, true);
+    if (p) setServed(p.dataset.served, true, station);
     const u = e.target.closest('button[data-unserve]');
-    if (u) setServed(u.dataset.unserve, false);
+    if (u) setServed(u.dataset.unserve, false, station);
   });
 
   const soundBtn = document.getElementById('soundBtn');

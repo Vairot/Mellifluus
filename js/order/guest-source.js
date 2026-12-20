@@ -508,7 +508,9 @@ function closeSheet() {
 }
 
 // Nach dem Schließen neu zeichnen (z. B. ausverkauft-Status, der währenddessen kam).
-sheet.addEventListener('close', () => { render(); if (opener?.isConnected) opener.focus?.(); });
+sheet.addEventListener('close', () => {
+  if (paying) { sheet.showModal(); return; } // Chromium lässt ein zweites Escape durch: Blatt bleibt während der Zahlung offen
+  render(); if (opener?.isConnected) opener.focus?.(); });
 sheet.addEventListener('cancel', (e) => { if (paying) e.preventDefault(); }); // Escape während der Zahlung
 
 sheet.addEventListener('click', (e) => {
