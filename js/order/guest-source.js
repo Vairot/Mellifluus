@@ -35,13 +35,14 @@ const announced = new Set(); // Bestellungen, für die "fertig" schon gemeldet w
 // Ein neuer Scan (anderer ?t= als zuletzt in diesem Tab) setzt den Tisch neu; beim Neuladen derselben Adresse
 // bleibt eine vom Gast geänderte Wahl erhalten.
 const SCANNED_KEY = 'mellifluus-table-scanned';
-const urlTable = isTable(params.get('t')) ? params.get('t') : null;
+const urlTable = isTable(params.get('t')) && modeOf(getState().mode).tableFromQr ? params.get('t') : null; // in C zählt der QR-Code nicht, der Gast wählt
 const rescanned = urlTable && urlTable !== sessionStorage.getItem(SCANNED_KEY);
 if (urlTable) sessionStorage.setItem(SCANNED_KEY, urlTable);
 let table = rescanned ? urlTable : (sessionStorage.getItem(TABLE_KEY) || urlTable);
 if (!isTable(table)) table = null;
 if (table) sessionStorage.setItem(TABLE_KEY, table);
 let state = getState();
+const badTable = params.has('t') && !isTable(params.get('t'));
 let activeCat = CATEGORIES[0].id;
 let view = 'menu';
 let stripeEnabled = false;
@@ -181,9 +182,10 @@ function addToCart({item, sel, qty, note}) {
   const existing = cart.find((r) => JSON.stringify([r.id, r.sel, r.note]) === key);
   if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
   else cart.push({id: item.id, qty, sel, note});
+  const inCart = (existing || cart[cart.length - 1]).qty;
   saveCart();
   renderCartBar();
-  toast(`${qty}× ${item.name} im Warenkorb`);
+  toast(inCart === qty ? `${qty}× ${item.name} im Warenkorb` : `${item.name}: jetzt ${inCart}× im Warenkorb${inCart === MAX_QTY ? ' (Maximum)' : ''}`);
 }
 
 // ---------------------------------------------------------------- Warenkorb
@@ -282,6 +284,13 @@ async function pay() {
   const btn = document.getElementById('payBtn');
   btn.disabled = true;
   btn.textContent = 'Zahlung läuft …';
+  paying = true;
+  try { await payInner(btn); } finally { paying = false; }
+  afterPay?.();
+}
+let afterPay = null;
+
+async function payInner(btn) {
   let priced;
   try {
     priced = priceCart(cart, {soldOut: getState().soldOut});
@@ -311,12 +320,15 @@ async function pay() {
   // Simulierte Testzahlung
   const method = new FormData(sheetForm).get('method') || 'karte';
   await new Promise((r) => setTimeout(r, 900));
-  try {
-    finishOrder(priced, {method, ref: `demo_${Date.now().toString(36)}`});
-  } catch (err) { // z. B. während der Zahlung ausverkauft
-    toast(err.message);
-    openCart();
-  }
+  afterPay = () => {
+    afterPay = null;
+    try {
+      finishOrder(priced, {method, ref: `demo_${Date.now().toString(36)}`});
+    } catch (err) { // z. B. während der Zahlung ausverkauft
+      toast(err.message);
+      openCart();
+    }
+  };
 }
 
 function finishOrder(priced, payment) {
@@ -365,6 +377,7 @@ async function sha256(text) {
 
 // ---------------------------------------------------------------- Status nach der Bestellung
 function showOrder(id) {
+  if (view === 'menu') history.pushState({order: id}, '');
   view = `order:${id}`;
   render();
   window.scrollTo(0, 0);
@@ -377,6 +390,7 @@ function updateLabel() {
   const label = document.getElementById('tableLabel');
   label.hidden = !mode().needsTable;
   label.textContent = table ? `Tisch ${table}` : 'Tisch wählen';
+  label.setAttribute('aria-label', table ? `Tisch ${table}, ändern` : 'Tisch wählen');
 }
 
 const isReady = (o) => !o.served && Object.values(o.stations).every((st) => st === 'fertig');
@@ -453,7 +467,7 @@ function announceReady() {
       osc.stop(ctx.currentTime + 0.2);
     } catch { /* Ton ist ohne vorheriges Tippen evtl. blockiert */ }
     toast(modeOf(o.mode).serve ? `Nr. ${o.number} ist fertig und kommt gleich an Ihren Tisch.` : `Nr. ${o.number}: bitte an der Theke abholen!`);
-    if (view !== `order:${o.id}`) showOrder(o.id);
+    if (view === 'menu' && !sheet.open && mine.filter((id) => state.orders.some((x) => x.id === id && !x.served)).length === 1) showOrder(o.id); // nur wenn der Gast nichts anderes tut
   }
 }
 
@@ -482,16 +496,20 @@ function printReceipt(id) {
 }
 
 // ---------------------------------------------------------------- Dialog
+let opener = null;
+let paying = false; // während der Zahlung lässt sich das Blatt nicht schließen
 function openSheet() {
-  if (!sheet.open) sheet.showModal();
+  if (!sheet.open) { opener = document.activeElement; sheet.showModal(); }
   sheetForm.scrollTop = 0;
 }
 function closeSheet() {
+  if (paying) return;
   if (sheet.open) sheet.close();
 }
 
 // Nach dem Schließen neu zeichnen (z. B. ausverkauft-Status, der währenddessen kam).
-sheet.addEventListener('close', () => render());
+sheet.addEventListener('close', () => { render(); if (opener?.isConnected) opener.focus?.(); });
+sheet.addEventListener('cancel', (e) => { if (paying) e.preventDefault(); }); // Escape während der Zahlung
 
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet(); // Klick neben das Blatt
@@ -537,10 +555,14 @@ app.addEventListener('click', (e) => {
   if (t.dataset.item) openItem(t.dataset.item);
   if (t.dataset.showOrder) showOrder(t.dataset.showOrder);
   if (t.dataset.receipt) openReceipt(t.dataset.receipt);
-  if (t.hasAttribute('data-back')) { view = 'menu'; render(); window.scrollTo(0, 0); }
+  if (t.hasAttribute('data-back')) {
+    if (history.state?.order) history.back(); // popstate zeichnet die Karte
+    else { view = 'menu'; render(); window.scrollTo(0, 0); }
+  }
 });
 
 document.getElementById('cartOpenBtn').addEventListener('click', openCart);
+addEventListener('popstate', () => { view = 'menu'; render(); window.scrollTo(0, 0); }); // Zurück-Taste: von der Bestellung zur Karte
 
 // ---------------------------------------------------------------- Start
 function render() {
@@ -548,12 +570,16 @@ function render() {
   else renderMenu();
 }
 
+let lastMode = null;
 {
   const label = document.getElementById('tableLabel');
   label.addEventListener('click', () => openTablePicker(false));
   subscribe((s) => {
+    const modeChanged = lastMode && lastMode !== s.mode;
+    lastMode = s.mode;
     state = s;
     updateLabel();
+    if (modeChanged && sheet.open && !paying) { closeSheet(); toast('Die Bestellart wurde geändert.'); }
     // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).
     if (!sheet.open) render();
     // Schon fertige Bestellungen beim Öffnen nicht erneut melden.
@@ -570,3 +596,4 @@ function render() {
     .catch(() => {})
     .finally(handleStripeReturn);
 }
+if (badTable) toast('Dieser Tisch ist nicht bekannt. Bitte Tisch wählen.');

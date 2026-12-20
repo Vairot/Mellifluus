@@ -58,7 +58,7 @@ function ticket(o, done) {
     <article class="s-ticket s-ticket-${status}${!done && mins >= LATE_MIN ? ' s-late' : ''}">
       <header>
         <span class="s-table">${title}</span>
-        <span class="s-meta">${sub}${done ? (allDone ? (m.serve ? 'bereit zum Servieren' : 'abholbereit') : 'wartet auf andere Station') : `${mins} min`}</span>
+        <span class="s-meta">${sub}${done ? `${allDone ? (m.serve ? 'bereit zum Servieren' : 'abholbereit') : 'wartet auf andere Station'} · seit ${minutesSince(o.times[`${station}-fertig`] || o.paidAt)} min` : `${mins} min`}</span>
       </header>
       <ul class="s-items">${items}</ul>
       ${other}
