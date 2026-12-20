@@ -1,15 +1,13 @@
-// Bestellseite für Gäste: bestellen.html?t=<Tischnummer>
-// Ablauf: Karte -> Warenkorb -> (Test-)Zahlung -> Bestellung geht an Küche/Bar -> Live-Status + Beleg.
+// Bestellseite für Gäste: bestellen.html (ein QR-Code für alle Tische, keine Tischnummern).
+// Ablauf: Karte -> Warenkorb -> (Test-)Zahlung -> persönliche Abholnummer -> Bestellung geht an
+// Küche/Bar -> Live-Status, Hinweis "Bitte abholen" + Beleg.
 
 import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
 import {subscribe, getState, createOrder} from './store.js';
 import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc} from './shared.js';
 
-const MAX_TABLE = 99;
 const params = new URLSearchParams(location.search);
-const table = Number(params.get('t'));
-const validTable = Number.isInteger(table) && table >= 1 && table <= MAX_TABLE;
 
 const app = document.getElementById('app');
 const sheet = document.getElementById('sheet');
@@ -17,12 +15,14 @@ const sheetForm = document.getElementById('sheetForm');
 const cartBar = document.getElementById('cartBar');
 const toastEl = document.getElementById('toast');
 
-const CART_KEY = `mellifluus-cart-t${table}`;
-const MINE_KEY = `mellifluus-mine-t${table}`;
-const PENDING_KEY = `mellifluus-pending-t${table}`;
+const CART_KEY = 'mellifluus-cart';
+const MINE_KEY = 'mellifluus-mine';
+const PENDING_KEY = 'mellifluus-pending';
 
+// Warenkorb nur für diesen Tab; "meine Bestellungen" bleiben auch nach Neuladen/Schließen erhalten.
 let cart = loadJSON(sessionStorage, CART_KEY, []);
-let mine = loadJSON(sessionStorage, MINE_KEY, []);
+let mine = loadJSON(localStorage, MINE_KEY, []);
+const announced = new Set(); // Bestellungen, für die "Bitte abholen" schon gemeldet wurde
 let state = getState();
 let activeCat = CATEGORIES[0].id;
 let view = 'menu';
@@ -32,7 +32,7 @@ function loadJSON(store, key, fallback) {
   try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; }
 }
 const saveCart = () => sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
-const saveMine = () => sessionStorage.setItem(MINE_KEY, JSON.stringify(mine));
+const saveMine = () => localStorage.setItem(MINE_KEY, JSON.stringify(mine.slice(-20)));
 
 function toast(text) {
   toastEl.textContent = text;
@@ -76,12 +76,12 @@ function renderMenu() {
 }
 
 function myOrdersHtml() {
-  const orders = state.orders.filter((o) => mine.includes(o.id));
+  const orders = state.orders.filter((o) => mine.includes(o.id) && !o.pickedUp);
   if (!orders.length) return '';
   const rows = orders.slice().reverse().map((o) => `
     <li><button type="button" class="o-mine-row" data-show-order="${o.id}">
-      <span>Bestellung <strong>#${o.number}</strong></span>
-      <span>${stationSummary(o)}</span>
+      <span>Abholnummer <strong>${o.number}</strong></span>
+      <span>${isReady(o) ? '<span class="o-status o-status-fertig">Bitte abholen</span>' : o.pickedUp ? 'Abgeholt' : stationSummary(o)}</span>
     </button></li>`).join('');
   return `<section class="o-mine"><h2>Ihre Bestellungen</h2><ul>${rows}</ul></section>`;
 }
@@ -198,14 +198,14 @@ function openCart() {
   sheetForm.dataset.mode = 'cart';
   sheetForm.innerHTML = `
     <div class="o-sheet-head">
-      <h2 id="sheetTitle">Warenkorb · Tisch ${table}</h2>
+      <h2 id="sheetTitle">Warenkorb</h2>
       <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
     </div>
     <ul class="o-cart">${rows}</ul>
     ${priced ? `
       <div class="o-total"><span>Gesamt</span><strong>${euro(priced.total)}</strong></div>
       <p class="o-vat">enthält ${priced.vat.map((v) => `${v.rate} % MwSt. ${euro(v.tax)}`).join(', ')}</p>
-      <p class="o-hint">Wir bringen Ihre Bestellung an Tisch ${table}. Speisen kommen aus der Küche, Getränke von der Bar.</p>
+      <p class="o-hint">Nach dem Bezahlen bekommen Sie eine Abholnummer. Sobald alles fertig ist, sehen Sie es hier und auf dem Bildschirm an der Theke.</p>
       <button type="button" class="o-btn o-btn-primary o-btn-block" data-go-pay>Weiter zur Zahlung</button>`
     : `<p class="o-error">${esc(sheetForm.dataset.error || 'Bitte prüfen Sie den Warenkorb.')}</p>`}
   `;
@@ -265,7 +265,7 @@ async function pay() {
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({table, cart}),
+        body: JSON.stringify({cart}),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Zahlung nicht möglich.');
@@ -284,7 +284,7 @@ async function pay() {
 }
 
 function finishOrder(priced, payment) {
-  const order = createOrder({table, priced, payment});
+  const order = createOrder({priced, payment});
   mine.push(order.id);
   saveMine();
   cart = [];
@@ -297,12 +297,12 @@ function finishOrder(priced, payment) {
 async function handleStripeReturn() {
   const sessionId = params.get('session_id');
   if (params.get('abgebrochen')) {
-    history.replaceState(null, '', `?t=${table}`);
+    history.replaceState(null, '', location.pathname);
     toast('Zahlung abgebrochen. Ihr Warenkorb ist noch da.');
     return;
   }
   if (!sessionId) return;
-  history.replaceState(null, '', `?t=${table}`);
+  history.replaceState(null, '', location.pathname);
   const pending = loadJSON(sessionStorage, PENDING_KEY, null);
   if (!pending) return;
   try {
@@ -310,7 +310,7 @@ async function handleStripeReturn() {
     const data = await res.json();
     const priced = priceCart(pending);
     const hash = await sha256(JSON.stringify(pending));
-    if (!data.paid || data.amount !== priced.total || data.table !== table || data.cartHash !== hash) {
+    if (!data.paid || data.amount !== priced.total || data.cartHash !== hash) {
       throw new Error('Zahlung nicht bestätigt.');
     }
     sessionStorage.removeItem(PENDING_KEY);
@@ -332,21 +332,28 @@ function showOrder(id) {
   window.scrollTo(0, 0);
 }
 
+const isReady = (o) => !o.pickedUp && Object.values(o.stations).every((st) => st === 'fertig');
+
 function renderOrder(id) {
   const o = state.orders.find((x) => x.id === id);
   if (!o) { view = 'menu'; renderMenu(); return; }
-  const allDone = Object.values(o.stations).every((s) => s === 'fertig');
+  const ready = isReady(o);
   const steps = Object.entries(o.stations).map(([st, s]) => `
     <li class="o-step o-step-${s}">
       <span class="o-step-name">${STATION_NAMES[st]}</span>
       <span class="o-step-items">${esc(o.lines.filter((l) => l.station === st).map((l) => `${l.qty}× ${l.name}`).join(', '))}</span>
       <span class="o-status o-status-${s}">${STATUS_TEXT[s]}</span>
     </li>`).join('');
+  const lead = o.pickedUp
+    ? 'Abgeholt. Guten Appetit!'
+    : ready
+      ? 'Alles ist fertig. Bitte holen Sie Ihre Bestellung an der Theke ab.'
+      : 'Ihre Bestellung ist angekommen. Diese Seite aktualisiert sich von selbst und meldet sich, wenn alles fertig ist.';
   app.innerHTML = `
-    <section class="o-confirm">
-      <p class="o-confirm-kicker">Bezahlt · Tisch ${o.table}</p>
-      <h1>Danke! Bestellung #${o.number}</h1>
-      <p>${allDone ? 'Alles ist fertig und kommt gleich an Ihren Tisch.' : 'Ihre Bestellung ist angekommen. Diese Seite aktualisiert sich von selbst.'}</p>
+    <section class="o-confirm${ready ? ' o-confirm-ready' : ''}">
+      <p class="o-confirm-kicker">${ready ? 'Bitte abholen' : 'Bezahlt · Ihre Abholnummer'}</p>
+      <p class="o-pickup" aria-label="Abholnummer ${o.number}">${o.number}</p>
+      <p>${lead}</p>
       <ul class="o-steps">${steps}</ul>
       <div class="o-confirm-actions">
         <button type="button" class="o-btn" data-receipt="${o.id}">Beleg anzeigen</button>
@@ -354,6 +361,25 @@ function renderOrder(id) {
       </div>
     </section>`;
   cartBar.hidden = true;
+}
+
+// Meldet einmal pro Bestellung, wenn sie abholbereit ist: Vibration (Android) + kurzer Ton.
+function announceReady() {
+  for (const o of state.orders) {
+    if (!mine.includes(o.id) || announced.has(o.id) || !isReady(o)) continue;
+    announced.add(o.id);
+    navigator.vibrate?.([200, 100, 200]);
+    try {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      osc.frequency.value = 988;
+      osc.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.2);
+    } catch { /* Ton ist ohne vorheriges Tippen evtl. blockiert */ }
+    toast(`Nummer ${o.number}: bitte abholen!`);
+    if (view !== `order:${o.id}`) showOrder(o.id);
+  }
 }
 
 function openReceipt(id) {
@@ -442,20 +468,18 @@ function render() {
   else renderMenu();
 }
 
-if (!validTable) {
-  app.innerHTML = `
-    <section class="o-confirm">
-      <h1>Bitte QR-Code am Tisch scannen</h1>
-      <p>Jeder Tisch hat einen eigenen QR-Code. So wissen wir, wohin wir Ihre Bestellung bringen.</p>
-      <p><a class="o-btn" href="tische.html">Demo: QR-Codes der Tische</a></p>
-    </section>`;
-} else {
-  document.getElementById('tableLabel').textContent = `Tisch ${table}`;
-  document.title = `Tisch ${table} · Bestellen – Mellifluus`;
+{
   subscribe((s) => {
     state = s;
     // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).
     if (!sheet.open) render();
+    // Schon fertige Bestellungen beim Öffnen nicht erneut melden.
+    if (!announceReady.started) {
+      announceReady.started = true;
+      s.orders.filter(isReady).forEach((o) => announced.add(o.id));
+    } else {
+      announceReady();
+    }
   });
   fetch('/api/checkout')
     .then((r) => (r.ok ? r.json() : {stripe: false}))

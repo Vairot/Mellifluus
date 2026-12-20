@@ -211,14 +211,48 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .t-note { background: #fff3d6; color: var(--gold-deep); padding: 12px 14px; border-radius: 10px; }
 .t-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 16px 0; }
 .t-tools input { width: 70px; padding: 8px; border: 1px solid #cdbf9f; border-radius: 8px; margin-left: 6px; }
-.t-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.t-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 300px)); gap: 16px; }
 .t-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: var(--text-dark); break-inside: avoid; }
-.t-qr svg { width: 140px; height: 140px; display: block; }
+.t-qr svg { width: 160px; height: 160px; display: block; }
 .t-num { font-family: var(--font-heading); font-size: 1.4rem; font-weight: 700; color: var(--green-dark); }
-.t-cta { font-size: .8rem; color: var(--text-muted); }
+.t-cta { font-size: .85rem; color: var(--text-muted); text-align: center; }
 @media print {
   .no-print { display: none; }
   .t-main { padding: 0; }
   .t-grid { grid-template-columns: repeat(3, 1fr); }
   .t-card { border: 1px dashed #999; }
+}
+
+/* ------------------------------------------------------------ Abholnummer (Gast) */
+.o-pickup {
+  margin: 8px auto 12px; width: fit-content; min-width: 160px; padding: 10px 28px; border-radius: 20px;
+  font-family: var(--font-heading); font-size: 4.5rem; font-weight: 700; line-height: 1; color: var(--green-dark);
+  background: #fff; border: 3px solid var(--gold);
+}
+.o-confirm-ready .o-pickup { background: var(--ok); border-color: var(--ok); color: #fff; animation: o-pulse 1.4s ease-in-out 3; }
+.o-confirm-ready .o-confirm-kicker { font-size: 1.3rem; }
+@keyframes o-pulse { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .o-confirm-ready .o-pickup { animation: none; } }
+
+.s-row { display: flex; gap: 8px; }
+.s-row .s-btn { flex: 1; }
+.s-btn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* ------------------------------------------------------------ Abhol-Bildschirm */
+.pickup-body { margin: 0; min-height: 100vh; background: var(--green-dark); color: #fff; display: flex; flex-direction: column; }
+.p-board { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.p-col { padding: 32px 40px; }
+.p-col + .p-col { border-left: 2px solid rgba(255, 255, 255, .15); }
+.p-col h1 { margin: 0 0 24px; font-size: clamp(1.6rem, 3vw, 2.6rem); color: var(--gold); }
+.p-col-ready h1 { color: #9fe0b0; }
+.p-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 16px; }
+.p-list li { font-family: var(--font-heading); font-weight: 700; font-size: clamp(2.4rem, 6vw, 5rem); line-height: 1; min-width: 2.6em; text-align: center; padding: 12px 8px; border-radius: 16px; background: rgba(255, 255, 255, .08); }
+.p-col-ready .p-list li { background: #2f7a45; }
+.p-list li.p-new { animation: o-pulse 1s ease-in-out 4; }
+.p-foot { margin: 0; padding: 10px; text-align: center; color: rgba(255, 255, 255, .5); font-size: .85rem; }
+
+.print-only { display: none; }
+@media print {
+  .print-only { display: flex; }
+  .t-grid { grid-template-columns: repeat(2, 1fr); }
 }

@@ -22,7 +22,7 @@ export function receiptHtml(o) {
   return `
     <p class="o-r-warn">TESTBELEG – kein gültiger Kassenbeleg, keine TSE-Signatur</p>
     <p class="o-r-head"><strong>Mellifluus</strong><br>Kampstraße 7, 32423 Minden</p>
-    <p class="o-r-meta">Bestellung #${o.number} · Tisch ${o.table}<br>${when}</p>
+    <p class="o-r-meta">Abholnummer ${o.number}<br>${when}</p>
     <table class="o-r-table">${rows}</table>
     <p class="o-r-total"><span>Summe</span><strong>${euro(o.total)}</strong></p>
     <table class="o-r-table o-r-vattable">

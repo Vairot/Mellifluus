@@ -2,14 +2,14 @@
 // Zeigt nur die Positionen dieser Station aus bezahlten Bestellungen, älteste zuerst.
 
 import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
-import {subscribe, setStationStatus, setSoldOut} from './store.js';
+import {subscribe, setStationStatus, setSoldOut, setPickedUp} from './store.js';
 import {STATION_NAMES, esc} from './shared.js';
 
 const SLUGS = {kueche: 'kitchen', bar: 'bar'};
 const station = SLUGS[new URLSearchParams(location.search).get('s')];
 const board = document.getElementById('board');
 const LATE_MIN = 10; // ab so vielen Minuten wird ein Bon rot markiert
-const DONE_SHOWN = 6;
+const DONE_SHOWN = 12;
 
 let state = null;
 let knownIds = null;
@@ -30,6 +30,7 @@ function ticket(o, done) {
   const others = Object.keys(o.stations).filter((s) => s !== station);
   const otherCount = o.lines.filter((l) => l.station !== station).reduce((s, l) => s + l.qty, 0);
   const mins = minutesSince(o.paidAt);
+  const allDone = Object.values(o.stations).every((s) => s === 'fertig');
   const items = mine.map((l) => `
     <li><span class="s-qty">${l.qty}×</span> <span class="s-name">${esc(l.name)}</span>
       ${l.options.length ? `<span class="s-opts">${esc(l.options.map((x) => x.choice).join(' · '))}</span>` : ''}
@@ -38,15 +39,18 @@ function ticket(o, done) {
     ? `<p class="s-other">+ ${otherCount} ${otherCount === 1 ? 'Position' : 'Positionen'} von ${others.map((s) => STATION_NAMES[s]).join(', ')}: ${o.stations[others[0]] === 'fertig' ? 'fertig' : 'noch offen'}</p>`
     : '';
   const action = done
-    ? `<button type="button" class="s-btn" data-set="in-arbeit" data-id="${o.id}">Rückgängig</button>`
+    ? `<div class="s-row">
+        <button type="button" class="s-btn" data-set="in-arbeit" data-id="${o.id}">Rückgängig</button>
+        <button type="button" class="s-btn s-btn-done" data-picked="${o.id}" ${allDone ? '' : 'disabled title="Andere Station ist noch nicht fertig"'}>Ausgegeben</button>
+      </div>`
     : status === 'neu'
       ? `<button type="button" class="s-btn s-btn-go" data-set="in-arbeit" data-id="${o.id}">Starten</button>`
       : `<button type="button" class="s-btn s-btn-done" data-set="fertig" data-id="${o.id}">Fertig</button>`;
   return `
     <article class="s-ticket s-ticket-${status}${!done && mins >= LATE_MIN ? ' s-late' : ''}">
       <header>
-        <span class="s-table">Tisch ${o.table}</span>
-        <span class="s-meta">#${o.number} · ${done ? 'fertig' : `${mins} min`}</span>
+        <span class="s-table">Nr. ${o.number}</span>
+        <span class="s-meta">${done ? (allDone ? 'abholbereit' : 'wartet auf andere Station') : `${mins} min`}</span>
       </header>
       <ul class="s-items">${items}</ul>
       ${other}
@@ -57,14 +61,15 @@ function ticket(o, done) {
 function render() {
   const mine = state.orders.filter((o) => station in o.stations);
   const open = mine.filter((o) => o.stations[station] !== 'fertig').sort((a, b) => a.paidAt - b.paidAt);
-  const done = mine.filter((o) => o.stations[station] === 'fertig')
-    .sort((a, b) => (b.times[`${station}-fertig`] || 0) - (a.times[`${station}-fertig`] || 0))
+  // Fertig, aber noch nicht an der Theke übergeben.
+  const done = mine.filter((o) => o.stations[station] === 'fertig' && !o.pickedUp)
+    .sort((a, b) => (a.times[`${station}-fertig`] || 0) - (b.times[`${station}-fertig`] || 0))
     .slice(0, DONE_SHOWN);
   board.innerHTML = `
     <section class="s-open" aria-label="Offene Bons">
       ${open.length ? open.map((o) => ticket(o, false)).join('') : '<p class="s-empty">Keine offenen Bestellungen.</p>'}
     </section>
-    ${done.length ? `<h2 class="s-done-title">Zuletzt fertig</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}`;
+    ${done.length ? `<h2 class="s-done-title">Fertig, noch nicht abgeholt</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}`;
   document.title = `${open.length ? `(${open.length}) ` : ''}${STATION_NAMES[station]} – Mellifluus`;
 }
 
@@ -121,6 +126,8 @@ if (!station) {
   board.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-set]');
     if (b) setStationStatus(b.dataset.id, station, b.dataset.set);
+    const p = e.target.closest('button[data-picked]');
+    if (p) setPickedUp(p.dataset.picked, true);
   });
 
   const soundBtn = document.getElementById('soundBtn');

@@ -1,8 +1,8 @@
 // Vercel Function: /api/checkout — Stripe Checkout im TESTMODUS für die QR-Bestellung.
 //
 //   GET  /api/checkout                    -> {stripe: true|false}  (ist ein Testschlüssel gesetzt?)
-//   POST /api/checkout {table, cart}      -> {url}  Stripe-Bezahlseite; Preise rechnet der Server selbst
-//   GET  /api/checkout?session_id=cs_...  -> {paid, amount, table, cartHash}  nach der Rückkehr von Stripe
+//   POST /api/checkout {cart}             -> {url}  Stripe-Bezahlseite; Preise rechnet der Server selbst
+//   GET  /api/checkout?session_id=cs_...  -> {paid, amount, cartHash}  nach der Rückkehr von Stripe
 //
 // Umgebungsvariable (Vercel -> Settings -> Environment Variables, nur "Preview"):
 //   STRIPE_SECRET_KEY   ein TEST-Schlüssel "sk_test_..." aus einem Stripe-Konto des Cafés.
@@ -13,7 +13,6 @@ import {createHash} from 'node:crypto';
 import {priceCart} from '../lib/order/pricing.js';
 
 const json = (status, data) => Response.json(data, {status});
-const MAX_TABLE = 99;
 
 function testKey() {
   const key = process.env.STRIPE_SECRET_KEY || '';
@@ -38,15 +37,14 @@ async function stripe(path, key, {method = 'GET', form} = {}) {
 }
 
 // Positionen als Stripe-Formularfelder: line_items[0][price_data][...]
-export function checkoutForm({table, cart, priced, origin}) {
+export function checkoutForm({cart, priced, origin}) {
   const form = {
     mode: 'payment',
     locale: 'de',
-    success_url: `${origin}/bestellen.html?t=${table}&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/bestellen.html?t=${table}&abgebrochen=1`,
-    'metadata[table]': String(table),
+    success_url: `${origin}/bestellen.html?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/bestellen.html?abgebrochen=1`,
     'metadata[cart_hash]': cartHash(cart),
-    'payment_intent_data[description]': `Mellifluus Tisch ${table} (Test)`,
+    'payment_intent_data[description]': 'Mellifluus QR-Bestellung (Test)',
   };
   priced.lines.forEach((l, i) => {
     const p = `line_items[${i}]`;
@@ -71,7 +69,6 @@ export async function GET(request) {
     return json(200, {
       paid: s.payment_status === 'paid',
       amount: s.amount_total,
-      table: Number(s.metadata?.table),
       cartHash: s.metadata?.cart_hash,
       ref: s.payment_intent || s.id,
     });
@@ -89,8 +86,6 @@ export async function POST(request) {
   } catch {
     return json(400, {error: 'Ungültige Anfrage.'});
   }
-  const table = Number(body?.table);
-  if (!Number.isInteger(table) || table < 1 || table > MAX_TABLE) return json(400, {error: 'Ungültiger Tisch.'});
   let priced;
   try {
     // Ausverkauft-Liste liegt im Prototyp nur im Browser; mit Datenbank wird sie hier geprüft.
@@ -102,7 +97,7 @@ export async function POST(request) {
   try {
     const session = await stripe('checkout/sessions', key, {
       method: 'POST',
-      form: checkoutForm({table, cart: body.cart, priced, origin}),
+      form: checkoutForm({cart: body.cart, priced, origin}),
     });
     return json(200, {url: session.url, total: priced.total});
   } catch (err) {

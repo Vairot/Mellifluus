@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tisch-QR-Codes (Demo) – Mellifluus</title>
+<title>QR-Bestellung (Demo) – Mellifluus</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="assets/images/logo/mellifluus-logo.jpg">
 <link rel="stylesheet" href="css/fonts.css">
@@ -13,27 +13,30 @@
 
 <main class="t-main">
   <header class="t-head no-print">
-    <h1>QR-Bestellung am Tisch · Demo</h1>
+    <h1>QR-Bestellung · Demo</h1>
     <p>Prototyp im <strong>Testmodus</strong>: keine echten Zahlungen, keine TSE, keine echten Kundendaten.</p>
+    <p>Ein QR-Code für alle Tische. Jede Bestellung bekommt eine <strong>persönliche Abholnummer</strong>.
+      Ist alles fertig, erscheint die Nummer auf dem Handy des Gastes und auf dem Abhol-Bildschirm an der Theke.</p>
     <ol class="t-steps">
-      <li>Küche und Bar öffnen, am besten jeweils in einem eigenen Fenster:
+      <li>Diese Seiten öffnen, am besten jeweils in einem eigenen Fenster:
         <a class="o-btn" href="station.html?s=kueche" target="_blank" rel="noopener">Küchen-Tablet</a>
-        <a class="o-btn" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a></li>
-      <li>Einen Tisch anklicken (oder auf dem Handy den QR-Code scannen) und etwas bestellen.</li>
-      <li>Die Bestellung erscheint sofort aufgeteilt: Speisen in der Küche, Getränke an der Bar.</li>
+        <a class="o-btn" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a>
+        <a class="o-btn" href="abholung.html" target="_blank" rel="noopener">Abhol-Bildschirm</a></li>
+      <li>Den QR-Code anklicken (oder scannen) und etwas bestellen.</li>
+      <li>Speisen erscheinen in der Küche, Getränke an der Bar. Wenn beide „Fertig“ drücken, heißt es: Nummer abholen.
+        Nach der Übergabe drückt das Personal „Ausgegeben“.</li>
     </ol>
     <p class="t-note">Wichtig für die Demo: Ohne Datenbank sehen sich die Seiten nur <strong>im selben Browser</strong>.
       Eine Bestellung vom Handy erscheint also nur auf Küche/Bar-Seiten, die auf demselben Handy offen sind.
       Mit der geplanten Datenbank (Supabase) funktioniert es zwischen allen Geräten.</p>
     <div class="t-tools">
-      <label>Anzahl Tische <input type="number" id="tableCount" min="1" max="99" value="12"></label>
-      <button type="button" class="o-btn" onclick="print()">QR-Codes drucken</button>
+      <button type="button" class="o-btn" onclick="print()">Tischaufsteller drucken</button>
       <button type="button" class="o-btn" id="resetBtn">Demo-Bestellungen löschen</button>
     </div>
   </header>
-  <section class="t-grid" id="grid" aria-label="Tische"></section>
+  <section class="t-grid" id="grid" aria-label="QR-Code zum Bestellen"></section>
 </main>
 
-<script src="js/tische.js"></script>
+<script src="js/qr.js"></script>
 </body>
 </html>
