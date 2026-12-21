@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 
 for (const k of ['VERCEL', 'KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL', 'STRIPE_SECRET_KEY']) delete process.env[k];
-process.env.STAFF_PIN = 'geheim99';
+process.env.STAFF_KEY = 'geheim-geheim-geheim';
 const guest = await import('../api/order.js');
 const staff = await import('../api/staff.js');
 const webhook = await import('../api/stripe-webhook.js');
@@ -12,16 +12,16 @@ const {ITEMS} = await import('../lib/order/menu-data.js');
 
 const drink = ITEMS.find((i) => i.station === 'bar').id;
 const food = ITEMS.find((i) => i.station === 'kitchen').id;
-const call = async (fn, path, {body, pin} = {}) => {
+const call = async (fn, path, {body, key: staffKey} = {}) => {
   const res = await fn(new Request(`http://x${path}`, {
     method: body === undefined ? 'GET' : 'POST',
-    headers: pin ? {'x-staff-pin': pin} : {},
+    headers: staffKey ? {'x-staff-key': staffKey} : {},
     body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
   }));
   return {status: res.status, ...(await res.json())};
 };
 const buy = (key, extra = {}) => call(guest.POST, '/api/order', {body: {table: '5', key, cart: [{id: drink, qty: 1, price: 1}, {id: food, qty: 2}]}, ...extra});
-const act = (body) => call(staff.POST, '/api/staff', {body, pin: 'geheim99'});
+const act = (body) => call(staff.POST, '/api/staff', {body, key: 'geheim-geheim-geheim'});
 
 // Bestellen: Server rechnet, nummeriert, und dieselbe Bestellung entsteht nie doppelt
 const a = await buy('aaaaaaaaaaaaaaaa');
@@ -33,10 +33,10 @@ assert.equal((await call(guest.POST, '/api/order', {body: {table: '99', key: 'c'
 assert.equal((await call(guest.GET, `/api/order?ids=${a.order.id},quatsch`)).orders.length, 1);
 assert.equal((await call(guest.GET, '/api/order')).orders.length, 0, 'ohne ID sieht niemand Bestellungen');
 
-// Personal: nur mit PIN
+// Bildschirme: nur mit Schlüssel
 assert.equal((await call(staff.GET, '/api/staff')).status, 401);
-assert.equal((await call(staff.POST, '/api/staff', {body: {action: 'pause', on: true}, pin: 'falsch'})).status, 401);
-assert.equal((await call(staff.GET, '/api/staff', {pin: 'geheim99'})).orders.length, 2);
+assert.equal((await call(staff.POST, '/api/staff', {body: {action: 'pause', on: true}, key: 'falsch'})).status, 401);
+assert.equal((await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders.length, 2);
 
 // Servieren: erst Teil, dann ganz; Zurücknehmen geht
 const id = a.order.id;
@@ -59,9 +59,12 @@ await act({action: 'pause', on: true});
 assert.equal((await buy('eeeeeeeeeeeeeeee')).status, 409);
 await act({action: 'pause', on: false});
 
-// PIN raten wird gesperrt
-for (let i = 0; i < 12; i++) await call(staff.GET, '/api/staff', {pin: 'falsch'});
-assert.equal((await call(staff.GET, '/api/staff', {pin: 'geheim99'})).status, 429);
+// Fehlversuche (z. B. eines Gastes im selben WLAN) sperren die Bildschirme nicht aus
+for (let i = 0; i < 12; i++) await call(staff.GET, '/api/staff', {key: 'falsch'});
+assert.equal((await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).status, 200);
+process.env.STAFF_KEY = 'kurz';
+assert.equal((await call(staff.GET, '/api/staff', {key: 'kurz'})).status, 503);
+process.env.STAFF_KEY = 'geheim-geheim-geheim';
 
 // Auf Vercel ohne Datenbank: geschlossen. Live-Schlüssel werden nie benutzt.
 process.env.VERCEL = '1';
@@ -98,7 +101,7 @@ globalThis.fetch = async (url, opts) => {
 const s = await buy('9999999999999999');
 assert.equal(s.url, 'https://stripe.example/pay');
 assert.equal((await call(guest.GET, `/api/order?ids=${s.id}`)).orders.length, 0, 'unbezahlt: keine Bestellung');
-const before = (await call(staff.GET, '/api/staff', {pin: 'geheim99'})).orders?.length;
+const before = (await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders?.length;
 paid = true;
 const done = JSON.stringify({type: 'checkout.session.completed', livemode: false, data: {object: {payment_status: 'paid', amount_total: total, payment_intent: 'pi_1', metadata: {order_id: s.id}}}});
 const at = Math.floor(Date.now() / 1000);
@@ -109,6 +112,6 @@ assert.equal((await hook()).status, 200);
 const first = (await call(guest.GET, `/api/order?ids=${s.id}`)).orders[0];
 assert.equal(first.payment.method, 'stripe');
 assert.equal((await buy('9999999999999999')).order.number, first.number);
-assert.equal(before, undefined); // PIN war oben gesperrt
+assert.equal((await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders.length, before + 1);
 
 console.log('✓ Bestell-Server ok');

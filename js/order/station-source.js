@@ -1,8 +1,8 @@
 // Tablet-Ansicht für Küche oder Bar: station.html?s=kueche | station.html?s=bar
-// Zeigt nur die Positionen dieser Station aus bezahlten Bestellungen, älteste zuerst. Zugang nur mit Personal-PIN.
+// Zeigt nur die Positionen dieser Station aus bezahlten Bestellungen, älteste zuerst. Zugang über den privaten Link, ohne Anmeldung.
 
 import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
-import {watchStaff, staffAction, hasPin, setPin, offlineBadge} from './store.js';
+import {watchStaff, staffAction, offlineBadge} from './store.js';
 import {STATION_NAMES, esc} from './shared.js';
 
 const SLUGS = {kueche: 'kitchen', bar: 'bar'};
@@ -125,10 +125,13 @@ if (!station) {
   other.textContent = `Zur ${station === 'kitchen' ? 'Bar' : 'Küche'}`;
 
   const store = watchStaff((s, denied) => {
-    if (denied) { askPin(denied.message); return; }
+    if (denied) {
+      board.innerHTML = '<p class="s-empty">Dieser Bildschirm ist nicht freigeschaltet. Bitte einmal den privaten Link öffnen.</p>';
+      return;
+    }
     offlineBadge(s.online);
     state = s;
-    if (!s.loaded) { // z. B. PIN nicht eingerichtet oder zu viele Versuche
+    if (!s.loaded) { // z. B. Zugang nicht eingerichtet
       if (s.error) board.innerHTML = `<p class="s-empty">${esc(s.error)}</p>`;
       return;
     }
@@ -151,24 +154,9 @@ if (!station) {
   pauseBtn.addEventListener('click', () => {
     if (state?.loaded && (state.paused || confirm('Gäste können dann nicht mehr online bestellen. Pausieren?'))) send({action: 'pause', on: !state.paused});
   });
-  function askPin(message) {
-    state = null;
-    knownIds = null;
-    board.innerHTML = `
-      <form class="s-login">
-        <label>Personal-PIN <input type="password" name="pin" autocomplete="current-password" required></label>
-        <button class="s-btn s-btn-go">Anmelden</button>
-        ${hasPin() ? `<p class="o-error">${esc(message)}</p>` : ''}
-      </form>`;
-    setPin(null);
-    board.querySelector('form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      setPin(new FormData(e.target).get('pin'));
-      board.innerHTML = '<p class="s-empty">Wird geladen …</p>';
-      store.refresh();
-    });
-  }
-  if (hasPin()) store.refresh(); else askPin('');
+  // Privater Link in einem schon offenen Fenster geöffnet: neu laden, damit der Schlüssel übernommen wird.
+  addEventListener('hashchange', () => location.reload());
+  store.refresh();
 
   board.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-set]');

@@ -1,4 +1,4 @@
-// Vercel Function für Küchen- und Bar-Tablet. Jede Anfrage braucht die Personal-PIN (Kopfzeile x-staff-pin).
+// Vercel Function für Küchen- und Bar-Bildschirm. Jede Anfrage braucht den Schlüssel aus dem privaten Link (x-staff-key).
 //   GET  /api/staff                      -> heutige Bestellungen, Ausverkauft, pausiert
 //   POST /api/staff {action, ...}        -> station {id, station, status} | served {id, station, served}
 //                                           | soldout {item, on} | pause {on}
@@ -10,7 +10,7 @@ const STATUS = ['neu', 'in-arbeit', 'fertig'];
 
 async function handle(request, run) {
   try {
-    return (await checkStaff(request)) || (await run());
+    return checkStaff(request) || (await run());
   } catch (err) {
     console.error(err);
     return json(502, {error: 'Gerade nicht erreichbar.'});

@@ -1,12 +1,12 @@
 // Lokaler Testserver: liefert die Seiten UND die /api-Funktionen (wie Vercel). Start: npm run dev  ->  http://localhost:3100/qr.html
-// Bestellungen liegen dabei im Arbeitsspeicher, Zahlung ist eine Testzahlung, Personal-PIN 123456.
+// Bestellungen liegen dabei im Arbeitsspeicher, Zahlung ist eine Testzahlung. Die Links der Bildschirme stehen beim Start in der Konsole.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-process.env.STAFF_PIN ||= '123456'; // nur lokal
+process.env.STAFF_KEY ||= 'nur-lokal-zum-testen'; // nur lokal
 const apis = Object.fromEntries(await Promise.all(['order', 'staff', 'stripe-webhook'].map(async (n) => [`/api/${n}`, await import(path.join(root, `api/${n}.js`))])));
 const types = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.json': 'application/json'};
 const port = Number(process.env.PORT || 3100);
@@ -27,4 +27,4 @@ http.createServer(async (req, res) => {
   if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, {'content-type': types[path.extname(file)] || 'application/octet-stream'});
   fs.createReadStream(file).pipe(res);
-}).listen(port, () => console.log(`http://localhost:${port}/qr.html`));
+}).listen(port, () => console.log([`http://localhost:${port}/qr.html`, ...['kueche', 'bar'].map((s) => `http://localhost:${port}/station.html?s=${s}#key=${process.env.STAFF_KEY}`)].join('\n')));

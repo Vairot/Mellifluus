@@ -44,10 +44,11 @@ export function watchGuest(ids, onState) {
 }
 export const placeOrder = (body) => post('/api/order', body);
 
-const PIN_KEY = 'mellifluus-staff-pin';
-const headers = () => ({'x-staff-pin': encodeURIComponent(localStorage.getItem(PIN_KEY) || '')});
-export const hasPin = () => Boolean(localStorage.getItem(PIN_KEY));
-export const setPin = (pin) => (pin ? localStorage.setItem(PIN_KEY, pin) : localStorage.removeItem(PIN_KEY));
+// Schlüssel aus dem privaten Link (station.html?s=kueche#key=…); das Gerät merkt ihn sich.
+const KEY_STORE = 'mellifluus-staff-key';
+const linkKey = new URLSearchParams(location.hash.slice(1)).get('key');
+if (linkKey) localStorage.setItem(KEY_STORE, linkKey);
+const headers = () => ({'x-staff-key': localStorage.getItem(KEY_STORE) || ''});
 export const watchStaff = (onState) => watch(() => request('/api/staff', {headers: headers()}), onState, () => 4000);
 export const staffAction = (body) => post('/api/staff', body, headers());
 

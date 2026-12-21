@@ -8,7 +8,7 @@ auf dem Küchen-Tablet, Getränke auf dem Bar-Tablet, das Personal bringt alles 
 | Seite | Wofür |
 | --- | --- |
 | `bestellen.html?t=5` | Gast: Karte, Warenkorb, Bezahlen, Live-Status, Bestellübersicht |
-| `station.html?s=kueche` / `?s=bar` | Tablet: Starten / Fertig / Serviert, Ausverkauft, Bestellungen pausieren, Ton. Braucht die Personal-PIN |
+| `station.html?s=kueche` / `?s=bar` | Tablet: Starten / Fertig / Serviert, Ausverkauft, Bestellungen pausieren, Ton. Ohne Anmeldung, über den privaten Link |
 | `qr.html` | Tisch-Aufsteller drucken (auf www.mellifluus.de öffnen, damit die Codes stimmen) |
 
 Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12; ändern, dann `npm run build`). Bestellnummern beginnen jeden Tag bei 101.
@@ -17,7 +17,12 @@ Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12; ändern, dann `npm run
 
 1. **Datenbank:** Storage → Marketplace → Upstash Redis verbinden (setzt `KV_REST_API_URL` und `KV_REST_API_TOKEN` selbst).
    Ohne Datenbank nimmt die Seite auf Vercel keine Bestellungen an.
-2. **`STAFF_PIN`:** PIN für die Tablets, mindestens 6 Zeichen, besser länger. Nach 10 falschen Versuchen 10 Minuten Sperre.
+2. **`STAFF_KEY`:** ein zufälliger Schlüssel für die Bildschirme, mindestens 16 Buchstaben und Ziffern
+   (z. B. `openssl rand -hex 16`). Niemand muss ihn eintippen: auf jedem Bildschirm einmal den privaten Link öffnen
+   und als Lesezeichen speichern:
+   `https://<Adresse>/station.html?s=kueche#key=<STAFF_KEY>` und `…?s=bar#key=<STAFF_KEY>`.
+   Wer den Link kennt, kann Bestellungen abhaken und das Bestellen pausieren, also nicht weitergeben.
+   Ist er doch bekannt geworden: `STAFF_KEY` ändern, neu deployen, neue Links öffnen.
 3. **Zahlung**, eines davon:
    - `STRIPE_SECRET_KEY` = `sk_test_…` (Stripe-Testmodus, Karte 4242 4242 4242 4242), dazu in Stripe einen Webhook auf
      `https://<Adresse>/api/stripe-webhook` mit `checkout.session.completed` und `checkout.session.async_payment_succeeded`
@@ -31,13 +36,13 @@ Ohne Punkt 3 steht auf der Bestellseite „bitte an der Theke bestellen“.
 
 ```
 npm install
-npm run dev     # http://localhost:3100/qr.html, Tablet-PIN 123456, Testzahlung
+npm run dev     # zeigt die Links (Gäste und Bildschirme), Testzahlung
 npm test        # Regeln des Bestell-Servers
 ```
 
 ## Technik
 
-- `lib/order/server.js`: Speicher (Upstash Redis über REST, ohne Zusatzpaket), Nummern, PIN-Prüfung, Status.
+- `lib/order/server.js`: Speicher (Upstash Redis über REST, ohne Zusatzpaket), Nummern, Schlüssel-Prüfung, Status.
 - `api/order.js` (Gäste), `api/staff.js` (Tablets), `api/stripe-webhook.js`. Preise, Ausverkauft, Pause und Tisch prüft immer der Server.
 - Dieselbe Bestellung kann nicht doppelt entstehen (Schlüssel pro Warenkorb); bezahlt wird erst mit Stripes Bestätigung.
 - Handys und Tablets fragen regelmäßig nach (Tablets alle 4 Sekunden). Bestellungen werden nach 30 Tagen gelöscht.
