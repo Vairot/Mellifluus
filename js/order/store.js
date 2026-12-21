@@ -12,7 +12,7 @@
 //
 // Die exportierten Funktionen sind die Schnittstelle, die dann gleich bleibt.
 
-import {DEFAULT_MODE} from '../../lib/order/modes.js';
+import {DEFAULT_MODE, MODES} from '../../lib/order/modes.js';
 
 const PREFIX = 'mellifluus-qr-op:';
 const ROOM_KEY = 'mellifluus-room';
@@ -48,7 +48,10 @@ const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(
 
 let serverOps = []; // in Reihenfolge des Servers
 let serverN = 0;
-let pending = []; // noch nicht bestätigt
+const PENDING_KEY = `mellifluus-pending-ops:${room}`;
+// Noch nicht bestätigte Einträge bleiben auf dem Gerät erhalten (Seite neu laden, Netz weg), bis der Server sie hat.
+let pending = room ? (() => { try { return JSON.parse(localStorage.getItem(PENDING_KEY)) || []; } catch { return []; } })() : [];
+const savePending = () => { try { pending.length ? localStorage.setItem(PENDING_KEY, JSON.stringify(pending)) : localStorage.removeItem(PENDING_KEY); } catch { /* Speicher voll */ } };
 let online = true;
 let loaded = !room; // Live: erst true, wenn der Server zum ersten Mal geantwortet hat
 
@@ -66,6 +69,10 @@ function allOps() {
   return room ? [...serverOps, ...pending] : localOps();
 }
 
+// Schutz gegen kaputte Einträge (z. B. von außen in einen Raum geschickt): sie werden übersprungen.
+const validOrder = (o) => o && typeof o === 'object' && typeof o.id === 'string' && Array.isArray(o.lines)
+  && o.stations && typeof o.stations === 'object' && o.times !== null && typeof o.times === 'object' && Number.isFinite(o.createdAt);
+
 function fold(ops) {
   const s = {orders: [], soldOut: [], mode: DEFAULT_MODE, counter: {day: '', n: FIRST_NUMBER - 1}};
   const seen = new Set();
@@ -75,6 +82,7 @@ function fold(ops) {
     const order = op.orderId && s.orders.find((o) => o.id === op.orderId);
     switch (op.type) {
       case 'create': {
+        if (!validOrder(op.order)) break;
         const day = today(op.t);
         if (s.counter.day !== day) s.counter = {day, n: FIRST_NUMBER - 1};
         s.counter.n += 1;
@@ -105,7 +113,7 @@ function fold(ops) {
         s.soldOut = [...set];
         break;
       }
-      case 'mode': s.mode = op.mode; break;
+      case 'mode': if (MODES[op.mode]) s.mode = op.mode; break;
       case 'reset': s.orders = []; s.soldOut = []; s.counter = {day: '', n: FIRST_NUMBER - 1}; break;
       default:
     }
@@ -128,6 +136,7 @@ function push(op) {
   const full = {id: uid(), t: Date.now(), ...op};
   if (room) {
     pending.push(full);
+    savePending();
     emit();
     flush();
   } else {
@@ -151,6 +160,7 @@ async function flush() {
       body: JSON.stringify({room, ops: sending, since: serverN}),
     });
     const data = await res.json();
+    if (res.status === 409) full = true;
     if (!res.ok) throw new Error(data.error || 'Sync fehlgeschlagen');
     apply(data, sending.map((o) => o.id));
   } catch (err) {
@@ -169,11 +179,14 @@ function apply(data, sentIds = []) {
   loaded = true;
   const known = new Set(serverOps.map((o) => o.id));
   pending = pending.filter((o) => !known.has(o.id) && !sentIds.includes(o.id));
+  savePending();
   online = true;
+  full = false;
   emit();
 }
 
 let lastError = '';
+let full = false;
 async function poll() {
   if (!room) return;
   try {
@@ -182,7 +195,7 @@ async function poll() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Sync fehlgeschlagen');
       if (data.n < serverN) { serverOps = []; serverN = 0; return; } // Raum wurde geleert: neu laden
-      if (data.ops.length || !online) apply(data);
+      if (data.ops.length || !online || !loaded) apply(data);
       serverStore = data.store;
     }
   } catch (err) {
@@ -201,13 +214,14 @@ function updateBadge() {
     badge.setAttribute('role', 'status');
     document.body?.appendChild(badge);
   }
-  badge.classList.toggle('o-live-off', !online);
-  badge.textContent = online ? `Live · Raum ${room}` : `Offline · Raum ${room}`;
+  badge.classList.toggle('o-live-off', !online || full);
+  badge.textContent = full ? `Raum ${room} voll · neuen Raum starten` : online ? `Live · Raum ${room}` : `Offline · Raum ${room}`;
   badge.title = online ? `Geräteübergreifend verbunden${serverStore === 'memory' ? ' (flüchtiger Speicher, keine Datenbank eingerichtet)' : ''}` : (lastError || 'Keine Verbindung zum Server');
 }
 
 if (room) {
   poll();
+  if (pending.length) flush();
   setInterval(poll, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 } else {
@@ -215,7 +229,9 @@ if (room) {
   addEventListener('storage', (e) => { if (e.key && e.key.startsWith(PREFIX)) emit(); });
   // Alte Einträge aufräumen, damit der Demo-Speicher klein bleibt.
   for (const key of Object.keys(localStorage)) {
-    if (key.startsWith(PREFIX) && Date.now() - Number(key.slice(PREFIX.length).split('-')[0]) > MAX_AGE) localStorage.removeItem(key);
+    if (!key.startsWith(PREFIX) || Date.now() - Number(key.slice(PREFIX.length).split('-')[0]) <= MAX_AGE) continue;
+    // Variante und Ausverkauft-Markierungen bleiben (sie sind kein Verlauf), alles andere verfällt.
+    try { if (['create', 'station', 'served', 'reset'].includes(JSON.parse(localStorage.getItem(key)).type)) localStorage.removeItem(key); } catch { localStorage.removeItem(key); }
   }
 }
 

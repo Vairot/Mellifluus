@@ -51,7 +51,12 @@ function loadJSON(store, key, fallback) {
   try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; }
 }
 const saveCart = () => sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
-const saveMine = () => localStorage.setItem(MINE_KEY, JSON.stringify(mine.slice(-20)));
+const saveMine = () => {
+  // Andere Tabs desselben Browsers können inzwischen Bestellungen ergänzt haben: nicht überschreiben.
+  const stored = loadJSON(localStorage, MINE_KEY, []);
+  mine = [...new Set([...stored, ...mine])];
+  localStorage.setItem(MINE_KEY, JSON.stringify(mine.slice(-20)));
+};
 
 function toast(text) {
   toastEl.textContent = text;

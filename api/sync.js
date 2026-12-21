@@ -18,6 +18,27 @@ const MAX_OP_BYTES = 6000;
 const MAX_LOG = 5000;
 const TTL_SECONDS = 2 * 24 * 3600;
 
+const STATIONS = new Set(['kitchen', 'bar']);
+const STATUS = new Set(['neu', 'in-arbeit', 'fertig']);
+const isStr = (x, max = 80) => typeof x === 'string' && x.length <= max;
+
+// Prüft die Form eines Eintrags, damit kein Gerät den Raum mit kaputten Daten lahmlegen kann.
+function validOp(op) {
+  switch (op.type) {
+    case 'create': {
+      const o = op.order;
+      return o && typeof o === 'object' && isStr(o.id) && Array.isArray(o.lines) && o.lines.length <= 40
+        && o.stations && typeof o.stations === 'object' && Object.keys(o.stations).every((k) => STATIONS.has(k) && STATUS.has(o.stations[k]))
+        && o.times && typeof o.times === 'object' && Number.isFinite(o.createdAt) && Number.isFinite(o.paidAt);
+    }
+    case 'station': return isStr(op.orderId) && STATIONS.has(op.station) && STATUS.has(op.status);
+    case 'served': return isStr(op.orderId) && typeof op.served === 'boolean' && (op.station == null || STATIONS.has(op.station));
+    case 'soldout': return isStr(op.item) && typeof op.on === 'boolean';
+    case 'mode': return ['tisch', 'nummer', 'beides'].includes(op.mode);
+    default: return true; // reset
+  }
+}
+
 const json = (status, data) => Response.json(data, {status, headers: {'Cache-Control': 'no-store'}});
 
 const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
@@ -90,7 +111,7 @@ export async function POST(request) {
   for (const op of ops) {
     const text = JSON.stringify(op);
     if (!op || typeof op !== 'object' || !TYPES.has(op.type) || typeof op.id !== 'string' || op.id.length > 40
-      || !Number.isFinite(op.t) || text.length > MAX_OP_BYTES) {
+      || !Number.isFinite(op.t) || text.length > MAX_OP_BYTES || !validOp(op)) {
       return json(400, {error: 'Ungültiger Eintrag.'});
     }
     items.push(text);

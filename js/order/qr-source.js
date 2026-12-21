@@ -72,7 +72,10 @@ document.getElementById('modes').addEventListener('click', (e) => {
 
 document.getElementById('resetBtn').addEventListener('click', () => {
   resetDemo();
-  document.getElementById('resetBtn').textContent = 'Gelöscht ✓';
+  const btn = document.getElementById('resetBtn');
+  const label = btn.textContent;
+  btn.textContent = 'Gelöscht ✓';
+  setTimeout(() => { btn.textContent = label; }, 2000);
 });
 
 // ---------------------------------------------------------------- Mehrere Geräte (Live-Raum)
