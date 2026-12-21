@@ -12,8 +12,6 @@
 //
 // Die exportierten Funktionen sind die Schnittstelle, die dann gleich bleibt.
 
-import {DEFAULT_MODE, MODES} from '../../lib/order/modes.js';
-
 const PREFIX = 'mellifluus-qr-op:';
 const ROOM_KEY = 'mellifluus-room';
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('mellifluus-qr-ops') : null;
@@ -50,7 +48,7 @@ const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(
 // (store "memory") liegen die Einträge je Server-Instanz getrennt; dann trägt jedes Gerät seinen Verlauf bei
 // jeder Anfrage mit und der Server bildet nur die Vereinigung ("gossip"). So finden sich alle Geräte trotzdem.
 const CACHE_KEY = `mellifluus-ops-cache:${room}`;
-let serverOps = room ? (() => { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || []; } catch { return []; } })() : [];
+let serverOps = room ? (() => { try { return (JSON.parse(localStorage.getItem(CACHE_KEY)) || []).filter((o) => o.type !== 'mode'); } catch { return []; } })() : [];
 const saveCache = () => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(serverOps.slice(-300))); } catch { /* Speicher voll */ } };
 let gossip = false; // true, sobald der Server meldet: kein gemeinsamer Speicher
 const byTime = (a, b) => (a.t - b.t) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -82,7 +80,7 @@ const validOrder = (o) => o && typeof o === 'object' && typeof o.id === 'string'
   && o.stations && typeof o.stations === 'object' && o.times !== null && typeof o.times === 'object' && Number.isFinite(o.createdAt);
 
 function fold(ops) {
-  const s = {orders: [], soldOut: [], mode: DEFAULT_MODE, counter: {day: '', n: FIRST_NUMBER - 1}};
+  const s = {orders: [], soldOut: [], counter: {day: '', n: FIRST_NUMBER - 1}};
   const seen = new Set();
   // Geht die Uhr eines Geräts nach, würde sein Statuswechsel VOR der Bestellung einsortiert. Solche Einträge
   // werden zurückgestellt und nach den übrigen angewendet, statt verloren zu gehen.
@@ -128,7 +126,6 @@ function fold(ops) {
         s.soldOut = [...set];
         break;
       }
-      case 'mode': if (MODES[op.mode]) s.mode = op.mode; break;
       case 'reset': s.orders = []; s.soldOut = []; s.counter = {day: '', n: FIRST_NUMBER - 1}; break;
       default:
     }
@@ -265,7 +262,7 @@ if (room) {
   // Alte Einträge aufräumen, damit der Demo-Speicher klein bleibt.
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(PREFIX) || Date.now() - Number(key.slice(PREFIX.length).split('-')[0]) <= MAX_AGE) continue;
-    // Variante und Ausverkauft-Markierungen bleiben (sie sind kein Verlauf), alles andere verfällt.
+    // Ausverkauft-Markierungen bleiben (sie sind kein Verlauf), alles andere verfällt.
     try { if (['create', 'station', 'served', 'reset'].includes(JSON.parse(localStorage.getItem(key)).type)) localStorage.removeItem(key); } catch { localStorage.removeItem(key); }
   }
 }
@@ -281,7 +278,7 @@ export const getState = () => compute();
 
 // ---------------------------------------------------------------- Aktionen
 // priced = Ergebnis von priceCart(); payment = {method, ref}
-export function createOrder({priced, payment, table, mode, paid = false}) {
+export function createOrder({priced, payment, table, paid = false}) {
   // Schon bezahlte Bestellungen (Stripe) werden nie abgelehnt.
   const gone = paid ? null : priced.lines.find((l) => compute().soldOut.includes(l.id));
   if (gone) throw new Error(`${gone.name} ist gerade ausverkauft.`);
@@ -294,8 +291,7 @@ export function createOrder({priced, payment, table, mode, paid = false}) {
     t: now,
     order: {
       id: orderId,
-      table, // wohin das Personal die Bestellung bringt (null in Variante B)
-      mode, // Service-Variante zum Zeitpunkt der Bestellung
+      table, // wohin das Personal die Bestellung bringt
       createdAt: now,
       paidAt: now,
       payment: {...payment, test: true},
@@ -324,16 +320,11 @@ export function setSoldOut(itemId, soldOut) {
   push({type: 'soldout', item: itemId, on: soldOut});
 }
 
-// Demo: Service-Variante umschalten (A/B/C), gilt für alle Seiten im selben Browser bzw. Raum.
-export function setMode(mode) {
-  push({type: 'mode', mode});
-}
-
 export function resetDemo() {
   if (!room) {
-    const {mode} = compute();
     for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key);
-    push({type: 'mode', mode});
+    channel?.postMessage('changed');
+    emit();
     return;
   }
   push({type: 'reset'});

@@ -8,11 +8,11 @@
 // KV_REST_API_TOKEN bzw. UPSTASH_REDIS_REST_URL und UPSTASH_REDIS_REST_TOKEN) bleibt alles zuverlässig
 // erhalten. Ohne Datenbank liegt der Verlauf im Arbeitsspeicher der Funktion: für eine kurze Vorführung oft
 // ausreichend, aber nicht garantiert (Vercel kann Instanzen jederzeit wechseln). GET zeigt unter "store",
-// welche Variante läuft. Es werden nur Test-Bestellungen der Demo gespeichert (2 Tage, dann gelöscht).
+// welcher Speicher läuft. Es werden nur Test-Bestellungen der Demo gespeichert (2 Tage, dann gelöscht).
 // Setup: QR-BESTELLUNG.md, Abschnitt "Mehrere Geräte".
 
 const ROOM = /^[a-z0-9]{4,16}$/i;
-const TYPES = new Set(['create', 'station', 'served', 'soldout', 'mode', 'reset']);
+const TYPES = new Set(['create', 'station', 'served', 'soldout', 'reset']);
 const MAX_OPS_PER_POST = 20;
 const MAX_GOSSIP_OPS = 300; // ohne Datenbank bringt jedes Gerät seinen Verlauf mit
 const MAX_OP_BYTES = 6000;
@@ -35,7 +35,6 @@ function validOp(op) {
     case 'station': return isStr(op.orderId) && STATIONS.has(op.station) && STATUS.has(op.status);
     case 'served': return isStr(op.orderId) && typeof op.served === 'boolean' && (op.station == null || STATIONS.has(op.station));
     case 'soldout': return isStr(op.item) && typeof op.on === 'boolean';
-    case 'mode': return ['tisch', 'nummer', 'beides'].includes(op.mode);
     default: return true; // reset
   }
 }

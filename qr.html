@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>QR-Bestellung (Demo) – Mellifluus</title>
+<title>Am Tisch bestellen: Tische und Tablets – Mellifluus</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="assets/images/logo/mellifluus-logo.jpg">
 <link rel="stylesheet" href="css/fonts.css">
@@ -13,54 +13,30 @@
 
 <main class="t-main">
   <header class="t-head no-print">
-    <h1>QR-Bestellung · Demo</h1>
-    <p>Prototyp im <strong>Testmodus</strong>: keine echten Zahlungen, keine TSE, keine echten Kundendaten.</p>
+    <h1>Bestellen am Tisch</h1>
+    <p>Jeder Tisch hat seinen eigenen QR-Code. Gäste bestellen und bezahlen am Handy, das Personal bringt alles an den Tisch.
+      <strong>Testmodus:</strong> keine echten Zahlungen, keine TSE, keine echten Kundendaten.</p>
 
-    <details class="t-script" id="script">
-      <summary>Vorführung in 3 Schritten (zum Abhaken beim Gespräch)</summary>
-      <ol class="t-steps">
-        <li><label><input type="checkbox" data-step="1"> <strong>Gast am Handy:</strong> <span id="stepGuest"></span> Zwei, drei Getränke oder ein Essen wählen, eine Sonderoption und einen Hinweis („ohne Zwiebeln“) zeigen, bezahlen (Testmodus).
-          <em class="say">Sagen: „Der Gast wartet nicht an der Kasse. Preise und Steuer rechnet das System, nicht das Handy.“</em></label></li>
-        <li><label><input type="checkbox" data-step="2"> <strong>Küche und Bar:</strong> Die Bestellung ist nach 1–2 Sekunden auf beiden Tablets, jedes zeigt <em>nur seine</em> Positionen. <strong>Starten</strong>, dann <strong>Fertig</strong>. Ein Gericht über „Ausverkauft“ sperren und am Handy zeigen, dass es grau wird.
-          <em class="say">Sagen: „Die Küche sieht keine Getränke, die Bar kein Essen. Nichts geht verloren, nichts muss aufgeschrieben werden.“</em></label></li>
-        <li><label><input type="checkbox" data-step="3"> <strong>Übergabe:</strong> <span id="stepServe"></span> Am Handy erscheint der Status von selbst. Zum Schluss den <strong>Beleg</strong> zeigen (Testbeleg, noch ohne TSE).
-          <em class="say">Sagen: „Offen ist: Kassensystem/TSE klären, echtes Stripe-Konto, Allergene. Das klären wir mit dem Steuerberater.“</em></label></li>
-      </ol>
-      <p><button type="button" class="o-btn" id="scriptReset">Haken zurücksetzen</button></p>
-    </details>
+    <ol class="t-steps">
+      <li><strong>Gast:</strong> scannt den Code am Tisch, wählt, bezahlt und sieht den Status am Handy.</li>
+      <li><strong>Küche und Bar:</strong> jede Station sieht nur ihre Positionen, tippt <strong>Starten</strong>, dann <strong>Fertig</strong>.</li>
+      <li><strong>Service:</strong> bringt alles an den Tisch und tippt am Tablet <strong>Serviert</strong>.</li>
+    </ol>
 
-    <h2 class="t-h2">1. Variante wählen</h2>
-    <div class="t-modes" id="modes" role="radiogroup" aria-label="Service-Variante"></div>
-
-    <details class="t-compare" open>
-      <summary>Vergleich für das Gespräch mit dem Küchenchef</summary>
-      <table>
-        <thead><tr><th></th><th>A · Fester Tisch-QR-Code</th><th>B · Nur Nummer</th><th>C · Nummer und Tisch</th></tr></thead>
-        <tbody>
-          <tr><th>QR-Codes</th><td>einer pro Tisch</td><td>einer für alle</td><td>einer für alle</td></tr>
-          <tr><th>Gast muss</th><td>nur scannen</td><td>nur scannen, später abholen</td><td>Tischnummer eintippen</td></tr>
-          <tr><th>Wer bringt das Essen?</th><td>Personal an den Tisch</td><td>Gast holt an der Theke</td><td>Personal an den Tisch</td></tr>
-          <tr><th>Auf dem Bon</th><td>Tisch 5 (Nr. 101 klein)</td><td>Nr. 101</td><td>Nr. 101 · Tisch 5</td></tr>
-          <tr><th>Gut, wenn …</th><td>Tische fest stehen; wie im normalen Café</td><td>viel los ist, wenig Personal</td><td>Tische oft verschoben werden</td></tr>
-          <tr><th>Risiko</th><td>Gast wechselt den Platz (kann ihn in der Seite ändern)</td><td>Gast verpasst die Meldung; Theke wird voll</td><td>Gast tippt falsche Nummer</td></tr>
-          <tr><th>Vorbereitung</th><td>Nummernschild + QR-Aufsteller je Tisch</td><td>ein paar gleiche Aufsteller</td><td>Nummernschild je Tisch + gleiche Aufsteller</td></tr>
-        </tbody>
-      </table>
-    </details>
-
-    <h2 class="t-h2">2. Tablets öffnen</h2>
+    <h2 class="t-h2">1. Tablets öffnen</h2>
     <p>Am besten jeweils in einem eigenen Fenster:
       <a class="o-btn" id="kitchenLink" href="station.html?s=kueche" target="_blank" rel="noopener">Küchen-Tablet</a>
       <a class="o-btn" id="barLink" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a></p>
     <div class="t-live" id="live"></div>
 
-    <h2 class="t-h2">3. Bestellen</h2>
-    <p id="howto"></p>
-    <p class="t-note">Ohne Live-Modus sehen sich die Seiten nur <strong>im selben Browser</strong>. Für die Vorführung mit
-      Handy und Tablets den <strong>Live-Modus</strong> (Schritt 2) starten. Später übernimmt eine richtige Datenbank (Supabase).</p>
+    <h2 class="t-h2">2. Tisch-Aufsteller</h2>
+    <p>Zum Ausprobieren einen Tisch unten anklicken oder den Code mit dem Handy scannen.</p>
+    <p class="t-note">Ohne Live-Modus sehen sich die Seiten nur <strong>im selben Browser</strong>. Für Handy und Tablets auf
+      verschiedenen Geräten erst den <strong>Live-Modus</strong> (Schritt 1) starten, dann die Aufsteller drucken:
+      der Raumcode steckt im QR-Code.</p>
     <div class="t-tools">
       <button type="button" class="o-btn" onclick="print()">QR-Aufsteller drucken</button>
-      <button type="button" class="o-btn" id="resetBtn">Demo-Bestellungen löschen</button>
+      <button type="button" class="o-btn" id="resetBtn">Test-Bestellungen löschen</button>
     </div>
   </header>
   <section class="t-grid" id="grid" aria-label="QR-Aufsteller"></section>

@@ -1,25 +1,21 @@
 # QR-Bestellung am Tisch (Prototyp, Testmodus)
 
 Gäste scannen einen QR-Code, bestellen und bezahlen am Handy. Speisen erscheinen auf dem Küchen-Tablet,
-Getränke auf dem Bar-Tablet. Wie das Essen zum Gast kommt, ist noch offen; die Demo zeigt drei Varianten,
-umschaltbar auf `qr.html` (`lib/order/modes.js`):
+Getränke auf dem Bar-Tablet.
 
-| Variante | QR-Codes | Bon zeigt | Wer bringt |
-| --- | --- | --- | --- |
-| **A · Fester Tisch-QR-Code** (Standard) | einer pro Tisch, Tisch steckt im Code (`bestellen.html?t=5`) | Tisch 5 (Nr. 101 klein) | Personal an den Tisch, „Serviert“ |
-| **B · Nur Nummer** | einer für alle | Nr. 101 | Gast holt an der Theke ab, wenn sein Handy „Bitte abholen“ zeigt; „Ausgegeben“ |
-| **C · Nummer und Tisch** | einer für alle, Gast wählt seinen Tisch | Nr. 101 · Tisch 5 | Personal an den Tisch, „Serviert“ |
+Ablauf: Jeder Tisch hat einen eigenen QR-Code (`bestellen.html?t=5`). Der Gast bestellt und bezahlt am Handy, der Bon
+zeigt „Tisch 5“ (Nr. 101 klein), das Personal bringt alles an den Tisch und tippt „Serviert“.
 
 ## Seiten
 
 | Seite | Wofür |
 | --- | --- |
-| `qr.html` | Demo-Start: Variante wählen, Vergleich für den Küchenchef, QR-Aufsteller (druckbar), Links zu den Tablets, Demo zurücksetzen |
-| `bestellen.html?t=5` | Bestellseite (A: für Tisch 5): Karte, Optionen, Warenkorb, Tischwahl, Testzahlung, Bestellnummer, Live-Status, Beleg |
+| `qr.html` | QR-Aufsteller je Tisch (druckbar), Links zu den Tablets, Live-Modus, Test-Bestellungen löschen |
+| `bestellen.html?t=5` | Bestellseite für Tisch 5: Karte, Optionen, Warenkorb, Tischwahl, Testzahlung, Bestellnummer, Live-Status, Beleg |
 | `station.html?s=kueche` | Küchen-Tablet: nur Speisen, Starten / Fertig / Serviert, Ausverkauft-Schalter, Ton |
 | `station.html?s=bar` | Bar-Tablet: nur Getränke |
 
-Tische stehen in `lib/order/tables.js` (Demo: 1 bis 12). Bestellnummern starten jeden Tag bei 101
+Die Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12, Anzahl und Namen dort ändern, dann `npm run build`). Bestellnummern starten jeden Tag bei 101
 (`FIRST_NUMBER` in `js/order/store.js`), damit sie sich nicht mit Nummern der Kasse überschneiden.
 „Serviert“ geht erst, wenn Küche und Bar fertig sind.
 
@@ -30,9 +26,9 @@ Tische stehen in `lib/order/tables.js` (Demo: 1 bis 12). Bestellnummern starten 
   **Allergene fehlen noch** und müssen vom Café ergänzt werden.
 - `lib/order/pricing.js`: Preis- und MwSt.-Berechnung, im Browser und auf dem Server gleich.
 - `js/order/*-source.js`: Seiten-Code, von `build.js` mit esbuild zu `js/bestellen.js`,
-  `js/station.js`, `js/tische.js` gebündelt (`npm run build`).
+  `js/station.js`, `js/qr.js` gebündelt (`npm run build`).
 - `js/order/store.js`: **Ereignisliste** statt eines großen Datensatzes: jede Aktion (Bestellung, Statuswechsel,
-  ausverkauft, Variante) ist ein Eintrag, der Zustand wird daraus berechnet. Dadurch überschreiben sich zwei
+  ausverkauft) ist ein Eintrag, der Zustand wird daraus berechnet. Dadurch überschreiben sich zwei
   Geräte nie, und Bestellnummern sind überall gleich. Ohne Raumcode liegen die Einträge in localStorage
   (nur **derselbe Browser**). Mit Raumcode (`?room=CODE`, Live-Modus auf qr.html) laufen sie über `api/sync.js`.
 - `api/sync.js`: Live-Abgleich für **mehrere Geräte** (Handy + Tablets). Die Seiten fragen alle 1,5 Sekunden nach.
@@ -41,7 +37,7 @@ Tische stehen in `lib/order/tables.js` (Demo: 1 bis 12). Bestellnummern starten 
   deployen. Ohne Datenbank nutzt die Funktion ihren Arbeitsspeicher. Weil Vercel mehrere Instanzen mit getrenntem Speicher
   starten kann, trägt dann jedes Gerät seinen Verlauf bei jeder Anfrage mit (Vereinigung nach Eintrags-ID): die Geräte
   finden sich nach 1–3 Sekunden trotzdem. Für eine kurze Vorführung reicht das, aber Vercel
-  kann den Speicher jederzeit leeren (qr.html zeigt im Live-Modus, welche Variante läuft). Gespeichert werden nur
+  kann den Speicher jederzeit leeren (qr.html zeigt im Live-Modus, ob eine Datenbank verbunden ist). Gespeichert werden nur
   Test-Bestellungen, nach 2 Tagen verfallen sie. Später ersetzt Supabase dieses Modul.
 - `api/checkout.js`: Stripe Checkout im **Testmodus**. Ist in Vercel (nur Preview) `STRIPE_SECRET_KEY`
   mit einem `sk_test_...`-Schlüssel gesetzt, leitet die Bestellseite zur Stripe-Testkasse weiter
@@ -55,7 +51,7 @@ npm install
 npm run dev          # http://localhost:3000/qr.html
 ```
 
-Variante wählen, Küche und Bar in eigenen Fenstern öffnen, dann einen QR-Code anklicken und bestellen.
+Küche und Bar in eigenen Fenstern öffnen, dann einen QR-Code anklicken und bestellen.
 (Lokal gibt es `api/sync.js` nicht; für den Live-Modus die Vercel-Vorschau nutzen oder `vercel dev`.)
 
 ## Mehrere Geräte (Vorführung mit Handy und Tablets)

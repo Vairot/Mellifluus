@@ -1,15 +1,12 @@
 // Bestellseite für Gäste. Ablauf: Karte -> Warenkorb -> (Test-)Zahlung -> Bestellnummer -> Küche/Bar ->
-// Live-Status + Beleg auf dem Handy. Drei Service-Varianten (lib/order/modes.js):
-//   A tisch:  bestellen.html?t=5 vom Tisch-QR-Code, Personal bringt an den Tisch.
-//   B nummer: bestellen.html, nur Nummer, Gast holt an der Theke ab.
-//   C beides: bestellen.html, Gast wählt seinen Tisch, bekommt eine Nummer, Personal bringt.
-// Ohne Tisch im QR-Code (A) oder in C wählt der Gast den Tisch selbst.
+// Live-Status + Beleg auf dem Handy.
+// Jeder Tisch hat einen eigenen QR-Code (bestellen.html?t=5); das Personal bringt an den Tisch.
+// Ohne Tisch im Link wählt der Gast ihn vor dem Bezahlen selbst.
 
 import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
 import {subscribe, getState, createOrder} from './store.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
-import {modeOf} from '../../lib/order/modes.js';
 import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc} from './shared.js';
 
 const params = new URLSearchParams(location.search);
@@ -31,11 +28,10 @@ let mine = loadJSON(localStorage, MINE_KEY, []);
 const announced = new Set(); // Bestellungen, für die "fertig" schon gemeldet wurde
 
 // Tisch aus dem QR-Code (?t=5) hat Vorrang, sonst der zuletzt gewählte in diesem Tab.
-// In Variante C wählt der Gast immer selbst (ein QR-Code für alle).
 // Ein neuer Scan (anderer ?t= als zuletzt in diesem Tab) setzt den Tisch neu; beim Neuladen derselben Adresse
 // bleibt eine vom Gast geänderte Wahl erhalten.
 const SCANNED_KEY = 'mellifluus-table-scanned';
-const urlTable = isTable(params.get('t')) && modeOf(getState().mode).tableFromQr ? params.get('t') : null; // in C zählt der QR-Code nicht, der Gast wählt
+const urlTable = isTable(params.get('t')) ? params.get('t') : null;
 const rescanned = urlTable && urlTable !== sessionStorage.getItem(SCANNED_KEY);
 if (urlTable) sessionStorage.setItem(SCANNED_KEY, urlTable);
 let table = rescanned ? urlTable : (sessionStorage.getItem(TABLE_KEY) || urlTable);
@@ -107,7 +103,7 @@ function myOrdersHtml() {
   const rows = orders.slice().reverse().map((o) => `
     <li><button type="button" class="o-mine-row" data-show-order="${o.id}">
       <span>Nr. <strong>${o.number}</strong>${o.table ? ` · Tisch ${esc(o.table)}` : ''}</span>
-      <span>${isReady(o) ? `<span class="o-status o-status-fertig">${modeOf(o.mode).serve ? 'Kommt gleich' : 'Bitte abholen'}</span>` : stationSummary(o)}</span>
+      <span>${isReady(o) ? `<span class="o-status o-status-fertig">${'Kommt gleich'}</span>` : stationSummary(o)}</span>
     </button></li>`).join('');
   return `<section class="o-mine"><h2>Ihre Bestellungen</h2><ul>${rows}</ul>${receipts}</section>`;
 }
@@ -235,13 +231,11 @@ function openCart() {
     ${priced ? `
       <div class="o-total"><span>Gesamt</span><strong>${euro(priced.total)}</strong></div>
       <p class="o-vat">enthält ${priced.vat.map((v) => `${v.rate} % MwSt. ${euro(v.tax)}`).join(', ')}</p>
-      ${mode().needsTable ? `<div class="o-place">
+      <div class="o-place">
         <span>Ihr Platz: <strong>${table ? `Tisch ${esc(table)}` : 'noch nicht gewählt'}</strong></span>
         <button type="button" class="o-link" data-pick-table>${table ? 'ändern' : 'Tisch wählen'}</button>
-      </div>` : ''}
-      <p class="o-hint">${mode().serve
-        ? 'Nach dem Bezahlen bekommen Sie Ihre Bestellnummer. Wir bringen alles an Ihren Tisch.'
-        : 'Nach dem Bezahlen bekommen Sie Ihre persönliche Nummer. Sobald alles fertig ist, meldet sich Ihr Handy und Sie holen an der Theke ab.'}</p>
+      </div>
+      <p class="o-hint">Nach dem Bezahlen bekommen Sie Ihre Bestellnummer. Wir bringen alles an Ihren Tisch.</p>
       <button type="button" class="o-btn o-btn-primary o-btn-block" data-go-pay>Weiter zur Zahlung</button>`
     : `<p class="o-error">${esc(sheetForm.dataset.error || 'Bitte prüfen Sie den Warenkorb.')}</p>`}
   `;
@@ -285,7 +279,7 @@ function openPay() {
 }
 
 async function pay() {
-  if (mode().needsTable && !table) { openTablePicker(true); return; }
+  if (!table) { openTablePicker(true); return; }
   const btn = document.getElementById('payBtn');
   btn.disabled = true;
   btn.textContent = 'Zahlung läuft …';
@@ -306,7 +300,7 @@ async function payInner(btn) {
   }
   if (stripeEnabled) {
     try {
-      sessionStorage.setItem(PENDING_KEY, JSON.stringify({cart, table: placeFor()}));
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify({cart, table}));
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -337,7 +331,7 @@ async function payInner(btn) {
 }
 
 function finishOrder(priced, payment) {
-  const order = createOrder({priced, payment, table: placeFor(), mode: state.mode, paid: payment.method === 'stripe'});
+  const order = createOrder({priced, payment, table, paid: payment.method === 'stripe'});
   mine.push(order.id);
   saveMine();
   cart = [];
@@ -384,16 +378,13 @@ async function sha256(text) {
 function showOrder(id) {
   if (view === 'menu') history.pushState({order: id}, '');
   view = `order:${id}`;
+  toastEl.classList.remove('show'); // sonst verdeckt die Warenkorb-Meldung die Knöpfe
   render();
   window.scrollTo(0, 0);
 }
 
-const mode = () => modeOf(state.mode);
-const placeFor = () => (mode().needsTable ? table : null);
-
 function updateLabel() {
   const label = document.getElementById('tableLabel');
-  label.hidden = !mode().needsTable;
   label.textContent = table ? `Tisch ${table}` : 'Tisch wählen';
   label.setAttribute('aria-label', table ? `Tisch ${table}, ändern` : 'Tisch wählen');
 }
@@ -410,21 +401,16 @@ function renderOrder(id) {
       <span class="o-step-items">${esc(o.lines.filter((l) => l.station === st).map((l) => `${l.qty}× ${l.name}`).join(', '))}</span>
       <span class="o-status o-status-${s}">${STATUS_TEXT[s]}</span>
     </li>`).join('');
-  const m = modeOf(o.mode);
   const lead = o.served
-    ? (m.serve ? 'Serviert. Guten Appetit!' : 'Abgeholt. Guten Appetit!')
+    ? 'Serviert. Guten Appetit!'
     : ready
-      ? (m.serve ? `Alles ist fertig und kommt gleich an Tisch ${esc(o.table)}.` : 'Alles ist fertig. Bitte holen Sie Ihre Bestellung an der Theke ab.')
-      : (m.serve ? `Wir bringen Ihre Bestellung an Tisch ${esc(o.table)}.` : 'Wir melden uns hier, sobald alles fertig ist.') + ' Diese Seite aktualisiert sich von selbst.';
-  // A: Tisch steht im Vordergrund, B und C: die persönliche Nummer.
-  const big = o.mode === 'tisch' && o.table ? `Tisch ${esc(o.table)}` : String(o.number);
-  const kicker = ready
-    ? (m.serve ? 'Fertig · kommt gleich' : 'Bitte abholen')
-    : o.mode === 'tisch' ? `Bezahlt · Bestellung Nr. ${o.number}` : `Bezahlt · Ihre Nummer${o.table ? ` · Tisch ${esc(o.table)}` : ''}`;
+      ? `Alles ist fertig und kommt gleich an Tisch ${esc(o.table)}.`
+      : `Wir bringen Ihre Bestellung an Tisch ${esc(o.table)}. Diese Seite aktualisiert sich von selbst.`;
+  const kicker = ready ? 'Fertig · kommt gleich' : `Bezahlt · Bestellung Nr. ${o.number}`;
   app.innerHTML = `
     <section class="o-confirm${ready ? ' o-confirm-ready' : ''}">
       <p class="o-confirm-kicker">${kicker}</p>
-      <p class="o-pickup">${big}</p>
+      <p class="o-pickup">Tisch ${esc(o.table)}</p>
       <p>${lead}</p>
       <ul class="o-steps">${steps}</ul>
       <div class="o-confirm-actions">
@@ -471,7 +457,7 @@ function announceReady() {
       osc.start();
       osc.stop(ctx.currentTime + 0.2);
     } catch { /* Ton ist ohne vorheriges Tippen evtl. blockiert */ }
-    toast(modeOf(o.mode).serve ? `Nr. ${o.number} ist fertig und kommt gleich an Ihren Tisch.` : `Nr. ${o.number}: bitte an der Theke abholen!`);
+    toast(`Nr. ${o.number} ist fertig und kommt gleich an Ihren Tisch.`);
     if (view === 'menu' && !sheet.open && mine.filter((id) => state.orders.some((x) => x.id === id && !x.served)).length === 1) showOrder(o.id); // nur wenn der Gast nichts anderes tut
   }
 }
@@ -532,7 +518,7 @@ sheetForm.addEventListener('click', (e) => {
     updateItemPrice();
   }
   if (t.dataset.cartQty) changeCartQty(Number(t.dataset.cartQty), Number(t.dataset.delta));
-  if (t.hasAttribute('data-go-pay')) { if (table || !mode().needsTable) openPay(); else openTablePicker(true); }
+  if (t.hasAttribute('data-go-pay')) { if (table) openPay(); else openTablePicker(true); }
   if (t.hasAttribute('data-pick-table')) openTablePicker(false);
   if (t.dataset.table) {
     setTable(t.dataset.table);
@@ -577,16 +563,12 @@ function render() {
   else renderMenu();
 }
 
-let lastMode = null;
 {
   const label = document.getElementById('tableLabel');
   label.addEventListener('click', () => openTablePicker(false));
   subscribe((s) => {
-    const modeChanged = lastMode && lastMode !== s.mode;
-    lastMode = s.mode;
     state = s;
     updateLabel();
-    if (modeChanged && sheet.open && !paying) { closeSheet(); toast('Die Bestellart wurde geändert.'); }
     // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).
     if (!sheet.open) render();
     // Schon fertige Bestellungen beim Öffnen nicht erneut melden (im Live-Modus erst nach der ersten Serverantwort).
