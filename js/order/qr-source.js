@@ -45,7 +45,20 @@ async function renderGrid(mode) {
   }
 }
 
+const GUEST_STEP = {
+  tisch: 'Den QR-Code von „Tisch 5“ scannen.',
+  nummer: 'Den gemeinsamen QR-Code scannen, keine Tischnummer nötig.',
+  beides: 'Den gemeinsamen QR-Code scannen und vor dem Bezahlen die Tischnummer wählen.',
+};
+const SERVE_STEP = {
+  tisch: 'Wenn beide Tablets „Fertig“ zeigen, am Tablet „Serviert“ drücken, so als würde das Personal an Tisch 5 liefern.',
+  nummer: 'Wenn beide fertig sind, zeigt das Handy „Bitte abholen“ und piept; am Tablet „Ausgegeben“ drücken.',
+  beides: 'Wenn beide Tablets „Fertig“ zeigen, am Tablet „Serviert“ drücken, wie bei der Lieferung an den Tisch.',
+};
+
 function render(mode) {
+  document.getElementById('stepGuest').textContent = GUEST_STEP[mode];
+  document.getElementById('stepServe').textContent = SERVE_STEP[mode];
   document.getElementById('modes').innerHTML = Object.entries(MODES).map(([id, m]) => `
     <button type="button" class="t-mode${id === mode ? ' active' : ''}" role="radio" aria-checked="${id === mode}" data-mode="${id}">
       <span class="t-mode-letter">${m.letter}</span>
@@ -64,6 +77,22 @@ function render(mode) {
 }
 
 subscribe((s) => render(s.mode));
+
+// Vorführ-Skript: Häkchen merkt sich der Tab, damit man beim Wechseln der Fenster den Faden nicht verliert.
+const STEPS_KEY = 'mellifluus-script-steps';
+const done = new Set(JSON.parse(sessionStorage.getItem(STEPS_KEY) || '[]'));
+document.querySelectorAll('[data-step]').forEach((box) => {
+  box.checked = done.has(box.dataset.step);
+  box.addEventListener('change', () => {
+    box.checked ? done.add(box.dataset.step) : done.delete(box.dataset.step);
+    sessionStorage.setItem(STEPS_KEY, JSON.stringify([...done]));
+  });
+});
+document.getElementById('scriptReset').addEventListener('click', () => {
+  done.clear();
+  sessionStorage.removeItem(STEPS_KEY);
+  document.querySelectorAll('[data-step]').forEach((box) => { box.checked = false; });
+});
 
 document.getElementById('modes').addEventListener('click', (e) => {
   const b = e.target.closest('[data-mode]');

@@ -16,6 +16,19 @@
     <h1>QR-Bestellung · Demo</h1>
     <p>Prototyp im <strong>Testmodus</strong>: keine echten Zahlungen, keine TSE, keine echten Kundendaten.</p>
 
+    <details class="t-script" id="script">
+      <summary>Vorführung in 3 Schritten (zum Abhaken beim Gespräch)</summary>
+      <ol class="t-steps">
+        <li><label><input type="checkbox" data-step="1"> <strong>Gast am Handy:</strong> <span id="stepGuest"></span> Zwei, drei Getränke oder ein Essen wählen, eine Sonderoption und einen Hinweis („ohne Zwiebeln“) zeigen, bezahlen (Testmodus).
+          <em class="say">Sagen: „Der Gast wartet nicht an der Kasse. Preise und Steuer rechnet das System, nicht das Handy.“</em></label></li>
+        <li><label><input type="checkbox" data-step="2"> <strong>Küche und Bar:</strong> Die Bestellung ist nach 1–2 Sekunden auf beiden Tablets, jedes zeigt <em>nur seine</em> Positionen. <strong>Starten</strong>, dann <strong>Fertig</strong>. Ein Gericht über „Ausverkauft“ sperren und am Handy zeigen, dass es grau wird.
+          <em class="say">Sagen: „Die Küche sieht keine Getränke, die Bar kein Essen. Nichts geht verloren, nichts muss aufgeschrieben werden.“</em></label></li>
+        <li><label><input type="checkbox" data-step="3"> <strong>Übergabe:</strong> <span id="stepServe"></span> Am Handy erscheint der Status von selbst. Zum Schluss den <strong>Beleg</strong> zeigen (Testbeleg, noch ohne TSE).
+          <em class="say">Sagen: „Offen ist: Kassensystem/TSE klären, echtes Stripe-Konto, Allergene. Das klären wir mit dem Steuerberater.“</em></label></li>
+      </ol>
+      <p><button type="button" class="o-btn" id="scriptReset">Haken zurücksetzen</button></p>
+    </details>
+
     <h2 class="t-h2">1. Variante wählen</h2>
     <div class="t-modes" id="modes" role="radiogroup" aria-label="Service-Variante"></div>
 

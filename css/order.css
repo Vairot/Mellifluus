@@ -307,3 +307,10 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .t-live-qr { width: 150px; flex: none; }
 .t-live-status { font-size: .9rem; color: var(--text-muted); }
 @media print { .o-live, .t-live { display: none; } }
+
+.t-script { margin: 14px 0; padding: 10px 14px; border: 1px solid var(--gold); border-radius: 10px; background: #fffaf0; }
+.t-script summary { font-weight: 700; cursor: pointer; }
+.t-steps { margin: 10px 0; padding-left: 20px; display: flex; flex-direction: column; gap: 12px; }
+.t-steps label { display: block; line-height: 1.45; }
+.t-steps em.say { display: block; color: var(--text-muted); margin-top: 2px; }
+@media print { .t-script { display: none; } }
