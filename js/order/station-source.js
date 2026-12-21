@@ -3,7 +3,7 @@
 
 import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {watchStaff, staffAction, offlineBadge} from './store.js';
-import {STATION_NAMES, esc} from './shared.js';
+import {STATION_NAMES, esc, setHtml} from './shared.js';
 
 const SLUGS = {kueche: 'kitchen', bar: 'bar'};
 const slugParam = new URLSearchParams(location.search).get('s');
@@ -15,6 +15,8 @@ const DONE_SHOWN = 24;
 const WAIT_MIN = 5; // Service: so lange darf Fertiges stehen
 const SOUND_KEY = 'mellifluus-station-sound';
 const UNDO_MIN = 15; // so lange kann „Serviert“ zurückgenommen werden
+const SAME_TAP_MS = 3000; // „Alles serviert“ speichert die Teile fast gleichzeitig
+const TAP_LOCK_MS = 700; // Doppeltipp würde sonst einen Schritt überspringen oder den nachgerückten Bon treffen
 
 let state = null;
 let known = null;
@@ -70,11 +72,11 @@ function renderStation() {
     .sort((a, b) => (b.times[`${station}-fertig`] || 0) - (a.times[`${station}-fertig`] || 0)); // neueste zuerst
   const doneAll = done.length;
   done.length = Math.min(done.length, DONE_SHOWN);
-  board.innerHTML = `
+  setHtml(board, `
     <section class="s-open" aria-label="Offene Bons">
       ${open.length ? open.map((o) => ticket(o, false)).join('') : '<p class="s-empty">Keine offenen Bestellungen.</p>'}
     </section>
-    ${done.length ? `<h2 class="s-done-title">Fertig, wartet auf den Service${doneAll > done.length ? ` (${doneAll - done.length} weitere nicht angezeigt)` : ''}</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}`;
+    ${done.length ? `<h2 class="s-done-title">Fertig, wartet auf den Service${doneAll > done.length ? ` (${doneAll - done.length} weitere nicht angezeigt)` : ''}</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}`);
   return open.length;
 }
 
@@ -113,14 +115,15 @@ function renderService() {
   const ready = open.filter((o) => readyParts(o).length).sort((a, b) => readySince(a) - readySince(b));
   const cooking = open.filter((o) => !readyParts(o).length).sort((a, b) => a.paidAt - b.paidAt);
   const servedAt = (o) => Math.max(...Object.keys(o.stationServed).map((s) => o.times[`${s}-served`]));
+  const lastParts = (o) => Object.keys(o.stationServed).filter((s) => servedAt(o) - o.times[`${s}-served`] < SAME_TAP_MS);
   const undo = state.orders.filter((o) => Object.keys(o.stationServed).length && Date.now() - servedAt(o) < UNDO_MIN * 60000)
     .sort((a, b) => servedAt(b) - servedAt(a)).slice(0, 5);
-  board.innerHTML = `
+  setHtml(board, `
     <section class="s-open" aria-label="Jetzt bringen">
       ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
     </section>
     ${cooking.length ? `<h2 class="s-done-title">In Arbeit</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
-    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)} · Nr. ${o.number} · ${Object.keys(o.stationServed).map((s) => PART_NAMES[s]).join(', ')}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${Object.keys(o.stationServed).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}`;
+    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}`);
   return ready.length;
 }
 
@@ -162,17 +165,17 @@ function renderSoldOut() {
       <label class="o-choice"><input type="checkbox" data-soldout="${i.id}" ${off.has(i.id) ? 'checked' : ''}>
       <span>${esc(i.name)}</span><span class="o-choice-price">${off.has(i.id) ? 'ausverkauft' : ''}</span></label>`).join('')}</fieldset>`;
   }).join('');
-  document.getElementById('soldOutList').innerHTML = groups;
+  setHtml(document.getElementById('soldOutList'), groups);
 }
 
 if (!station && !isService) {
   document.getElementById('stationTitle').textContent = 'Station wählen';
-  board.innerHTML = `
+  setHtml(board, `
     <div class="s-choose">
       <a class="s-btn s-btn-big" href="?s=kueche">Küche<br><small>nur Speisen</small></a>
       <a class="s-btn s-btn-big" href="?s=bar">Bar<br><small>nur Getränke</small></a>
       <a class="s-btn s-btn-big" href="?s=service">Service<br><small>was an welchen Tisch geht</small></a>
-    </div>`;
+    </div>`);
 } else {
   document.getElementById('stationTitle').textContent = isService ? 'Service' : `${viewName} · ${station === 'kitchen' ? 'nur Speisen' : 'nur Getränke'}`;
   document.getElementById('stationActions').hidden = false;
@@ -189,13 +192,13 @@ if (!station && !isService) {
 
   const store = watchStaff((s, denied) => {
     if (denied) {
-      board.innerHTML = '<p class="s-empty">Dieser Bildschirm ist nicht freigeschaltet. Bitte einmal den privaten Link öffnen.</p>';
+      setHtml(board, '<p class="s-empty">Dieser Bildschirm ist nicht freigeschaltet. Bitte einmal den privaten Link öffnen.</p>');
       return;
     }
     offlineBadge(s.online);
     state = s;
     if (!s.loaded) { // z. B. Zugang nicht eingerichtet
-      if (s.error) board.innerHTML = `<p class="s-empty">${esc(s.error)}</p>`;
+      if (s.error) setHtml(board, `<p class="s-empty">${esc(s.error)}</p>`);
       return;
     }
     pauseBtn.textContent = s.paused ? 'Bestellen ist PAUSIERT · fortsetzen' : 'Bestellungen pausieren';
@@ -207,11 +210,13 @@ if (!station && !isService) {
     if (document.getElementById('soldOutSheet').open && !saving) renderSoldOut();
   });
   let saving = 0;
-  async function send(body) {
+  let lockUntil = 0;
+  async function send(body, undo) {
     saving++;
-    try { await staffAction(body); } catch (err) { alert(`Nicht gespeichert: ${err.message}`); }
+    try { await staffAction(body); } catch (err) { undo?.(); alert(`Nicht gespeichert: ${err.message}`); }
     saving--;
-    store.refresh();
+    await store.refresh();
+    lockUntil = Date.now() + TAP_LOCK_MS; // die Bons sind gerade nachgerückt
   }
   const pauseBtn = document.getElementById('pauseBtn');
   pauseBtn.addEventListener('click', () => {
@@ -221,19 +226,24 @@ if (!station && !isService) {
   addEventListener('hashchange', () => location.reload());
   store.refresh();
 
-  board.addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-set]');
-    if (b) send({action: 'station', id: b.dataset.id, station, status: b.dataset.set});
-    const p = e.target.closest('button[data-served]');
-    const u = e.target.closest('button[data-unserve]');
-    const button = p || u;
-    if (!button) return;
+  board.addEventListener('click', async (e) => {
+    const button = e.target.closest('button[data-set], button[data-served], button[data-unserve]');
+    if (!button || Date.now() < lockUntil) return;
+    lockUntil = Date.now() + TAP_LOCK_MS;
     button.disabled = true;
-    for (const part of button.dataset.parts.split(',')) send({action: 'served', id: p ? p.dataset.served : u.dataset.unserve, station: part, served: Boolean(p)});
+    const {set, id, served, unserve, parts} = button.dataset;
+    await Promise.all(set
+      ? [send({action: 'station', id, station, status: set})]
+      : parts.split(',').map((part) => send({action: 'served', id: served || unserve, station: part, served: Boolean(served)})));
+    button.disabled = false; // bleibt der Bon unverändert stehen (Fehler), ist der Knopf wieder benutzbar
   });
 
   const soundBtn = document.getElementById('soundBtn');
   if (soundOn) { soundBtn.textContent = 'Ton an'; soundBtn.setAttribute('aria-pressed', 'true'); } // Browser spielt Ton erst nach dem ersten Tippen
+  // Nach dem Neuladen bleibt Ton gesperrt, bis jemand tippt. Touch zählt erst bei pointerup.
+  for (const type of ['pointerdown', 'pointerup']) {
+    addEventListener(type, () => { if (soundOn) (audioCtx ||= new AudioContext()).resume(); });
+  }
   soundBtn.addEventListener('click', () => {
     soundOn = !soundOn;
     soundBtn.textContent = soundOn ? 'Ton an' : 'Ton aus';
@@ -248,7 +258,7 @@ if (!station && !isService) {
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
   document.getElementById('soldOutList').addEventListener('change', (e) => {
     const box = e.target.closest('input[data-soldout]');
-    if (box) send({action: 'soldout', item: box.dataset.soldout, on: box.checked});
+    if (box) send({action: 'soldout', item: box.dataset.soldout, on: box.checked}, () => { box.checked = !box.checked; });
   });
 }
 

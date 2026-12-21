@@ -31,8 +31,15 @@ function watch(load, onState, every) {
 }
 
 async function request(url, options) {
-  const res = await fetch(url, {cache: 'no-store', ...options});
-  const data = await res.json().catch(() => ({}));
+  let res;
+  let data;
+  try {
+    // ?. : ältere Tablets kennen AbortSignal.timeout nicht und sollen trotzdem laufen.
+    res = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout?.(10000), ...options});
+    data = await res.json().catch((err) => { if (res.ok) throw err; return {}; });
+  } catch {
+    throw new Error('Keine Verbindung zum Server.'); // ohne status: Ausgang unbekannt
+  }
   if (!res.ok) throw Object.assign(new Error(data.error || 'Keine Verbindung zum Server.'), {status: res.status});
   return data;
 }

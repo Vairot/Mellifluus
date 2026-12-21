@@ -7,7 +7,7 @@ import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
 import {watchGuest, placeOrder, offlineBadge} from './store.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
-import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc} from './shared.js';
+import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay} from './shared.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -42,7 +42,9 @@ const badTable = params.has('t') && !isTable(params.get('t'));
 let activeCat = CATEGORIES[0].id;
 let view = 'menu';
 let awaiting = sessionStorage.getItem(AWAIT_KEY);
-const store = watchGuest(() => [...new Set([...mine, awaiting].filter(Boolean))], onState);
+// Gemerkte Bestellungen früherer Tage nicht mehr abfragen.
+const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlinDay())), awaiting].filter(Boolean))];
+const store = watchGuest(polledIds, onState);
 let state = store.get();
 const closed = () => (state.loaded && (!state.payment || state.paused)
   ? 'Online-Bestellen ist gerade nicht möglich. Bitte bestellen Sie an der Theke.' : '');
@@ -90,13 +92,13 @@ function renderMenu() {
     return `<section class="o-group"><h2>${esc(g.name)}${g.subtitle ? ` <small>${esc(g.subtitle)}</small>` : ''}</h2><ul>${items}</ul></section>`;
   }).join('');
 
-  app.innerHTML = `
+  setHtml(app, `
     ${closed() ? `<p class="o-error">${closed()}</p>` : ''}
     ${myOrdersHtml()}
     <nav class="o-tabs" aria-label="Kategorien">${tabs}</nav>
     ${groups}
     <p class="o-footnote"><strong>Allergene &amp; Zusatzstoffe:</strong> Bitte fragen Sie unser Personal.
-    Alle Preise in Euro inkl. MwSt.</p>`;
+    Alle Preise in Euro inkl. MwSt.</p>`);
   renderCartBar();
 }
 
@@ -296,16 +298,21 @@ async function pay() {
   btn.disabled = true;
   btn.textContent = 'Zahlung läuft …';
   paying = true;
+  const before = awaiting;
+  const key = orderKey();
+  // ID schon vor dem Senden merken: geht die Antwort verloren, findet die Abfrage die Bestellung trotzdem.
+  setAwaiting(`${berlinDay()}_${key}`);
   try {
-    const result = await placeOrder({table, cart, key: orderKey()});
+    const result = await placeOrder({table, cart, key});
     if (result.url) {
-      sessionStorage.setItem(AWAIT_KEY, result.id);
+      setAwaiting(result.id);
       location.href = result.url;
       return;
     }
     paying = false;
     finishOrder(result.order);
   } catch (err) {
+    if (err.status < 500 || err.status === 503) setAwaiting(before); // sicher abgelehnt
     toast(err.message);
     btn.disabled = false;
     btn.textContent = label;
@@ -315,14 +322,19 @@ async function pay() {
   }
 }
 
+function setAwaiting(id) {
+  awaiting = id;
+  if (id) sessionStorage.setItem(AWAIT_KEY, id);
+  else sessionStorage.removeItem(AWAIT_KEY);
+}
+
 function finishOrder(order) {
   mine.push(order.id);
   saveMine();
   cart = [];
   saveCart();
   sessionStorage.removeItem(KEY_KEY);
-  sessionStorage.removeItem(AWAIT_KEY);
-  awaiting = null;
+  setAwaiting(null);
   closeSheet();
   store.add(order);
   state = store.get();
@@ -332,8 +344,7 @@ function finishOrder(order) {
 // Rückkehr von Stripe: bestellen.html?t=7&order=… (oder &abgebrochen=1)
 function handleStripeReturn() {
   if (params.get('abgebrochen')) {
-    sessionStorage.removeItem(AWAIT_KEY);
-    awaiting = null;
+    setAwaiting(null);
     toast('Zahlung abgebrochen. Ihr Warenkorb ist noch da.');
   } else if (params.get('order') && params.get('order') === awaiting) toast('Zahlung wird bestätigt …');
   if (params.has('order') || params.has('abgebrochen')) history.replaceState(null, '', `${location.pathname}${table ? `?t=${table}` : ''}`);
@@ -372,7 +383,7 @@ function renderOrder(id) {
       ? `Alles ist fertig und kommt gleich an Tisch ${esc(o.table)}.`
       : `Wir bringen Ihre Bestellung an Tisch ${esc(o.table)}. Diese Seite aktualisiert sich von selbst.`;
   const kicker = ready ? 'Fertig · kommt gleich' : `Bezahlt · Bestellung Nr. ${o.number}`;
-  app.innerHTML = `
+  setHtml(app, `
     <section class="o-confirm${ready ? ' o-confirm-ready' : ''}">
       <p class="o-confirm-kicker">${kicker}</p>
       <p class="o-pickup">Tisch ${esc(o.table)}</p>
@@ -382,7 +393,7 @@ function renderOrder(id) {
         <button type="button" class="o-btn" data-receipt="${o.id}">Beleg anzeigen</button>
         <button type="button" class="o-btn o-btn-primary" data-back>Noch etwas bestellen</button>
       </div>
-    </section>`;
+    </section>`);
   cartBar.hidden = true;
 }
 
@@ -522,6 +533,14 @@ app.addEventListener('click', (e) => {
 document.getElementById('cartOpenBtn').addEventListener('click', openCart);
 addEventListener('popstate', () => { view = 'menu'; render(); window.scrollTo(0, 0); }); // Zurück-Taste: von der Bestellung zur Karte
 
+// Zurück von Stripe aus dem Seiten-Cache: der Bezahlknopf stünde sonst weiter auf „Zahlung läuft“.
+addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  paying = false;
+  if (sheet.open && sheetForm.dataset.mode === 'pay') { if (closed()) closeSheet(); else openPay(); }
+  store.refresh();
+});
+
 // ---------------------------------------------------------------- Start
 function render() {
   if (view.startsWith('order:')) renderOrder(view.slice(6));
@@ -533,7 +552,7 @@ function onState(s) {
   offlineBadge(s.online);
   document.querySelector('.o-demo-bar').hidden = s.payment !== 'test';
   const paid = s.orders.find((o) => o.id === awaiting);
-  if (paid) { finishOrder(paid); return; }
+  if (paid && !paying) { finishOrder(paid); return; } // während des Bezahlens übernimmt pay()
   // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).
   if (!sheet.open) render();
   // Schon fertige Bestellungen beim Öffnen nicht erneut melden.

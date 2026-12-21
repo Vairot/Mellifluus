@@ -68,7 +68,7 @@ export async function POST(request) {
     const done = await getOrder(id);
     if (done) return json(200, {order: done}); // Wiederholung derselben Bestellung
     // Alle Gäste teilen sich meist die IP des Café-WLANs, deshalb großzügig.
-    if (await overLimit(`order:${clientIp(request)}`, 60, 600)) return json(429, {error: 'Zu viele Bestellungen. Bitte an der Theke bestellen.'});
+    if (await overLimit(`order:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Bestellungen. Bitte an der Theke bestellen.'});
     const shop = await shopState();
     if (shop.paused) return json(409, {error: 'Online-Bestellungen sind gerade pausiert. Bitte an der Theke bestellen.'});
     let priced;

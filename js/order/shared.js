@@ -5,6 +5,17 @@ import {euro} from '../../lib/order/pricing.js';
 export const STATION_NAMES = {kitchen: 'Küche', bar: 'Bar'};
 export const STATUS_TEXT = {neu: 'Eingegangen', 'in-arbeit': 'In Zubereitung', fertig: 'Fertig'};
 
+// Wie der Server (today): Bestell-IDs beginnen mit diesem Tag.
+export const berlinDay = () => new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Berlin'});
+
+// Nur neu zeichnen, wenn sich etwas ändert: sonst geht bei jeder Abfrage ein gerade laufendes Tippen verloren.
+const shown = new WeakMap();
+export function setHtml(el, html) {
+  if (shown.get(el) === html) return;
+  shown.set(el, html);
+  el.innerHTML = html;
+}
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]
 ));
