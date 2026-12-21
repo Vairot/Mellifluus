@@ -38,8 +38,10 @@ Tische stehen in `lib/order/tables.js` (Demo: 1 bis 12). Bestellnummern starten 
 - `api/sync.js`: Live-Abgleich für **mehrere Geräte** (Handy + Tablets). Die Seiten fragen alle 1,5 Sekunden nach.
   Speicher: Mit einer Upstash-Redis-Datenbank (in Vercel unter Storage / Marketplace in zwei Klicks, gratis)
   bleibt alles zuverlässig. Dabei setzt Vercel `KV_REST_API_URL` und `KV_REST_API_TOKEN` selbst; danach einmal neu
-  deployen. Ohne Datenbank nutzt die Funktion ihren Arbeitsspeicher: für eine kurze Vorführung oft genug, aber Vercel
-  kann ihn jederzeit leeren (qr.html zeigt im Live-Modus, welche Variante läuft). Gespeichert werden nur
+  deployen. Ohne Datenbank nutzt die Funktion ihren Arbeitsspeicher. Weil Vercel mehrere Instanzen mit getrenntem Speicher
+  starten kann, trägt dann jedes Gerät seinen Verlauf bei jeder Anfrage mit (Vereinigung nach Eintrags-ID): die Geräte
+  finden sich nach 1–3 Sekunden trotzdem. Für eine kurze Vorführung reicht das, aber Vercel
+  kann den Speicher jederzeit leeren (qr.html zeigt im Live-Modus, welche Variante läuft). Gespeichert werden nur
   Test-Bestellungen, nach 2 Tagen verfallen sie. Später ersetzt Supabase dieses Modul.
 - `api/checkout.js`: Stripe Checkout im **Testmodus**. Ist in Vercel (nur Preview) `STRIPE_SECRET_KEY`
   mit einem `sk_test_...`-Schlüssel gesetzt, leitet die Bestellseite zur Stripe-Testkasse weiter

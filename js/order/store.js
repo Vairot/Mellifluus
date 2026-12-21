@@ -46,7 +46,15 @@ const room = getRoom();
 const today = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE'); // JJJJ-MM-TT, lokale Zeit
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-let serverOps = []; // in Reihenfolge des Servers
+// Gemeinsamer Verlauf: Gerät merkt sich, was es vom Server kennt (überlebt Neuladen). Ohne Datenbank auf dem Server
+// (store "memory") liegen die Einträge je Server-Instanz getrennt; dann trägt jedes Gerät seinen Verlauf bei
+// jeder Anfrage mit und der Server bildet nur die Vereinigung ("gossip"). So finden sich alle Geräte trotzdem.
+const CACHE_KEY = `mellifluus-ops-cache:${room}`;
+let serverOps = room ? (() => { try { return JSON.parse(localStorage.getItem(CACHE_KEY)) || []; } catch { return []; } })() : [];
+const saveCache = () => { try { localStorage.setItem(CACHE_KEY, JSON.stringify(serverOps.slice(-300))); } catch { /* Speicher voll */ } };
+let gossip = false; // true, sobald der Server meldet: kein gemeinsamer Speicher
+const byTime = (a, b) => (a.t - b.t) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const instances = new Set();
 let serverN = 0;
 const PENDING_KEY = `mellifluus-pending-ops:${room}`;
 // Noch nicht bestätigte Einträge bleiben auf dem Gerät erhalten (Seite neu laden, Netz weg), bis der Server sie hat.
@@ -153,11 +161,11 @@ async function flush() {
   if (!room || inflight) return;
   inflight = true;
   try {
-    const sending = pending.slice(0, 20);
+    const sending = gossip ? gossipOps() : pending.slice(0, 20);
     const res = await fetch('/api/sync', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({room, ops: sending, since: serverN}),
+      body: JSON.stringify({room, ops: sending, since: gossip ? 0 : serverN, gossip}),
     });
     const data = await res.json();
     if (res.status === 409) full = true;
@@ -173,8 +181,24 @@ async function flush() {
   if (pending.length && online) flush();
 }
 
+const gossipOps = () => {
+  const map = new Map();
+  for (const o of [...serverOps, ...pending]) map.set(o.id, o);
+  return [...map.values()].sort(byTime).slice(-300);
+};
+
 function apply(data, sentIds = []) {
-  serverOps.push(...data.ops);
+  if (data.instance) instances.add(data.instance);
+  if (data.store) serverStore = data.store;
+  if (gossip) {
+    // Server liefert die Vereinigung: eigenen Verlauf damit zusammenführen.
+    const map = new Map(serverOps.map((o) => [o.id, o]));
+    for (const o of data.ops) map.set(o.id, o);
+    serverOps = [...map.values()].sort(byTime);
+  } else {
+    serverOps.push(...data.ops);
+  }
+  saveCache();
   serverN = data.n;
   loaded = true;
   const known = new Set(serverOps.map((o) => o.id));
@@ -191,12 +215,13 @@ async function poll() {
   if (!room) return;
   try {
     if (pending.length) { await flush(); } else {
+      if (gossip) { await flush(); return; }
       const res = await fetch(`/api/sync?room=${room}&since=${serverN}`, {cache: 'no-store'});
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Sync fehlgeschlagen');
+      if (data.store === 'memory') { gossip = true; await flush(); return; }
       if (data.n < serverN) { serverOps = []; serverN = 0; return; } // Raum wurde geleert: neu laden
       if (data.ops.length || !online || !loaded) apply(data);
-      serverStore = data.store;
     }
   } catch (err) {
     if (online) { online = false; lastError = err.message; emit(); }
@@ -216,7 +241,7 @@ function updateBadge() {
   }
   badge.classList.toggle('o-live-off', !online || full);
   badge.textContent = full ? `Raum ${room} voll · neuen Raum starten` : online ? `Live · Raum ${room}` : `Offline · Raum ${room}`;
-  badge.title = online ? `Geräteübergreifend verbunden${serverStore === 'memory' ? ' (flüchtiger Speicher, keine Datenbank eingerichtet)' : ''}` : (lastError || 'Keine Verbindung zum Server');
+  badge.title = online ? `Geräteübergreifend verbunden${serverStore === 'memory' ? ` (keine Datenbank eingerichtet, Abgleich über ${instances.size || 1} Server-Instanz(en))` : ''}` : (lastError || 'Keine Verbindung zum Server');
 }
 
 if (room) {

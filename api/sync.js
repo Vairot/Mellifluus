@@ -14,6 +14,7 @@
 const ROOM = /^[a-z0-9]{4,16}$/i;
 const TYPES = new Set(['create', 'station', 'served', 'soldout', 'mode', 'reset']);
 const MAX_OPS_PER_POST = 20;
+const MAX_GOSSIP_OPS = 300; // ohne Datenbank bringt jedes Gerät seinen Verlauf mit
 const MAX_OP_BYTES = 6000;
 const MAX_LOG = 5000;
 const TTL_SECONDS = 2 * 24 * 3600;
@@ -45,7 +46,8 @@ const redisUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_U
 const redisToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const store = redisUrl && redisToken ? 'redis' : 'memory';
 
-const memory = (globalThis.__mellifluusRooms ||= new Map());
+const memory = (globalThis.__mellifluusRooms ||= new Map()); // room -> Map(id -> Text)
+const instance = (globalThis.__mellifluusInstance ||= Math.random().toString(36).slice(2, 8));
 
 async function redis(commands) {
   const res = await fetch(`${redisUrl}/pipeline`, {
@@ -66,10 +68,10 @@ async function append(room, items) {
     if (items.length) await redis([['RPUSH', key, ...items], ['EXPIRE', key, TTL_SECONDS]]);
     return true;
   }
-  const list = memory.get(room) || [];
-  if (list.length + items.length > MAX_LOG) return false;
-  list.push(...items);
-  memory.set(room, list);
+  const map = memory.get(room) || new Map();
+  for (const text of items) map.set(JSON.parse(text).id, text); // doppelte Einträge (gleiche id) zählen nur einmal
+  if (map.size > MAX_LOG) return false;
+  memory.set(room, map);
   if (memory.size > 200) memory.delete(memory.keys().next().value); // alte Räume nicht ewig halten
   return true;
 }
@@ -80,8 +82,11 @@ async function read(room, since) {
     const [list, len] = (await redis([['LRANGE', key, since, -1], ['LLEN', key]]));
     return {ops: list.map((x) => JSON.parse(x)), n: len};
   }
-  const list = memory.get(room) || [];
-  return {ops: list.slice(since).map((x) => JSON.parse(x)), n: list.length};
+  // Ohne Datenbank kann jede Server-Instanz einen anderen Stand haben: immer alles liefern, nach Zeit sortiert;
+  // die Geräte gleichen die Instanzen untereinander ab.
+  const ops = [...(memory.get(room) || new Map()).values()].map((x) => JSON.parse(x))
+    .sort((a, b) => (a.t - b.t) || (a.id < b.id ? -1 : 1));
+  return {ops, n: ops.length};
 }
 
 const validRoom = (room) => typeof room === 'string' && ROOM.test(room);
@@ -90,11 +95,11 @@ const validSince = (s) => Number.isInteger(s) && s >= 0 && s <= MAX_LOG;
 export async function GET(request) {
   const params = new URL(request.url).searchParams;
   const room = params.get('room');
-  if (!room) return json(200, {ok: true, store});
+  if (!room) return json(200, {ok: true, store, instance});
   const since = Number(params.get('since') || 0);
   if (!validRoom(room) || !validSince(since)) return json(400, {error: 'Ungültige Anfrage.'});
   try {
-    return json(200, {...(await read(room, since)), store});
+    return json(200, {...(await read(room, since)), store, instance});
   } catch {
     return json(502, {error: 'Speicher nicht erreichbar.'});
   }
@@ -104,7 +109,7 @@ export async function POST(request) {
   let body;
   try { body = await request.json(); } catch { return json(400, {error: 'Ungültige Anfrage.'}); }
   const {room, ops, since = 0} = body || {};
-  if (!validRoom(room) || !validSince(since) || !Array.isArray(ops) || ops.length > MAX_OPS_PER_POST) {
+  if (!validRoom(room) || !validSince(since) || !Array.isArray(ops) || ops.length > (body.gossip ? MAX_GOSSIP_OPS : MAX_OPS_PER_POST)) {
     return json(400, {error: 'Ungültige Anfrage.'});
   }
   const items = [];
@@ -118,7 +123,7 @@ export async function POST(request) {
   }
   try {
     if (!(await append(room, items))) return json(409, {error: 'Der Raum ist voll. Bitte einen neuen Raum starten.'});
-    return json(200, {...(await read(room, since)), store});
+    return json(200, {...(await read(room, since)), store, instance});
   } catch {
     return json(502, {error: 'Speicher nicht erreichbar.'});
   }
