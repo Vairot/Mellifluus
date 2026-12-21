@@ -1,0 +1,33 @@
+// Vercel Function: Stripe meldet bezahlte Bestellungen, auch wenn der Gast die Seite schon geschlossen hat.
+// In Stripe als Webhook eintragen (…/api/stripe-webhook, Ereignisse checkout.session.completed und
+// checkout.session.async_payment_succeeded) und das Geheimnis als STRIPE_WEBHOOK_SECRET in Vercel hinterlegen.
+
+import {createHmac, timingSafeEqual} from 'node:crypto';
+import {json, db, markPaid, ID_RE} from '../lib/order/server.js';
+
+export function validSignature(payload, header, secret, now = Date.now()) {
+  const parts = (header || '').split(',').map((p) => p.split('='));
+  const t = parts.find(([k]) => k === 't')?.[1];
+  if (!t || Math.abs(now / 1000 - Number(t)) > 300) return false;
+  const expected = Buffer.from(createHmac('sha256', secret).update(`${t}.${payload}`).digest('hex'));
+  return parts.some(([k, v]) => k === 'v1' && v?.length === expected.length && timingSafeEqual(Buffer.from(v), expected));
+}
+
+export async function POST(request) {
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!secret) return json(503, {error: 'Webhook ist nicht eingerichtet.'});
+  const payload = await request.text();
+  if (!validSignature(payload, request.headers.get('stripe-signature'), secret)) return json(400, {error: 'Signatur ungültig.'});
+  const event = JSON.parse(payload);
+  if (!['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) return json(200, {ok: true});
+  const s = event.data.object;
+  const id = s.metadata?.order_id;
+  if (s.payment_status !== 'paid' || !ID_RE.test(id || '')) return json(200, {ok: true});
+  // Fehler hier ergeben Status 500: Stripe versucht es dann erneut.
+  const [raw] = await db(['GET', `mf:pending:${id}`]);
+  if (raw) {
+    const {order} = JSON.parse(raw);
+    if (s.amount_total === order.total) await markPaid(order, {method: 'stripe', ref: s.payment_intent || s.id, test: !event.livemode});
+  }
+  return json(200, {ok: true});
+}

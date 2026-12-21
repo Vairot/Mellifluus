@@ -14,30 +14,12 @@
 <main class="t-main">
   <header class="t-head no-print">
     <h1>Bestellen am Tisch</h1>
-    <p>Jeder Tisch hat seinen eigenen QR-Code. Gäste bestellen und bezahlen am Handy, das Personal bringt alles an den Tisch.
-      <strong>Testmodus:</strong> keine echten Zahlungen, keine TSE, keine echten Kundendaten.</p>
-
-    <ol class="t-steps">
-      <li><strong>Gast:</strong> scannt den Code am Tisch, wählt, bezahlt und sieht den Status am Handy.</li>
-      <li><strong>Küche und Bar:</strong> jede Station sieht nur ihre Positionen, tippt <strong>Starten</strong>, dann <strong>Fertig</strong>.</li>
-      <li><strong>Service:</strong> bringt alles an den Tisch und tippt am Tablet <strong>Serviert</strong>.</li>
-    </ol>
-
-    <h2 class="t-h2">1. Tablets öffnen</h2>
-    <p>Am besten jeweils in einem eigenen Fenster:
-      <a class="o-btn" id="kitchenLink" href="station.html?s=kueche" target="_blank" rel="noopener">Küchen-Tablet</a>
-      <a class="o-btn" id="barLink" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a></p>
-    <div class="t-live" id="live"></div>
-
-    <h2 class="t-h2">2. Tisch-Aufsteller</h2>
-    <p>Zum Ausprobieren einen Tisch unten anklicken oder den Code mit dem Handy scannen.</p>
-    <p class="t-note">Ohne Live-Modus sehen sich die Seiten nur <strong>im selben Browser</strong>. Für Handy und Tablets auf
-      verschiedenen Geräten erst den <strong>Live-Modus</strong> (Schritt 1) starten, dann die Aufsteller drucken:
-      der Raumcode steckt im QR-Code.</p>
-    <div class="t-tools">
-      <button type="button" class="o-btn" onclick="print()">QR-Aufsteller drucken</button>
-      <button type="button" class="o-btn" id="resetBtn">Test-Bestellungen löschen</button>
-    </div>
+    <p>Jeder Tisch hat seinen eigenen QR-Code. Gäste bestellen und bezahlen am Handy, das Personal bringt alles an den Tisch.</p>
+    <p>Tablets (mit Personal-PIN):
+      <a class="o-btn" href="station.html?s=kueche" target="_blank" rel="noopener">Küchen-Tablet</a>
+      <a class="o-btn" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a></p>
+    <p class="t-note" id="originNote" hidden></p>
+    <div class="t-tools"><button type="button" class="o-btn" onclick="print()">Tisch-Aufsteller drucken</button></div>
   </header>
   <section class="t-grid" id="grid" aria-label="QR-Aufsteller"></section>
 </main>

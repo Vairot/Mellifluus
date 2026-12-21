@@ -1,8 +1,8 @@
 // Tablet-Ansicht für Küche oder Bar: station.html?s=kueche | station.html?s=bar
-// Zeigt nur die Positionen dieser Station aus bezahlten Bestellungen, älteste zuerst.
+// Zeigt nur die Positionen dieser Station aus bezahlten Bestellungen, älteste zuerst. Zugang nur mit Personal-PIN.
 
 import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
-import {subscribe, setStationStatus, setSoldOut, setServed} from './store.js';
+import {watchStaff, staffAction, hasPin, setPin, offlineBadge} from './store.js';
 import {STATION_NAMES, esc} from './shared.js';
 
 const SLUGS = {kueche: 'kitchen', bar: 'bar'};
@@ -22,7 +22,7 @@ let audioCtx = null;
 function tick() {
   document.getElementById('clock').textContent =
     new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
-  if (state) render();
+  if (state?.loaded) render();
 }
 
 const minutesSince = (t) => Math.max(0, Math.floor((Date.now() - t) / 60000));
@@ -124,23 +124,59 @@ if (!station) {
   other.href = `?s=${station === 'kitchen' ? 'bar' : 'kueche'}`;
   other.textContent = `Zur ${station === 'kitchen' ? 'Bar' : 'Küche'}`;
 
-  subscribe((s) => {
+  const store = watchStaff((s, denied) => {
+    if (denied) { askPin(denied.message); return; }
+    offlineBadge(s.online);
     state = s;
-    if (!s.sync.loaded) { render(); return; } // Live: erst die erste Serverantwort abwarten, sonst piept jede alte Bestellung
+    if (!s.loaded) { // z. B. PIN nicht eingerichtet oder zu viele Versuche
+      if (s.error) board.innerHTML = `<p class="s-empty">${esc(s.error)}</p>`;
+      return;
+    }
+    pauseBtn.textContent = s.paused ? 'Bestellen ist PAUSIERT · fortsetzen' : 'Bestellungen pausieren';
+    pauseBtn.classList.toggle('s-btn-warn', s.paused);
     const ids = new Set(s.orders.filter((o) => station in o.stations).map((o) => o.id));
     if (knownIds && [...ids].some((id) => !knownIds.has(id))) beep();
     knownIds = ids;
     render();
-    if (document.getElementById('soldOutSheet').open) renderSoldOut();
+    if (document.getElementById('soldOutSheet').open && !saving) renderSoldOut();
   });
+  let saving = 0;
+  async function send(body) {
+    saving++;
+    try { await staffAction(body); } catch (err) { alert(`Nicht gespeichert: ${err.message}`); }
+    saving--;
+    store.refresh();
+  }
+  const pauseBtn = document.getElementById('pauseBtn');
+  pauseBtn.addEventListener('click', () => {
+    if (state?.loaded && (state.paused || confirm('Gäste können dann nicht mehr online bestellen. Pausieren?'))) send({action: 'pause', on: !state.paused});
+  });
+  function askPin(message) {
+    state = null;
+    knownIds = null;
+    board.innerHTML = `
+      <form class="s-login">
+        <label>Personal-PIN <input type="password" name="pin" autocomplete="current-password" required></label>
+        <button class="s-btn s-btn-go">Anmelden</button>
+        ${hasPin() ? `<p class="o-error">${esc(message)}</p>` : ''}
+      </form>`;
+    setPin(null);
+    board.querySelector('form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      setPin(new FormData(e.target).get('pin'));
+      board.innerHTML = '<p class="s-empty">Wird geladen …</p>';
+      store.refresh();
+    });
+  }
+  if (hasPin()) store.refresh(); else askPin('');
 
   board.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-set]');
-    if (b) setStationStatus(b.dataset.id, station, b.dataset.set);
+    if (b) send({action: 'station', id: b.dataset.id, station, status: b.dataset.set});
     const p = e.target.closest('button[data-served]');
-    if (p) setServed(p.dataset.served, true, station);
+    if (p) send({action: 'served', id: p.dataset.served, station, served: true});
     const u = e.target.closest('button[data-unserve]');
-    if (u) setServed(u.dataset.unserve, false, station);
+    if (u) send({action: 'served', id: u.dataset.unserve, station, served: false});
   });
 
   const soundBtn = document.getElementById('soundBtn');
@@ -154,12 +190,12 @@ if (!station) {
   });
 
   const sheet = document.getElementById('soldOutSheet');
-  document.getElementById('soldOutBtn').addEventListener('click', () => { renderSoldOut(); sheet.showModal(); });
+  document.getElementById('soldOutBtn').addEventListener('click', () => { if (!state?.loaded) return; renderSoldOut(); sheet.showModal(); });
   document.getElementById('soldOutClose').addEventListener('click', () => sheet.close());
   sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
   document.getElementById('soldOutList').addEventListener('change', (e) => {
     const box = e.target.closest('input[data-soldout]');
-    if (box) setSoldOut(box.dataset.soldout, box.checked);
+    if (box) send({action: 'soldout', item: box.dataset.soldout, on: box.checked});
   });
 }
 

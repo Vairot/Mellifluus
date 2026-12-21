@@ -9,9 +9,9 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]
 ));
 
-const PAY_NAMES = {applepay: 'Apple Pay', googlepay: 'Google Pay', karte: 'Karte', paypal: 'PayPal', stripe: 'Stripe (Test)'};
+const PAY_NAMES = {test: 'Testzahlung', stripe: 'Online (Stripe)'};
 
-// Beleg im Aufbau eines Kassenbelegs. Im Prototyp ohne TSE-Signatur und deutlich als Test markiert.
+// Bestellübersicht. Kein Kassenbeleg, solange keine TSE angebunden ist.
 export function receiptHtml(o) {
   const when = new Date(o.paidAt).toLocaleString('de-DE', {dateStyle: 'medium', timeStyle: 'short'});
   const rows = o.lines.map((l) => `
@@ -20,7 +20,7 @@ export function receiptHtml(o) {
   const vat = o.vat.map((v) => `
     <tr><td>${v.rate === 7 ? 'B' : 'A'} = ${v.rate} %</td><td class="o-r-num">${euro(v.net)}</td><td class="o-r-num">${euro(v.tax)}</td><td class="o-r-num">${euro(v.gross)}</td></tr>`).join('');
   return `
-    <p class="o-r-warn">TESTBELEG – kein gültiger Kassenbeleg, keine TSE-Signatur</p>
+    <p class="o-r-warn">${o.payment.test ? 'TEST · ' : ''}Bestellübersicht, kein Kassenbeleg</p>
     <p class="o-r-head"><strong>Mellifluus</strong><br>Kampstraße 7, 32423 Minden</p>
     <p class="o-r-meta">Bestellung Nr. ${o.number}${o.table ? ` · Tisch ${esc(o.table)}` : ''}<br>${when}</p>
     <table class="o-r-table">${rows}</table>
@@ -28,6 +28,5 @@ export function receiptHtml(o) {
     <table class="o-r-table o-r-vattable">
       <tr><th>MwSt.</th><th class="o-r-num">Netto</th><th class="o-r-num">Steuer</th><th class="o-r-num">Brutto</th></tr>${vat}
     </table>
-    <p class="o-r-meta">Bezahlt mit ${esc(PAY_NAMES[o.payment.method] || o.payment.method)}<br>Zahlungs-Ref.: ${esc(o.payment.ref)}</p>
-    <p class="o-r-meta">TSE: hier stehen im echten Betrieb Seriennummer, Signatur, Transaktionsnummer und Start-/Endzeit.</p>`;
+    <p class="o-r-meta">Bezahlt mit ${esc(PAY_NAMES[o.payment.method] || o.payment.method)}<br>Zahlungs-Ref.: ${esc(o.payment.ref)}</p>`;
 }

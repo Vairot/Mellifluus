@@ -1,11 +1,11 @@
-// Bestellseite für Gäste. Ablauf: Karte -> Warenkorb -> (Test-)Zahlung -> Bestellnummer -> Küche/Bar ->
+// Bestellseite für Gäste. Ablauf: Karte -> Warenkorb -> Zahlung -> Bestellnummer -> Küche/Bar ->
 // Live-Status + Beleg auf dem Handy.
 // Jeder Tisch hat einen eigenen QR-Code (bestellen.html?t=5); das Personal bringt an den Tisch.
 // Ohne Tisch im Link wählt der Gast ihn vor dem Bezahlen selbst.
 
 import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
-import {subscribe, getState, createOrder} from './store.js';
+import {watchGuest, placeOrder, offlineBadge} from './store.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
 import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc} from './shared.js';
 
@@ -19,7 +19,8 @@ const toastEl = document.getElementById('toast');
 
 const CART_KEY = 'mellifluus-cart';
 const MINE_KEY = 'mellifluus-mine';
-const PENDING_KEY = 'mellifluus-pending';
+const AWAIT_KEY = 'mellifluus-awaiting'; // Stripe-Bestellung, deren Zahlung noch bestätigt wird
+const KEY_KEY = 'mellifluus-order-key';
 const TABLE_KEY = 'mellifluus-table';
 
 // Warenkorb nur für diesen Tab; "meine Bestellungen" bleiben auch nach Neuladen/Schließen erhalten.
@@ -37,11 +38,14 @@ if (urlTable) sessionStorage.setItem(SCANNED_KEY, urlTable);
 let table = rescanned ? urlTable : (sessionStorage.getItem(TABLE_KEY) || urlTable);
 if (!isTable(table)) table = null;
 if (table) sessionStorage.setItem(TABLE_KEY, table);
-let state = getState();
 const badTable = params.has('t') && !isTable(params.get('t'));
 let activeCat = CATEGORIES[0].id;
 let view = 'menu';
-let stripeEnabled = false;
+let awaiting = sessionStorage.getItem(AWAIT_KEY);
+const store = watchGuest(() => [...new Set([...mine, awaiting].filter(Boolean))], onState);
+let state = store.get();
+const closed = () => (state.loaded && (!state.payment || state.paused)
+  ? 'Online-Bestellen ist gerade nicht möglich. Bitte bestellen Sie an der Theke.' : '');
 
 function loadJSON(store, key, fallback) {
   try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; }
@@ -87,6 +91,7 @@ function renderMenu() {
   }).join('');
 
   app.innerHTML = `
+    ${closed() ? `<p class="o-error">${closed()}</p>` : ''}
     ${myOrdersHtml()}
     <nav class="o-tabs" aria-label="Kategorien">${tabs}</nav>
     ${groups}
@@ -144,6 +149,7 @@ function openItem(id) {
       <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
     </div>
     ${item.desc ? `<p class="o-sheet-desc">${esc(item.desc)}</p>` : ''}
+    ${item.allergens?.length ? `<p class="o-sheet-desc">Allergene: ${esc(item.allergens.join(', '))}</p>` : ''}
     ${opts}
     <label class="o-note-label">Hinweis für ${STATION_NAMES[item.station] === 'Küche' ? 'die Küche' : 'die Bar'} <small>(optional)</small>
       <input type="text" name="note" maxlength="140" placeholder="${item.station === 'kitchen' ? 'z. B. ohne Zwiebeln' : 'z. B. extra heiß, wenig Eis'}">
@@ -178,7 +184,7 @@ function updateItemPrice() {
 }
 
 function addToCart({item, sel, qty, note}) {
-  if (getState().soldOut.includes(item.id)) { toast(`${item.name} ist gerade ausverkauft.`); return; }
+  if (state.soldOut.includes(item.id)) { toast(`${item.name} ist gerade ausverkauft.`); return; }
   const key = JSON.stringify([item.id, sel, note]);
   const existing = cart.find((r) => JSON.stringify([r.id, r.sel, r.note]) === key);
   if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
@@ -236,7 +242,7 @@ function openCart() {
         <button type="button" class="o-link" data-pick-table>${table ? 'ändern' : 'Tisch wählen'}</button>
       </div>
       <p class="o-hint">Nach dem Bezahlen bekommen Sie Ihre Bestellnummer. Wir bringen alles an Ihren Tisch.</p>
-      <button type="button" class="o-btn o-btn-primary o-btn-block" data-go-pay>Weiter zur Zahlung</button>`
+      ${closed() ? `<p class="o-error">${closed()}</p>` : '<button type="button" class="o-btn o-btn-primary o-btn-block" data-go-pay>Weiter zur Zahlung</button>'}`
     : `<p class="o-error">${esc(sheetForm.dataset.error || 'Bitte prüfen Sie den Warenkorb.')}</p>`}
   `;
   openSheet();
@@ -256,122 +262,81 @@ function changeCartQty(idx, delta) {
 
 // ---------------------------------------------------------------- Zahlung
 function openPay() {
+  if (closed() || !state.payment) { toast(closed() || 'Keine Verbindung zum Server.'); return; }
   let priced;
-  try { priced = priceCart(cart, {soldOut: getState().soldOut}); } catch { openCart(); return; } // etwas ist inzwischen ausverkauft: Warenkorb zeigt es
+  try { priced = priceCart(cart, {soldOut: state.soldOut}); } catch { openCart(); return; } // etwas ist inzwischen ausverkauft: Warenkorb zeigt es
   sheetForm.dataset.mode = 'pay';
   sheetForm.innerHTML = `
     <div class="o-sheet-head">
       <h2 id="sheetTitle">Bezahlen</h2>
       <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
     </div>
-    <p class="o-demo-note">Testmodus: Es wird kein Geld abgebucht.${stripeEnabled ? ' Sie werden zur Stripe-Testkasse weitergeleitet. Testkarte: 4242 4242 4242 4242, beliebiges Datum in der Zukunft, beliebige Prüfziffer.' : ' Die Zahlung wird nur simuliert.'}</p>
-    ${stripeEnabled ? '' : `
-    <fieldset class="o-fieldset">
-      <legend>Zahlungsart</legend>
-      ${[['applepay', 'Apple Pay'], ['googlepay', 'Google Pay'], ['karte', 'Kredit- oder Debitkarte'], ['paypal', 'PayPal']].map(([id, name], i) => `
-        <label class="o-choice"><input type="radio" name="method" value="${id}" ${i === 2 ? 'checked' : ''}><span>${name}</span><span></span></label>`).join('')}
-    </fieldset>
-    <label class="o-note-label">Testkarte <input type="text" value="4242 4242 4242 4242" readonly></label>`}
-    <label class="o-check"><input type="checkbox" name="receiptMail" disabled> <span>Beleg per E-Mail <small>(kommt später)</small></span></label>
+    ${state.payment === 'test' ? '<p class="o-demo-note">Testmodus: Es wird kein Geld abgebucht.</p>' : '<p class="o-hint">Sie werden zur sicheren Bezahlseite von Stripe weitergeleitet.</p>'}
+    <div class="o-total"><span>Tisch ${esc(table)}</span><strong>${euro(priced.total)}</strong></div>
     <button type="submit" class="o-btn o-btn-primary o-btn-block" id="payBtn">Zahlungspflichtig bestellen · ${euro(priced.total)}</button>
-    <p class="o-fine">Mit der Bestellung gelten unsere Preise laut Karte. Bei Problemen hilft unser Personal gern.</p>`;
+    <p class="o-fine">Es gelten die Preise laut Karte. Bei Problemen hilft unser Personal gern.
+      <a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>`;
   openSheet();
+}
+
+// Gleicher Warenkorb und Tisch = gleicher Schlüssel, damit Wiederholen nie doppelt bestellt.
+function orderKey() {
+  const signature = JSON.stringify([table, cart]);
+  const saved = loadJSON(sessionStorage, KEY_KEY, null);
+  if (saved?.signature === signature) return saved.key;
+  const key = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
+  sessionStorage.setItem(KEY_KEY, JSON.stringify({signature, key}));
+  return key;
 }
 
 async function pay() {
   if (!table) { openTablePicker(true); return; }
   const btn = document.getElementById('payBtn');
+  const label = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'Zahlung läuft …';
   paying = true;
-  try { await payInner(btn); } finally { paying = false; }
-  afterPay?.();
-}
-let afterPay = null;
-
-async function payInner(btn) {
-  let priced;
   try {
-    priced = priceCart(cart, {soldOut: getState().soldOut});
+    const result = await placeOrder({table, cart, key: orderKey()});
+    if (result.url) {
+      sessionStorage.setItem(AWAIT_KEY, result.id);
+      location.href = result.url;
+      return;
+    }
+    paying = false;
+    finishOrder(result.order);
   } catch (err) {
     toast(err.message);
-    openCart();
-    return;
+    btn.disabled = false;
+    btn.textContent = label;
+    store.refresh();
+  } finally {
+    paying = false;
   }
-  if (stripeEnabled) {
-    try {
-      sessionStorage.setItem(PENDING_KEY, JSON.stringify({cart, table}));
-      const res = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({cart}),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Zahlung nicht möglich.');
-      location.href = data.url;
-    } catch (err) {
-      toast(err.message);
-      btn.disabled = false;
-      btn.textContent = `Zahlungspflichtig bestellen · ${euro(priced.total)}`;
-    }
-    return;
-  }
-  // Simulierte Testzahlung
-  const method = new FormData(sheetForm).get('method') || 'karte';
-  await new Promise((r) => setTimeout(r, 900));
-  afterPay = () => {
-    afterPay = null;
-    try {
-      finishOrder(priced, {method, ref: `demo_${Date.now().toString(36)}`});
-    } catch (err) { // z. B. während der Zahlung ausverkauft
-      toast(err.message);
-      openCart();
-    }
-  };
 }
 
-function finishOrder(priced, payment) {
-  const order = createOrder({priced, payment, table, paid: payment.method === 'stripe'});
+function finishOrder(order) {
   mine.push(order.id);
   saveMine();
   cart = [];
   saveCart();
+  sessionStorage.removeItem(KEY_KEY);
+  sessionStorage.removeItem(AWAIT_KEY);
+  awaiting = null;
   closeSheet();
+  store.add(order);
+  state = store.get();
   showOrder(order.id);
 }
 
-// Rückkehr von Stripe: bestellen.html?t=7&session_id=cs_test_...
-async function handleStripeReturn() {
-  const sessionId = params.get('session_id');
+// Rückkehr von Stripe: bestellen.html?t=7&order=… (oder &abgebrochen=1)
+function handleStripeReturn() {
   if (params.get('abgebrochen')) {
-    history.replaceState(null, '', location.pathname);
+    sessionStorage.removeItem(AWAIT_KEY);
+    awaiting = null;
     toast('Zahlung abgebrochen. Ihr Warenkorb ist noch da.');
-    return;
-  }
-  if (!sessionId) return;
-  history.replaceState(null, '', location.pathname);
-  const saved = loadJSON(sessionStorage, PENDING_KEY, null);
-  if (!saved?.cart) return;
-  const pending = saved.cart;
-  table = isTable(saved.table) ? saved.table : table;
-  try {
-    const res = await fetch(`/api/checkout?session_id=${encodeURIComponent(sessionId)}`);
-    const data = await res.json();
-    const priced = priceCart(pending);
-    const hash = await sha256(JSON.stringify(pending));
-    if (!data.paid || data.amount !== priced.total || data.cartHash !== hash) {
-      throw new Error('Zahlung nicht bestätigt.');
-    }
-    sessionStorage.removeItem(PENDING_KEY);
-    finishOrder(priced, {method: 'stripe', ref: data.ref});
-  } catch (err) {
-    toast(err.message);
-  }
-}
-
-async function sha256(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  } else if (params.get('order') && params.get('order') === awaiting) toast('Zahlung wird bestätigt …');
+  if (params.has('order') || params.has('abgebrochen')) history.replaceState(null, '', `${location.pathname}${table ? `?t=${table}` : ''}`);
 }
 
 // ---------------------------------------------------------------- Status nach der Bestellung
@@ -563,27 +528,27 @@ function render() {
   else renderMenu();
 }
 
-{
-  const label = document.getElementById('tableLabel');
-  label.addEventListener('click', () => openTablePicker(false));
-  subscribe((s) => {
-    state = s;
-    updateLabel();
-    // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).
-    if (!sheet.open) render();
-    // Schon fertige Bestellungen beim Öffnen nicht erneut melden (im Live-Modus erst nach der ersten Serverantwort).
-    if (!s.sync.loaded) return;
-    if (!announceReady.started) {
-      announceReady.started = true;
-      s.orders.filter(isReady).forEach((o) => announced.add(o.id));
-    } else {
-      announceReady();
-    }
-  });
-  fetch('/api/checkout')
-    .then((r) => (r.ok ? r.json() : {stripe: false}))
-    .then((d) => { stripeEnabled = Boolean(d.stripe); })
-    .catch(() => {})
-    .finally(handleStripeReturn);
+function onState(s) {
+  state = s;
+  offlineBadge(s.online);
+  document.querySelector('.o-demo-bar').hidden = s.payment !== 'test';
+  const paid = s.orders.find((o) => o.id === awaiting);
+  if (paid) { finishOrder(paid); return; }
+  // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).
+  if (!sheet.open) render();
+  // Schon fertige Bestellungen beim Öffnen nicht erneut melden.
+  if (!s.loaded) return;
+  if (!onState.started) {
+    onState.started = true;
+    s.orders.filter(isReady).forEach((o) => announced.add(o.id));
+  } else {
+    announceReady();
+  }
 }
+
+updateLabel();
+document.getElementById('tableLabel').addEventListener('click', () => openTablePicker(false));
+handleStripeReturn();
+render();
+store.refresh();
 if (badTable) toast('Dieser Tisch ist nicht bekannt. Bitte Tisch wählen.');

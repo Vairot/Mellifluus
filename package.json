@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.js",
-    "dev": "node build.js && python3 -m http.server ${PORT:-3000}",
-    "dev:api": "node build.js && node scripts/dev-api.mjs"
+    "dev": "node build.js && node scripts/dev-api.mjs",
+    "test": "node scripts/test-order.mjs"
   },
   "keywords": [],
   "author": "",

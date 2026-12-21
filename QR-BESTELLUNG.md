@@ -1,71 +1,64 @@
-# QR-Bestellung am Tisch (Prototyp, Testmodus)
+# Bestellen am Tisch (QR)
 
-Gäste scannen einen QR-Code, bestellen und bezahlen am Handy. Speisen erscheinen auf dem Küchen-Tablet,
-Getränke auf dem Bar-Tablet.
-
-Ablauf: Jeder Tisch hat einen eigenen QR-Code (`bestellen.html?t=5`). Der Gast bestellt und bezahlt am Handy, der Bon
-zeigt „Tisch 5“ (dazu Nr. 101), das Personal bringt alles an den Tisch und tippt „Serviert“.
+Jeder Tisch hat einen eigenen QR-Code (`bestellen.html?t=5`). Der Gast bestellt und bezahlt am Handy, Speisen erscheinen
+auf dem Küchen-Tablet, Getränke auf dem Bar-Tablet, das Personal bringt alles an den Tisch und tippt „Serviert“.
 
 ## Seiten
 
 | Seite | Wofür |
 | --- | --- |
-| `qr.html` | QR-Aufsteller je Tisch (druckbar), Links zu den Tablets, Live-Modus, Test-Bestellungen löschen |
-| `bestellen.html?t=5` | Bestellseite für Tisch 5: Karte, Optionen, Warenkorb, Tischwahl, Testzahlung, Bestellnummer, Live-Status, Beleg |
-| `station.html?s=kueche` | Küchen-Tablet: nur Speisen, Starten / Fertig / Serviert, Ausverkauft-Schalter, Ton |
-| `station.html?s=bar` | Bar-Tablet: nur Getränke |
+| `bestellen.html?t=5` | Gast: Karte, Warenkorb, Bezahlen, Live-Status, Bestellübersicht |
+| `station.html?s=kueche` / `?s=bar` | Tablet: Starten / Fertig / Serviert, Ausverkauft, Bestellungen pausieren, Ton. Braucht die Personal-PIN |
+| `qr.html` | Tisch-Aufsteller drucken (auf www.mellifluus.de öffnen, damit die Codes stimmen) |
 
-Die Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12, Anzahl und Namen dort ändern, dann `npm run build`). Bestellnummern starten jeden Tag bei 101
-(`FIRST_NUMBER` in `js/order/store.js`), damit sie sich nicht mit Nummern der Kasse überschneiden.
-Ist eine Station noch nicht fertig, kann die andere schon ihren Teil als serviert melden; die Bestellung ist erst abgeschlossen, wenn beide fertig und serviert sind.
+Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12; ändern, dann `npm run build`). Bestellnummern beginnen jeden Tag bei 101.
 
-## Wie es gebaut ist
+## Einrichten (in Vercel, Project Settings)
 
-- `lib/order/menu-data.js`: die Speisekarte als Daten (aus `index.html` übernommen): Preis in Cent,
-  MwSt. (Speisen 7 %, Getränke 19 %), Station (`kitchen` / `bar`), Optionen (Milch, Bohne, Größe, Extras).
-  **Allergene fehlen noch** und müssen vom Café ergänzt werden.
-- `lib/order/pricing.js`: Preis- und MwSt.-Berechnung, im Browser und auf dem Server gleich.
-- `js/order/*-source.js`: Seiten-Code, von `build.js` mit esbuild zu `js/bestellen.js`,
-  `js/station.js`, `js/qr.js` gebündelt (`npm run build`).
-- `js/order/store.js`: **Ereignisliste** statt eines großen Datensatzes: jede Aktion (Bestellung, Statuswechsel,
-  ausverkauft) ist ein Eintrag, der Zustand wird daraus berechnet. Dadurch überschreiben sich zwei
-  Geräte nie, und Bestellnummern sind überall gleich. Ohne Raumcode liegen die Einträge in localStorage
-  (nur **derselbe Browser**). Mit Raumcode (`?room=CODE`, Live-Modus auf qr.html) laufen sie über `api/sync.js`.
-- `api/sync.js`: Live-Abgleich für **mehrere Geräte** (Handy + Tablets). Die Seiten fragen alle 1,5 Sekunden nach.
-  Speicher: Mit einer Upstash-Redis-Datenbank (in Vercel unter Storage / Marketplace in zwei Klicks, gratis)
-  bleibt alles zuverlässig. Dabei setzt Vercel `KV_REST_API_URL` und `KV_REST_API_TOKEN` selbst; danach einmal neu
-  deployen. Ohne Datenbank nutzt die Funktion ihren Arbeitsspeicher. Weil Vercel mehrere Instanzen mit getrenntem Speicher
-  starten kann, trägt dann jedes Gerät seinen Verlauf bei jeder Anfrage mit (Vereinigung nach Eintrags-ID): die Geräte
-  finden sich nach 1–3 Sekunden trotzdem. Für eine kurze Vorführung reicht das, aber Vercel
-  kann den Speicher jederzeit leeren (qr.html zeigt im Live-Modus, ob eine Datenbank verbunden ist). Gespeichert werden nur
-  Test-Bestellungen, nach 2 Tagen verfallen sie. Später ersetzt Supabase dieses Modul.
-- `api/checkout.js`: Stripe Checkout im **Testmodus**. Ist in Vercel (nur Preview) `STRIPE_SECRET_KEY`
-  mit einem `sk_test_...`-Schlüssel gesetzt, leitet die Bestellseite zur Stripe-Testkasse weiter
-  (Testkarte 4242 4242 4242 4242). Live-Schlüssel werden abgelehnt. Ohne Schlüssel wird die Zahlung
-  im Browser simuliert. Der Server rechnet alle Preise selbst nach.
+1. **Datenbank:** Storage → Marketplace → Upstash Redis verbinden (setzt `KV_REST_API_URL` und `KV_REST_API_TOKEN` selbst).
+   Ohne Datenbank nimmt die Seite auf Vercel keine Bestellungen an.
+2. **`STAFF_PIN`:** PIN für die Tablets, mindestens 6 Zeichen, besser länger. Nach 10 falschen Versuchen 10 Minuten Sperre.
+3. **Zahlung**, eines davon:
+   - `STRIPE_SECRET_KEY` = `sk_test_…` (Stripe-Testmodus, Karte 4242 4242 4242 4242), dazu in Stripe einen Webhook auf
+     `https://<Adresse>/api/stripe-webhook` mit `checkout.session.completed` und `checkout.session.async_payment_succeeded`
+     anlegen und dessen Geheimnis als `STRIPE_WEBHOOK_SECRET` eintragen.
+   - `ORDER_TEST_PAYMENT=1` (nur für die Vorschau): Bestellen ohne Abbuchung, deutlich als Testmodus markiert.
+4. Neu deployen.
 
-## Lokal testen
+Ohne Punkt 3 steht auf der Bestellseite „bitte an der Theke bestellen“.
+
+## Lokal
 
 ```
 npm install
-npm run dev          # http://localhost:3000/qr.html
+npm run dev     # http://localhost:3100/qr.html, Tablet-PIN 123456, Testzahlung
+npm test        # Regeln des Bestell-Servers
 ```
 
-Küche und Bar in eigenen Fenstern öffnen, dann einen QR-Code anklicken und bestellen.
-(Lokal gibt es `api/sync.js` nicht; für den Live-Modus die Vercel-Vorschau nutzen oder `vercel dev`.)
+## Technik
 
-## Mehrere Geräte (Vorführung mit Handy und Tablets)
+- `lib/order/server.js`: Speicher (Upstash Redis über REST, ohne Zusatzpaket), Nummern, PIN-Prüfung, Status.
+- `api/order.js` (Gäste), `api/staff.js` (Tablets), `api/stripe-webhook.js`. Preise, Ausverkauft, Pause und Tisch prüft immer der Server.
+- Dieselbe Bestellung kann nicht doppelt entstehen (Schlüssel pro Warenkorb); bezahlt wird erst mit Stripes Bestätigung.
+- Handys und Tablets fragen regelmäßig nach (Tablets alle 4 Sekunden). Bestellungen werden nach 30 Tagen gelöscht.
+- Kosten Datenbank: Upstash hat 500.000 Befehle pro Monat gratis; zwei dauernd offene Tablets brauchen mehr
+  (grob 2 Millionen), im Bezahltarif rund 0,20 $ je 100.000, also wenige Dollar im Monat.
 
-1. Auf der Vercel-Vorschau `qr.html` öffnen (z. B. am Laptop), **Live-Modus starten**. Es entsteht ein Raumcode.
-2. Mit dem Handy den angezeigten QR-Code scannen und bestellen. Küchen- und Bar-Tablet öffnen die beiden Links
-   auf derselben Seite. Der Raumcode wird auf dem Gerät gemerkt; oben rechts steht „Live · Raum …“.
-3. Beenden: „Live-Modus beenden“ oder `?room=off` an die Adresse hängen.
-4. Besser vorbereiten: in Vercel eine Upstash-Redis-Datenbank mit dem Projekt verbinden (siehe oben).
+## Vor dem echten Betrieb (Inhaber)
 
-## Was vor einem echten Einsatz fehlt
+| Was | Wer |
+| --- | --- |
+| Vercel-Tarif: der Gratis-Tarif „Hobby“ ist nur für nicht-kommerzielle Nutzung, fürs Café braucht es „Pro“ | Inhaber |
+| Upstash-Datenbank und Stripe-Konto auf den Namen des Cafés | Inhaber |
+| Kasse/TSE: wie die Online-Verkäufe in die Kasse bzw. TSE kommen (z. B. fiskaly), Belegpflicht, DSFinV-K | Inhaber + Steuerberater + Kassenanbieter |
+| Datenschutzerklärung um Bestellung, Stripe und Upstash ergänzen; AGB/Widerruf prüfen | Inhaber + Rechtsberatung |
+| Allergene und Zusatzstoffe je Artikel (`allergens: [...]` in `lib/order/menu-data.js`) | Küche |
+| Anzahl und Namen der Tische | Café |
 
-1. Datenbank mit Live-Updates (Supabase), damit Handy und Tablets wirklich verbunden sind; Login für die Tablets.
-2. Stripe-Konto des Cafés (nicht eines Entwicklers), Webhook statt Rückleitungs-Prüfung.
-3. TSE (z. B. fiskaly SIGN DE) und echter Beleg mit TSE-Daten; DSFinV-K-Export; Meldung über ELSTER.
-4. Freigabe durch den Steuerberater; Datenschutzerklärung (Stripe, Supabase, fiskaly) und Impressum ergänzen.
-5. Allergene je Artikel. Tischnummern im Café festlegen und Aufsteller drucken. Klären, wie Bestellungen von außerhalb verhindert werden (alle sind vorab bezahlt, das Risiko ist klein).
+**Echte Zahlungen sind gesperrt:** Live-Schlüssel (`sk_live_…`) werden absichtlich ignoriert. Die Freischaltung ist eine
+kleine Code-Änderung in `lib/order/server.js`, sobald TSE und Steuerberater geklärt sind.
+
+## Noch nicht enthalten
+
+Storno und Rückerstattung (derzeit über das Stripe-Dashboard), Barzahlung oder Zahlen an der Theke, Beleg per E-Mail,
+automatische Öffnungszeiten (stattdessen „Bestellungen pausieren“ am Tablet).

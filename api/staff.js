@@ -1,0 +1,43 @@
+// Vercel Function für Küchen- und Bar-Tablet. Jede Anfrage braucht die Personal-PIN (Kopfzeile x-staff-pin).
+//   GET  /api/staff                      -> heutige Bestellungen, Ausverkauft, pausiert
+//   POST /api/staff {action, ...}        -> station {id, station, status} | served {id, station, served}
+//                                           | soldout {item, on} | pause {on}
+
+import {getItem} from '../lib/order/pricing.js';
+import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, shopState} from '../lib/order/server.js';
+
+const STATUS = ['neu', 'in-arbeit', 'fertig'];
+
+async function handle(request, run) {
+  try {
+    return (await checkStaff(request)) || (await run());
+  } catch (err) {
+    console.error(err);
+    return json(502, {error: 'Gerade nicht erreichbar.'});
+  }
+}
+
+export const GET = (request) => handle(request, async () => json(200, {orders: await dayOrders(), ...(await shopState())}));
+
+export const POST = (request) => handle(request, async () => {
+  let body;
+  try { body = await request.json(); } catch { body = null; }
+  const {action, id, station, status, served, item, on} = body || {};
+  const bad = () => json(400, {error: 'Ungültige Anfrage.'});
+  if (action === 'soldout') {
+    if (!getItem(item)) return bad();
+    await db([on ? 'SADD' : 'SREM', 'mf:soldout', item]);
+  } else if (action === 'pause') {
+    await db(['SET', 'mf:paused', on ? '1' : '0']);
+  } else if (action === 'station' || action === 'served') {
+    const order = ID_RE.test(id || '') ? await getOrder(id) : null;
+    if (!order || !Object.hasOwn(order.stations, station)) return bad();
+    if (action === 'station') {
+      if (!STATUS.includes(status)) return bad();
+      await setStation(id, station, status);
+    } else {
+      await setServed(order, station, Boolean(served));
+    }
+  } else return bad();
+  return json(200, {ok: true});
+});
