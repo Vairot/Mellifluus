@@ -1,5 +1,5 @@
-// Tablet-Ansicht für Küche oder Bar: station.html?s=kueche | station.html?s=bar
-// Zeigt nur die Positionen dieser Station aus bezahlten Bestellungen, älteste zuerst. Zugang über den privaten Link, ohne Anmeldung.
+// Bildschirme: station.html?s=kueche | ?s=bar | ?s=service, nur bezahlte Bestellungen.
+// Küche und Bar sehen nur ihre Positionen und enden bei „Fertig“; der Service sieht alles nach Tisch und serviert. Zugang über den privaten Link, ohne Anmeldung.
 
 import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {watchStaff, staffAction, offlineBadge} from './store.js';
@@ -8,14 +8,16 @@ import {STATION_NAMES, esc} from './shared.js';
 const SLUGS = {kueche: 'kitchen', bar: 'bar'};
 const slugParam = new URLSearchParams(location.search).get('s');
 const station = Object.hasOwn(SLUGS, slugParam) ? SLUGS[slugParam] : undefined;
+const isService = slugParam === 'service';
 const board = document.getElementById('board');
 const LATE_MIN = 10; // ab so vielen Minuten wird ein Bon rot markiert
 const DONE_SHOWN = 24;
+const WAIT_MIN = 5; // Service: so lange darf Fertiges stehen
 const SOUND_KEY = 'mellifluus-station-sound';
 const UNDO_MIN = 15; // so lange kann „Serviert“ zurückgenommen werden
 
 let state = null;
-let knownIds = null;
+let known = null;
 let soundOn = localStorage.getItem(SOUND_KEY) === '1';
 let audioCtx = null;
 
@@ -27,61 +29,114 @@ function tick() {
 
 const minutesSince = (t) => Math.max(0, Math.floor((Date.now() - t) / 60000));
 
+const itemList = (lines) => `<ul class="s-items">${lines.map((l) => `
+    <li><span class="s-qty">${l.qty}×</span> <span class="s-name">${esc(l.name)}</span>
+      ${l.options.length ? `<span class="s-opts">${esc(l.options.map((x) => x.choice).join(' · '))}</span>` : ''}
+      ${l.note ? `<span class="s-note">„${esc(l.note)}“</span>` : ''}</li>`).join('')}</ul>`;
+
+const tableTitle = (o) => (o.table ? `Tisch ${esc(o.table)}` : `Nr. ${o.number}`);
+
+// ---------------------------------------------------------------- Küche / Bar
 function ticket(o, done) {
   const status = o.stations[station];
-  const mine = o.lines.filter((l) => l.station === station);
   const others = Object.keys(o.stations).filter((s) => s !== station);
   const otherCount = o.lines.filter((l) => l.station !== station).reduce((s, l) => s + l.qty, 0);
   const mins = minutesSince(o.paidAt);
-  const allDone = Object.values(o.stations).every((s) => s === 'fertig');
-  const title = o.table ? `Tisch ${esc(o.table)}` : `Nr. ${o.number}`;
-  const sub = o.table ? `Nr. ${o.number} · ` : '';
-  const items = mine.map((l) => `
-    <li><span class="s-qty">${l.qty}×</span> <span class="s-name">${esc(l.name)}</span>
-      ${l.options.length ? `<span class="s-opts">${esc(l.options.map((x) => x.choice).join(' · '))}</span>` : ''}
-      ${l.note ? `<span class="s-note">„${esc(l.note)}“</span>` : ''}</li>`).join('');
   const other = others.length
     ? `<p class="s-other">+ ${otherCount} ${otherCount === 1 ? 'Position' : 'Positionen'} von ${others.map((s) => STATION_NAMES[s]).join(', ')}: ${o.stations[others[0]] === 'fertig' ? 'fertig' : 'noch offen'}</p>`
     : '';
   const action = done
-    ? `<div class="s-row">
-        <button type="button" class="s-btn" data-set="in-arbeit" data-id="${o.id}">Rückgängig</button>
-        <button type="button" class="s-btn ${allDone ? 's-btn-done' : 's-btn-warn'}" data-served="${o.id}">${allDone ? 'Serviert' : `Serviert (${others.map((s) => STATION_NAMES[s]).join(', ')} noch offen)`}</button>
-      </div>`
+    ? `<button type="button" class="s-btn" data-set="in-arbeit" data-id="${o.id}">Rückgängig</button>`
     : status === 'neu'
       ? `<button type="button" class="s-btn s-btn-go" data-set="in-arbeit" data-id="${o.id}">Starten</button>`
       : `<button type="button" class="s-btn s-btn-done" data-set="fertig" data-id="${o.id}">Fertig</button>`;
   return `
     <article class="s-ticket s-ticket-${status}${!done && mins >= LATE_MIN ? ' s-late' : ''}">
       <header>
-        <span class="s-table">${title}</span>
-        <span class="s-meta">${sub}${done ? `${allDone ? 'bereit zum Servieren' : 'wartet auf andere Station'} · seit ${minutesSince(o.times[`${station}-fertig`] || o.paidAt)} min` : `${mins} min`}</span>
+        <span class="s-table">${tableTitle(o)}</span>
+        <span class="s-meta">Nr. ${o.number} · ${done ? `seit ${minutesSince(o.times[`${station}-fertig`] || o.paidAt)} min fertig` : `${mins} min`}</span>
       </header>
-      <ul class="s-items">${items}</ul>
+      ${itemList(o.lines.filter((l) => l.station === station))}
       ${other}
       ${action}
     </article>`;
 }
 
-function render() {
+function renderStation() {
   const mine = state.orders.filter((o) => station in o.stations);
   const open = mine.filter((o) => o.stations[station] !== 'fertig').sort((a, b) => a.paidAt - b.paidAt);
-  // Fertig, aber noch nicht am Tisch.
-  const done = mine.filter((o) => o.stations[station] === 'fertig' && !o.served && !(o.stationServed && o.stationServed[station]))
+  // Fertig, aber vom Service noch nicht mitgenommen.
+  const done = mine.filter((o) => o.stations[station] === 'fertig' && !o.stationServed[station])
     .sort((a, b) => (b.times[`${station}-fertig`] || 0) - (a.times[`${station}-fertig`] || 0)); // neueste zuerst
   const doneAll = done.length;
   done.length = Math.min(done.length, DONE_SHOWN);
-  const servedAt = (o) => o.times[`${station}-served`] || o.times.served || 0;
-  const undo = mine.filter((o) => (o.served || (o.stationServed && o.stationServed[station])) && Date.now() - servedAt(o) < UNDO_MIN * 60000)
-    .sort((a, b) => servedAt(b) - servedAt(a)).slice(0, 3);
   board.innerHTML = `
     <section class="s-open" aria-label="Offene Bons">
       ${open.length ? open.map((o) => ticket(o, false)).join('') : '<p class="s-empty">Keine offenen Bestellungen.</p>'}
     </section>
-    ${done.length ? `<h2 class="s-done-title">Fertig, noch nicht serviert${doneAll > done.length ? ` (${doneAll - done.length} weitere nicht angezeigt)` : ''}</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}
-    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${o.table ? `Tisch ${esc(o.table)} · ` : ''}Nr. ${o.number}</span><button type="button" class="s-btn" data-unserve="${o.id}">Zurücknehmen</button></div>`).join('')}` : ''}`;
-  document.title = `${open.length ? `(${open.length}) ` : ''}${STATION_NAMES[station]} – Mellifluus`;
+    ${done.length ? `<h2 class="s-done-title">Fertig, wartet auf den Service${doneAll > done.length ? ` (${doneAll - done.length} weitere nicht angezeigt)` : ''}</h2><section class="s-done">${done.map((o) => ticket(o, true)).join('')}</section>` : ''}`;
+  return open.length;
 }
+
+// ---------------------------------------------------------------- Service
+const PART_NAMES = {kitchen: 'Essen', bar: 'Getränke'};
+const readyParts = (o) => Object.keys(o.stations).filter((s) => o.stations[s] === 'fertig' && !o.stationServed[s]);
+const readySince = (o) => Math.min(...readyParts(o).map((s) => o.times[`${s}-fertig`] || o.paidAt));
+
+function serviceTicket(o) {
+  const ready = readyParts(o);
+  const waiting = ready.length ? minutesSince(readySince(o)) : minutesSince(o.paidAt);
+  const parts = Object.keys(o.stations).map((s) => {
+    const [cls, text] = o.stationServed[s] ? ['served', 'serviert'] : o.stations[s] === 'fertig' ? ['fertig', 'BEREIT']
+      : [o.stations[s], o.stations[s] === 'neu' ? 'offen' : 'in Arbeit'];
+    return `<section class="s-part s-part-${cls}">
+      <h3>${PART_NAMES[s]} <span>${text}</span></h3>
+      ${itemList(o.lines.filter((l) => l.station === s))}
+    </section>`;
+  }).join('');
+  const button = ready.length
+    ? `<button type="button" class="s-btn s-btn-done" data-served="${o.id}" data-parts="${ready.join(',')}">${ready.length > 1 ? 'Alles' : PART_NAMES[ready[0]]} serviert</button>`
+    : '';
+  return `
+    <article class="s-ticket s-ticket-${ready.length ? 'fertig' : 'neu'}${ready.length && waiting >= WAIT_MIN ? ' s-late' : ''}">
+      <header>
+        <span class="s-table">${tableTitle(o)}</span>
+        <span class="s-meta">Nr. ${o.number} · ${ready.length ? `bereit seit ${waiting} min` : `${waiting} min`}</span>
+      </header>
+      ${parts}
+      ${button}
+    </article>`;
+}
+
+function renderService() {
+  const open = state.orders.filter((o) => !o.served);
+  const ready = open.filter((o) => readyParts(o).length).sort((a, b) => readySince(a) - readySince(b));
+  const cooking = open.filter((o) => !readyParts(o).length).sort((a, b) => a.paidAt - b.paidAt);
+  const servedAt = (o) => Math.max(...Object.keys(o.stationServed).map((s) => o.times[`${s}-served`]));
+  const undo = state.orders.filter((o) => Object.keys(o.stationServed).length && Date.now() - servedAt(o) < UNDO_MIN * 60000)
+    .sort((a, b) => servedAt(b) - servedAt(a)).slice(0, 5);
+  board.innerHTML = `
+    <section class="s-open" aria-label="Jetzt bringen">
+      ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
+    </section>
+    ${cooking.length ? `<h2 class="s-done-title">In Arbeit</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
+    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)} · Nr. ${o.number} · ${Object.keys(o.stationServed).map((s) => PART_NAMES[s]).join(', ')}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${Object.keys(o.stationServed).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}`;
+  return ready.length;
+}
+
+const viewName = isService ? 'Service' : STATION_NAMES[station];
+function render() {
+  const count = isService ? renderService() : renderStation();
+  document.title = `${count ? `(${count}) ` : ''}${viewName} – Mellifluus`;
+}
+
+// Gepiept wird bei Neuem: Küche/Bar bei neuer Bestellung, Service wenn ein Teil fertig wird.
+const beepKeys = (orders) => (isService
+  ? orders.flatMap((o) => readyParts(o).map((s) => `${o.id}:${s}`))
+  : orders.filter((o) => station in o.stations).map((o) => o.id));
+
+// Bildschirm soll nicht einschlafen (wo der Browser das kann).
+const stayAwake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); };
 
 function beep() {
   if (!soundOn) return;
@@ -110,19 +165,27 @@ function renderSoldOut() {
   document.getElementById('soldOutList').innerHTML = groups;
 }
 
-if (!station) {
+if (!station && !isService) {
   document.getElementById('stationTitle').textContent = 'Station wählen';
   board.innerHTML = `
     <div class="s-choose">
       <a class="s-btn s-btn-big" href="?s=kueche">Küche<br><small>nur Speisen</small></a>
       <a class="s-btn s-btn-big" href="?s=bar">Bar<br><small>nur Getränke</small></a>
+      <a class="s-btn s-btn-big" href="?s=service">Service<br><small>was an welchen Tisch geht</small></a>
     </div>`;
 } else {
-  document.getElementById('stationTitle').textContent = `${STATION_NAMES[station]} · ${station === 'kitchen' ? 'nur Speisen' : 'nur Getränke'}`;
+  document.getElementById('stationTitle').textContent = isService ? 'Service' : `${viewName} · ${station === 'kitchen' ? 'nur Speisen' : 'nur Getränke'}`;
   document.getElementById('stationActions').hidden = false;
   const other = document.getElementById('otherStation');
-  other.href = `?s=${station === 'kitchen' ? 'bar' : 'kueche'}`;
-  other.textContent = `Zur ${station === 'kitchen' ? 'Bar' : 'Küche'}`;
+  if (isService) {
+    other.hidden = true;
+    document.getElementById('soldOutBtn').hidden = true; // Ausverkauft melden Küche und Bar
+  } else {
+    other.href = `?s=${station === 'kitchen' ? 'bar' : 'kueche'}`;
+    other.textContent = `Zur ${station === 'kitchen' ? 'Bar' : 'Küche'}`;
+  }
+  stayAwake();
+  document.addEventListener('visibilitychange', stayAwake);
 
   const store = watchStaff((s, denied) => {
     if (denied) {
@@ -137,9 +200,9 @@ if (!station) {
     }
     pauseBtn.textContent = s.paused ? 'Bestellen ist PAUSIERT · fortsetzen' : 'Bestellungen pausieren';
     pauseBtn.classList.toggle('s-btn-warn', s.paused);
-    const ids = new Set(s.orders.filter((o) => station in o.stations).map((o) => o.id));
-    if (knownIds && [...ids].some((id) => !knownIds.has(id))) beep();
-    knownIds = ids;
+    const keys = new Set(beepKeys(s.orders));
+    if (known && [...keys].some((k) => !known.has(k))) beep();
+    known = keys;
     render();
     if (document.getElementById('soldOutSheet').open && !saving) renderSoldOut();
   });
@@ -162,9 +225,11 @@ if (!station) {
     const b = e.target.closest('button[data-set]');
     if (b) send({action: 'station', id: b.dataset.id, station, status: b.dataset.set});
     const p = e.target.closest('button[data-served]');
-    if (p) send({action: 'served', id: p.dataset.served, station, served: true});
     const u = e.target.closest('button[data-unserve]');
-    if (u) send({action: 'served', id: u.dataset.unserve, station, served: false});
+    const button = p || u;
+    if (!button) return;
+    button.disabled = true;
+    for (const part of button.dataset.parts.split(',')) send({action: 'served', id: p ? p.dataset.served : u.dataset.unserve, station: part, served: Boolean(p)});
   });
 
   const soundBtn = document.getElementById('soundBtn');

@@ -289,3 +289,10 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .o-demo-bar[hidden], .o-live[hidden], .t-note[hidden] { display: none; }
 @media print { #originNote { display: none; } }
 .s-header .s-btn-warn { background: var(--closed); border-color: #fff; color: #fff; }
+
+.s-part { border-radius: 10px; padding: 10px; background: #f4efe2; }
+.s-part h3 { display: flex; justify-content: space-between; margin: 0 0 6px; font-size: 1rem; }
+.s-part .s-items { font-size: 1.2rem; }
+.s-part-fertig { background: #e3f1e6; outline: 2px solid var(--ok); }
+.s-part-served { opacity: .5; }
+.s-header .s-btn[hidden] { display: none; }

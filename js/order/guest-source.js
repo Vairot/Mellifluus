@@ -364,7 +364,7 @@ function renderOrder(id) {
     <li class="o-step o-step-${s}">
       <span class="o-step-name">${STATION_NAMES[st]}</span>
       <span class="o-step-items">${esc(o.lines.filter((l) => l.station === st).map((l) => `${l.qty}× ${l.name}`).join(', '))}</span>
-      <span class="o-status o-status-${s}">${STATUS_TEXT[s]}</span>
+      <span class="o-status o-status-${s}">${o.stationServed?.[st] ? 'Serviert' : STATUS_TEXT[s]}</span>
     </li>`).join('');
   const lead = o.served
     ? 'Serviert. Guten Appetit!'

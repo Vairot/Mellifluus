@@ -97,7 +97,7 @@
     <li class="o-step o-step-${c}">
       <span class="o-step-name">${L[o]}</span>
       <span class="o-step-items">${r(i.lines.filter(d=>d.station===o).map(d=>`${d.qty}\xD7 ${d.name}`).join(", "))}</span>
-      <span class="o-status o-status-${c}">${D[c]}</span>
+      <span class="o-status o-status-${c}">${i.stationServed?.[o]?"Serviert":D[c]}</span>
     </li>`).join(""),n=i.served?"Serviert. Guten Appetit!":t?`Alles ist fertig und kommt gleich an Tisch ${r(i.table)}.`:`Wir bringen Ihre Bestellung an Tisch ${r(i.table)}. Diese Seite aktualisiert sich von selbst.`,s=t?"Fertig \xB7 kommt gleich":`Bezahlt \xB7 Bestellung Nr. ${i.number}`;Y.innerHTML=`
     <section class="o-confirm${t?" o-confirm-ready":""}">
       <p class="o-confirm-kicker">${s}</p>

@@ -1,14 +1,16 @@
 # Bestellen am Tisch (QR)
 
-Jeder Tisch hat einen eigenen QR-Code (`bestellen.html?t=5`). Der Gast bestellt und bezahlt am Handy, Speisen erscheinen
-auf dem Küchen-Tablet, Getränke auf dem Bar-Tablet, das Personal bringt alles an den Tisch und tippt „Serviert“.
+Jeder Tisch hat einen eigenen QR-Code (`bestellen.html?t=5`). Der Gast bestellt und bezahlt am Handy. Die Küche sieht nur
+Speisen, die Bar nur Getränke; beide tippen „Starten“ und „Fertig“. Der Service-Bildschirm zeigt je Tisch, was bereit ist,
+auch getrennt (Getränke schon fertig, Essen noch in Arbeit); der Service bringt es hin und tippt „serviert“.
 
 ## Seiten
 
 | Seite | Wofür |
 | --- | --- |
 | `bestellen.html?t=5` | Gast: Karte, Warenkorb, Bezahlen, Live-Status, Bestellübersicht |
-| `station.html?s=kueche` / `?s=bar` | Tablet: Starten / Fertig / Serviert, Ausverkauft, Bestellungen pausieren, Ton. Ohne Anmeldung, über den privaten Link |
+| `station.html?s=kueche` / `?s=bar` | Küche / Bar: Starten / Fertig, Ausverkauft, Bestellungen pausieren, Ton |
+| `station.html?s=service` | Service: Tisch groß, Essen und Getränke mit Stand, „serviert“, Bestellungen pausieren, Ton |
 | `qr.html` | Tisch-Aufsteller drucken (auf www.mellifluus.de öffnen, damit die Codes stimmen) |
 
 Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12; ändern, dann `npm run build`). Bestellnummern beginnen jeden Tag bei 101.
@@ -20,7 +22,7 @@ Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12; ändern, dann `npm run
 2. **`STAFF_KEY`:** ein zufälliger Schlüssel für die Bildschirme, mindestens 16 Buchstaben und Ziffern
    (z. B. `openssl rand -hex 16`). Niemand muss ihn eintippen: auf jedem Bildschirm einmal den privaten Link öffnen
    und als Lesezeichen speichern:
-   `https://<Adresse>/station.html?s=kueche#key=<STAFF_KEY>` und `…?s=bar#key=<STAFF_KEY>`.
+   `https://<Adresse>/station.html?s=kueche#key=<STAFF_KEY>` und `…?s=bar#key=<STAFF_KEY>` und `…?s=service#key=<STAFF_KEY>` (Bildschirme ohne Anmeldung).
    Wer den Link kennt, kann Bestellungen abhaken und das Bestellen pausieren, also nicht weitergeben.
    Ist er doch bekannt geworden: `STAFF_KEY` ändern, neu deployen, neue Links öffnen.
 3. **Zahlung**, eines davon:
@@ -46,8 +48,8 @@ npm test        # Regeln des Bestell-Servers
 - `api/order.js` (Gäste), `api/staff.js` (Tablets), `api/stripe-webhook.js`. Preise, Ausverkauft, Pause und Tisch prüft immer der Server.
 - Dieselbe Bestellung kann nicht doppelt entstehen (Schlüssel pro Warenkorb); bezahlt wird erst mit Stripes Bestätigung.
 - Handys und Tablets fragen regelmäßig nach (Tablets alle 4 Sekunden). Bestellungen werden nach 30 Tagen gelöscht.
-- Kosten Datenbank: Upstash hat 500.000 Befehle pro Monat gratis; zwei dauernd offene Tablets brauchen mehr
-  (grob 2 Millionen), im Bezahltarif rund 0,20 $ je 100.000, also wenige Dollar im Monat.
+- Kosten Datenbank: Upstash hat 500.000 Befehle pro Monat gratis; drei dauernd offene Tablets brauchen mehr
+  (grob 3 Millionen), im Bezahltarif rund 0,20 $ je 100.000, also wenige Dollar im Monat.
 
 ## Vor dem echten Betrieb (Inhaber)
 

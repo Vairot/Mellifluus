@@ -1,4 +1,4 @@
-// Vercel Function für Küchen- und Bar-Bildschirm. Jede Anfrage braucht den Schlüssel aus dem privaten Link (x-staff-key).
+// Vercel Function für die Bildschirme von Küche, Bar und Service. Jede Anfrage braucht den Schlüssel aus dem privaten Link (x-staff-key).
 //   GET  /api/staff                      -> heutige Bestellungen, Ausverkauft, pausiert
 //   POST /api/staff {action, ...}        -> station {id, station, status} | served {id, station, served}
 //                                           | soldout {item, on} | pause {on}
@@ -36,7 +36,8 @@ export const POST = (request) => handle(request, async () => {
       if (!STATUS.includes(status)) return bad();
       await setStation(id, station, status);
     } else {
-      await setServed(order, station, Boolean(served));
+      if (served && order.stations[station] !== 'fertig') return json(409, {error: 'Dieser Teil ist noch nicht fertig.'});
+      await setServed(id, station, Boolean(served));
     }
   } else return bad();
   return json(200, {ok: true});

@@ -38,13 +38,15 @@ assert.equal((await call(staff.GET, '/api/staff')).status, 401);
 assert.equal((await call(staff.POST, '/api/staff', {body: {action: 'pause', on: true}, key: 'falsch'})).status, 401);
 assert.equal((await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders.length, 2);
 
-// Servieren: erst Teil, dann ganz; Zurücknehmen geht
+// Servieren: nur Fertiges, jeder Teil einzeln; ganz serviert erst, wenn beide Teile da sind
 const id = a.order.id;
 const see = async () => (await call(guest.GET, `/api/order?ids=${id}`)).orders[0];
+assert.equal((await act({action: 'served', id, station: 'bar', served: true})).status, 409);
 await act({action: 'station', id, station: 'bar', status: 'fertig'});
 await act({action: 'served', id, station: 'bar', served: true});
 assert.deepEqual([(await see()).served, (await see()).stationServed.bar], [false, true]);
 await act({action: 'station', id, station: 'kitchen', status: 'fertig'});
+assert.equal((await see()).served, false, 'fertig ist noch nicht serviert');
 await act({action: 'served', id, station: 'kitchen', served: true});
 assert.equal((await see()).served, true);
 await act({action: 'served', id, station: 'kitchen', served: false});

@@ -27,4 +27,4 @@ http.createServer(async (req, res) => {
   if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, {'content-type': types[path.extname(file)] || 'application/octet-stream'});
   fs.createReadStream(file).pipe(res);
-}).listen(port, () => console.log([`http://localhost:${port}/qr.html`, ...['kueche', 'bar'].map((s) => `http://localhost:${port}/station.html?s=${s}#key=${process.env.STAFF_KEY}`)].join('\n')));
+}).listen(port, () => console.log([`http://localhost:${port}/qr.html`, ...['kueche', 'bar', 'service'].map((s) => `http://localhost:${port}/station.html?s=${s}#key=${process.env.STAFF_KEY}`)].join('\n')));
