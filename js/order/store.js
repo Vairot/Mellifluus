@@ -84,10 +84,17 @@ const validOrder = (o) => o && typeof o === 'object' && typeof o.id === 'string'
 function fold(ops) {
   const s = {orders: [], soldOut: [], mode: DEFAULT_MODE, counter: {day: '', n: FIRST_NUMBER - 1}};
   const seen = new Set();
-  for (const op of ops) {
-    if (seen.has(op.id)) continue;
-    seen.add(op.id);
+  // Geht die Uhr eines Geräts nach, würde sein Statuswechsel VOR der Bestellung einsortiert. Solche Einträge
+  // werden zurückgestellt und nach den übrigen angewendet, statt verloren zu gehen.
+  const deferred = [];
+  const run = (list, second) => {
+  for (const op of list) {
+    if (!second) {
+      if (seen.has(op.id)) continue;
+      seen.add(op.id);
+    }
     const order = op.orderId && s.orders.find((o) => o.id === op.orderId);
+    if (!second && !order && (op.type === 'station' || op.type === 'served')) { deferred.push(op); continue; }
     switch (op.type) {
       case 'create': {
         if (!validOrder(op.order)) break;
@@ -126,6 +133,9 @@ function fold(ops) {
       default:
     }
   }
+  };
+  run(ops, false);
+  run(deferred, true);
   const cutoff = Date.now() - MAX_AGE;
   s.orders = s.orders.filter((o) => o.createdAt > cutoff);
   return s;
