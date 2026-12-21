@@ -5,7 +5,7 @@
 
 import {priceCart} from '../lib/order/pricing.js';
 import {isTable} from '../lib/order/tables.js';
-import {ID_RE, json, db, today, paymentMode, stripe, markPaid, getOrder, shopState, overLimit, clientIp} from '../lib/order/server.js';
+import {ID_RE, KEEP, json, db, today, paymentMode, stripe, markPaid, getOrder, shopState, overLimit, clientIp} from '../lib/order/server.js';
 
 // Kam die Zahlung an, aber (noch) kein Webhook? Dann bei Stripe nachfragen.
 async function confirm(id) {
@@ -41,6 +41,9 @@ function checkoutForm({order, origin, expires}) {
     success_url: `${back}&order=${order.id}`,
     cancel_url: `${back}&abgebrochen=1`,
     'metadata[order_id]': order.id,
+    // Keine verzögerten Zahlarten: die Bestätigung käme erst Tage später, niemand würde die Bestellung servieren.
+    'excluded_payment_method_types[0]': 'sepa_debit',
+    'excluded_payment_method_types[1]': 'sofort',
     'payment_intent_data[description]': `Mellifluus Tisch ${order.table}`,
   };
   order.lines.forEach((l, i) => {
@@ -80,13 +83,14 @@ export async function POST(request) {
       await markPaid(order, {method: 'test', ref: id.slice(-8), test: true});
       return json(200, {order: await getOrder(id)});
     }
-    // 30 bis 60 Minuten gültig; auf halbe Stunden gerundet, damit eine Wiederholung dieselbe Stripe-Anfrage ist.
-    const expires = (Math.ceil(Date.now() / 1800000) + 1) * 1800;
+    // 31 bis 61 Minuten gültig (Stripe verlangt mindestens 30, die Minute ist Reserve für Laufzeit und Uhrenabweichung);
+    // auf halbe Stunden gerundet, damit eine Wiederholung dieselbe Stripe-Anfrage ist.
+    const expires = (Math.ceil((Date.now() + 60000) / 1800000) + 1) * 1800;
     const session = await stripe('checkout/sessions', {
       form: checkoutForm({order, origin: new URL(request.url).origin, expires}),
       idempotencyKey: `${id}:${order.total}:${expires}`,
     });
-    await db(['SET', `mf:pending:${id}`, JSON.stringify({order, session: session.id})], ['EXPIRE', `mf:pending:${id}`, 4 * 24 * 3600]);
+    await db(['SET', `mf:pending:${id}`, JSON.stringify({order, session: session.id})], ['EXPIRE', `mf:pending:${id}`, KEEP]);
     return json(200, {url: session.url, id});
   } catch (err) {
     console.error(err);

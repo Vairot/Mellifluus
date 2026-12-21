@@ -99,30 +99,107 @@ assert.ok(!webhook.validSignature(`${payload} `, `t=${t},v1=${sig}`, 'whsec_test
 assert.ok(!webhook.validSignature(payload, `t=${t},v1=${sig}`, 'whsec_test', Date.now() + 600000));
 assert.equal((await call(webhook.POST, '/api/stripe-webhook', {body: payload})).status, 400);
 
-// Stripe (nachgestellt): erst die bestätigte Zahlung macht daraus eine Bestellung, Webhook + Rückkehr nur einmal
+// Stripe (nachgestellt, Antworten wie dokumentiert): erst die bestätigte Zahlung macht daraus eine Bestellung
 process.env.STRIPE_SECRET_KEY = 'sk_test_x';
-let paid = false;
-let total = 0;
+const realFetch = globalThis.fetch;
+const sessions = new Map(); // Idempotency-Key -> Session
+let lastForm;
 globalThis.fetch = async (url, opts) => {
-  if (opts.body) total = [...opts.body].filter(([k]) => k.endsWith('[unit_amount]') || k.endsWith('[quantity]'))
-    .reduce((acc, [k, v]) => (k.endsWith('[quantity]') ? {...acc, q: Number(v)} : {...acc, sum: acc.sum + acc.q * Number(v)}), {sum: 0, q: 0}).sum;
-  return Response.json({id: 'cs_test_1', url: 'https://stripe.example/pay', payment_status: paid ? 'paid' : 'unpaid', amount_total: total, payment_intent: 'pi_1'});
+  if (!opts.body) return Response.json([...sessions.values()].find((x) => url.endsWith(`/${x.id}`)));
+  const form = String(opts.body);
+  const key = opts.headers['Idempotency-Key'];
+  const old = sessions.get(key);
+  if (old && old.form !== form) return Response.json({error: {type: 'idempotency_error', message: 'Keys for idempotent requests can only be used with the same parameters'}}, {status: 400});
+  lastForm = opts.body;
+  if (old) return Response.json(old);
+  if (Number(opts.body.get('expires_at')) - Date.now() / 1000 < 30 * 60) return Response.json({error: {message: 'expires_at too soon'}}, {status: 400});
+  const amount_total = [...Array(10).keys()].reduce((sum, i) => sum + Number(opts.body.get(`line_items[${i}][quantity]`) || 0) * Number(opts.body.get(`line_items[${i}][price_data][unit_amount]`) || 0), 0);
+  const n = sessions.size + 1;
+  const session = {form, id: `cs_test_${n}`, url: `https://stripe.example/pay/${n}`, status: 'open', payment_status: 'unpaid', amount_total, payment_intent: null, metadata: {order_id: opts.body.get('metadata[order_id]')}};
+  sessions.set(key, session);
+  return Response.json(session);
 };
+const sessionOf = (orderId) => [...sessions.values()].find((x) => x.metadata.order_id === orderId);
+const pay = (orderId, payment_status = 'paid') => Object.assign(sessionOf(orderId), {status: 'complete', payment_status, payment_intent: `pi_${orderId}`});
+const hook = (orderId, type = 'checkout.session.completed') => {
+  const body = JSON.stringify({type, livemode: false, data: {object: sessionOf(orderId)}});
+  const at = Math.floor(Date.now() / 1000);
+  return webhook.POST(new Request('http://x/api/stripe-webhook', {method: 'POST', body,
+    headers: {'stripe-signature': `t=${at},v1=${createHmac('sha256', 'whsec_test').update(`${at}.${body}`).digest('hex')}`}}));
+};
+const seen = async (orderId) => (await call(guest.GET, `/api/order?ids=${orderId}`)).orders[0];
+const count = async () => (await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders.length;
+
+// Anlegen; Wiederholung ist dieselbe Stripe-Anfrage
 const s = await buy('9999999999999999');
-assert.equal(s.url, 'https://stripe.example/pay');
-assert.equal((await call(guest.GET, `/api/order?ids=${s.id}`)).orders.length, 0, 'unbezahlt: keine Bestellung');
-const before = (await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders?.length;
-paid = true;
-const done = JSON.stringify({type: 'checkout.session.completed', livemode: false, data: {object: {payment_status: 'paid', amount_total: total, payment_intent: 'pi_1', metadata: {order_id: s.id}}}});
-const at = Math.floor(Date.now() / 1000);
-const hook = () => webhook.POST(new Request('http://x/api/stripe-webhook', {method: 'POST', body: done,
-  headers: {'stripe-signature': `t=${at},v1=${createHmac('sha256', 'whsec_test').update(`${at}.${done}`).digest('hex')}`}}));
-assert.equal((await hook()).status, 200);
-assert.equal((await hook()).status, 200);
-const first = (await call(guest.GET, `/api/order?ids=${s.id}`)).orders[0];
-assert.equal(first.payment.method, 'stripe');
-assert.equal((await buy('9999999999999999')).order.number, first.number);
-assert.equal((await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders.length, before + 1);
+assert.equal(s.url, 'https://stripe.example/pay/1');
+assert.equal((await buy('9999999999999999')).url, s.url);
+assert.equal(lastForm.get('excluded_payment_method_types[0]'), 'sepa_debit');
+assert.equal(await seen(s.id), undefined, 'unbezahlt: keine Bestellung');
+
+// Bezahlt per Webhook, doppelt zugestellt
+const before = await count();
+pay(s.id);
+assert.equal((await hook(s.id)).status, 200);
+assert.equal((await hook(s.id)).status, 200);
+assert.equal(await count(), before + 1);
+assert.equal((await seen(s.id)).payment.method, 'stripe');
+assert.equal((await buy('9999999999999999')).order.number, (await seen(s.id)).number);
+
+// Bezahlt, Webhook fehlt: Rückkehr des Gastes fragt bei Stripe nach; der späte Webhook ändert nichts
+const g = await buy('8888888888888888');
+pay(g.id);
+const viaGet = await seen(g.id);
+assert.equal(viaGet.payment.ref, `pi_${g.id}`);
+assert.equal((await hook(g.id)).status, 200);
+assert.equal((await seen(g.id)).number, viaGet.number);
+assert.equal(await count(), before + 2);
+
+// Verzögerte Zahlung: erst async_payment_succeeded zählt
+const d = await buy('7777777777777777');
+pay(d.id, 'unpaid');
+assert.equal((await hook(d.id)).status, 200);
+assert.equal(await seen(d.id), undefined);
+pay(d.id);
+assert.equal((await hook(d.id, 'checkout.session.async_payment_succeeded')).status, 200);
+assert.ok(await seen(d.id));
+
+// Abgelaufene Session: keine Bestellung
+const x = await buy('6666666666666666');
+sessionOf(x.id).status = 'expired';
+assert.equal((await hook(x.id, 'checkout.session.expired')).status, 200);
+assert.equal(await seen(x.id), undefined);
+
+// Kurz vor einer halben Stunde bleibt genug Abstand zu Stripes Mindestlaufzeit
+const clock = Date.now;
+const edge = (Math.floor(clock() / 1800000) + 1) * 1800000 - 500;
+Date.now = () => edge;
+assert.ok((await buy('5555555555555555')).url);
+assert.ok(Number(lastForm.get('expires_at')) - edge / 1000 >= 31 * 60);
+Date.now = clock;
+delete process.env.STRIPE_SECRET_KEY;
+
+// Upstash (nachgestellt): /pipeline mit Texten hinein, [{result}|{error}] heraus
+const {db, dayOrders} = await import('../lib/order/server.js');
+Object.assign(process.env, {UPSTASH_REDIS_REST_URL: 'https://redis.example', UPSTASH_REDIS_REST_TOKEN: 'tok'});
+let reply;
+let sent;
+globalThis.fetch = async (url, opts) => { sent = {url, ...opts}; return reply(); };
+reply = () => Response.json([{result: 'OK'}, {result: 1}, {result: null}, {result: ['a', '1']}]);
+assert.deepEqual(await db(['SET', 'k', 0, 'EX', 60, 'NX'], ['INCR', 'k'], ['HGET', 'h', 'x'], ['HGETALL', 'h']), ['OK', 1, null, ['a', '1']]);
+assert.equal(sent.url, 'https://redis.example/pipeline');
+assert.equal(sent.headers.Authorization, 'Bearer tok');
+assert.deepEqual(JSON.parse(sent.body)[0], ['SET', 'k', '0', 'EX', '60', 'NX']);
+const stored = {id: '2027-01-04_x', number: 101, stations: {bar: 'neu'}};
+reply = () => Response.json([{result: [stored.id, JSON.stringify(stored)]}, {result: [`${stored.id}:served:bar`, '123']}]);
+assert.equal((await dayOrders('2027-01-04'))[0].times.served, 123);
+reply = () => Response.json([{error: 'WRONGTYPE'}]);
+await assert.rejects(db(['GET', 'k']), /WRONGTYPE/);
+reply = () => Response.json({error: 'Unauthorized'}, {status: 401});
+await assert.rejects(db(['GET', 'k']), /401/);
+delete process.env.UPSTASH_REDIS_REST_URL;
+delete process.env.UPSTASH_REDIS_REST_TOKEN;
+globalThis.fetch = realFetch;
 
 // Öffnungszeiten (deutsche Zeit), nur auf der echten Seite
 const open = (iso, closure) => closedMessage(Date.parse(iso), closure) === null;
