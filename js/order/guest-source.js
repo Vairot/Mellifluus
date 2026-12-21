@@ -47,7 +47,7 @@ let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendet
 const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlinDay())), awaiting?.id].filter(Boolean))];
 const store = watchGuest(polledIds, onState);
 let state = store.get();
-const closed = () => (state.loaded && (!state.payment || state.paused)
+const closed = () => state.closed || (state.loaded && (!state.payment || state.paused)
   ? 'Online-Bestellen ist gerade nicht möglich. Bitte bestellen Sie an der Theke.' : '');
 
 function loadJSON(store, key, fallback) {

@@ -71,5 +71,11 @@ kleine Code-Änderung in `lib/order/server.js`, sobald TSE und Steuerberater gek
 
 ## Noch nicht enthalten
 
-Storno und Rückerstattung (derzeit über das Stripe-Dashboard), Barzahlung oder Zahlen an der Theke, Beleg per E-Mail,
-automatische Öffnungszeiten (stattdessen „Bestellungen pausieren“ am Tablet).
+Storno und Rückerstattung (derzeit über das Stripe-Dashboard), Barzahlung oder Zahlen an der Theke, Beleg per E-Mail.
+
+## Öffnungszeiten
+
+Nur auf der echten Seite (`VERCEL_ENV=production`) lässt sich außerhalb der Öffnungszeiten (deutsche Zeit,
+inkl. NRW-Feiertage und Betriebsurlaub) nicht bestellen; Vorschau und lokal gehen immer. Die Zeiten stehen in
+`lib/order/hours.js`: bei Änderungen in `index.html` dort mitändern (den Betriebsurlaub prüft `npm test`).
+Außerplanmäßig: „Bestellungen pausieren“ am Tablet.

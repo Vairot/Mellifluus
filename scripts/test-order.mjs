@@ -1,6 +1,7 @@
 // Prüft die Server-Regeln der Tisch-Bestellung (Speicher im Arbeitsspeicher, keine Netzzugriffe).
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 
 for (const k of ['VERCEL', 'KV_REST_API_URL', 'UPSTASH_REDIS_REST_URL', 'STRIPE_SECRET_KEY']) delete process.env[k];
 process.env.STAFF_KEY = 'geheim-geheim-geheim';
@@ -9,6 +10,7 @@ const staff = await import('../api/staff.js');
 const webhook = await import('../api/stripe-webhook.js');
 const {paymentMode} = await import('../lib/order/server.js');
 const {ITEMS} = await import('../lib/order/menu-data.js');
+const {closedMessage, CLOSURE} = await import('../lib/order/hours.js');
 
 const drink = ITEMS.find((i) => i.station === 'bar').id;
 const food = ITEMS.find((i) => i.station === 'kitchen').id;
@@ -121,5 +123,36 @@ const first = (await call(guest.GET, `/api/order?ids=${s.id}`)).orders[0];
 assert.equal(first.payment.method, 'stripe');
 assert.equal((await buy('9999999999999999')).order.number, first.number);
 assert.equal((await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders.length, before + 1);
+
+// Öffnungszeiten (deutsche Zeit), nur auf der echten Seite
+const open = (iso, closure) => closedMessage(Date.parse(iso), closure) === null;
+for (const [iso, expected] of [
+  ['2027-01-04T08:59+01:00', false], ['2027-01-04T09:00+01:00', true], // Montag
+  ['2027-01-04T17:59+01:00', true], ['2027-01-04T18:00+01:00', false],
+  ['2027-01-05T12:00+01:00', false], // Dienstag
+  ['2027-01-08T18:59+01:00', true], ['2027-01-08T19:00+01:00', false], // Freitag
+  ['2027-07-05T15:59Z', true], ['2027-07-05T16:00Z', false], // Sommerzeit: 18 Uhr in Minden
+  ['2027-03-29T15:59+02:00', true], ['2027-03-29T16:00+02:00', false], // Ostermontag
+  ['2027-05-27T16:00+02:00', false], // Fronleichnam
+]) assert.equal(open(iso), expected, iso);
+const holiday = {from: '2027-07-12', to: '2027-07-25'};
+assert.equal(open('2027-07-12T12:00+02:00', holiday), false);
+assert.equal(open('2027-07-25T12:00+02:00', holiday), false);
+assert.equal(open('2027-07-26T12:00+02:00', holiday), true);
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const [, from, to] = html.match(/id="closureNotice" data-from="([^"]*)" data-to="([^"]*)"/);
+assert.deepEqual(CLOSURE, {from, to}, 'Betriebsurlaub in lib/order/hours.js wie in index.html');
+
+Date.now = () => Date.parse('2027-01-04T03:00+01:00');
+assert.equal((await buy('1111111111111111')).status, 200, 'lokal/Vorschau auch nachts');
+process.env.VERCEL_ENV = 'production';
+const night = await buy('2222222222222222');
+assert.equal(night.status, 409);
+assert.match(night.error, /geschlossen/);
+assert.equal((await call(guest.GET, '/api/order')).closed, night.error);
+Date.now = () => Date.parse('2027-01-04T12:00+01:00');
+assert.equal((await call(guest.GET, '/api/order')).closed, null);
+Date.now = realNow;
+delete process.env.VERCEL_ENV;
 
 console.log('✓ Bestell-Server ok');

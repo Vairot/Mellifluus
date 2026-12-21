@@ -70,6 +70,7 @@ export async function POST(request) {
     // Alle Gäste teilen sich meist die IP des Café-WLANs, deshalb großzügig.
     if (await overLimit(`order:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Bestellungen. Bitte bestellen Sie an der Theke.'});
     const shop = await shopState();
+    if (shop.closed) return json(409, {error: shop.closed});
     if (shop.paused) return json(409, {error: 'Online-Bestellungen sind gerade pausiert. Bitte bestellen Sie an der Theke.'});
     let priced;
     try { priced = priceCart(cart, {soldOut: shop.soldOut}); } catch (err) { return json(400, {error: err.message}); }
