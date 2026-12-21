@@ -4,7 +4,7 @@
 import QRCode from 'qrcode';
 import {TABLES} from '../../lib/order/tables.js';
 import {MODES} from '../../lib/order/modes.js';
-import {subscribe, setMode, resetDemo} from './store.js';
+import {subscribe, setMode, resetDemo, getRoom, setRoom, newRoomCode} from './store.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const qrSvg = (url) => QRCode.toString(url, {type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: {dark: '#1f3529', light: '#ffffff'}});
@@ -13,13 +13,16 @@ const SHARED_COPIES = 4;
 const brand = `<span class="t-brand"><img src="assets/images/logo/mellifluus-logo.jpg" alt="" width="34" height="34">Mellifluus</span>`;
 
 let shown = null;
+const room = getRoom();
+// Im Live-Modus tragen alle Links und QR-Codes den Raumcode, damit sich die Geräte finden.
+const link = (path) => `${path}${room ? `${path.includes('?') ? '&' : '?'}room=${room}` : ''}`;
 
 async function renderGrid(mode) {
   const grid = document.getElementById('grid');
   if (mode === 'tisch') {
-    const svgs = await Promise.all(TABLES.map((t) => qrSvg(`${location.origin}/bestellen.html?t=${encodeURIComponent(t)}`)));
+    const svgs = await Promise.all(TABLES.map((t) => qrSvg(`${location.origin}/${link(`bestellen.html?t=${encodeURIComponent(t)}`)}`)));
     grid.innerHTML = TABLES.map((t, i) => `
-      <a class="t-card" href="bestellen.html?t=${encodeURIComponent(t)}" target="_blank" rel="noopener">
+      <a class="t-card" href="${link(`bestellen.html?t=${encodeURIComponent(t)}`)}" target="_blank" rel="noopener">
         ${brand}
         <span class="t-num"><small>Tisch</small>${esc(t)}</span>
         <span class="t-qr">${svgs[i]}</span>
@@ -27,12 +30,12 @@ async function renderGrid(mode) {
         <span class="t-cta">Ohne Warteschlange. Wir bringen alles an Ihren Tisch.</span>
       </a>`).join('');
   } else {
-    const svg = await qrSvg(`${location.origin}/bestellen.html`);
+    const svg = await qrSvg(`${location.origin}/${link('bestellen.html')}`);
     const cta = mode === 'nummer'
       ? 'Scannen, bestellen, bezahlen.<br>Ihr Handy meldet sich, dann bitte an der Theke abholen.'
       : 'Scannen, bestellen, bezahlen.<br>Bitte die Tischnummer vom Schild eingeben.';
     grid.innerHTML = Array.from({length: SHARED_COPIES}, (_, i) => `
-      <a class="t-card${i ? ' t-copy' : ''}" href="bestellen.html" target="_blank" rel="noopener">
+      <a class="t-card${i ? ' t-copy' : ''}" href="${link('bestellen.html')}" target="_blank" rel="noopener">
         ${brand}
         <span class="t-num t-num-text">Hier bestellen</span>
         <span class="t-qr">${svg}</span>
@@ -71,3 +74,43 @@ document.getElementById('resetBtn').addEventListener('click', () => {
   resetDemo();
   document.getElementById('resetBtn').textContent = 'Gelöscht ✓';
 });
+
+// ---------------------------------------------------------------- Mehrere Geräte (Live-Raum)
+const liveBox = document.getElementById('live');
+async function renderLive(mode) {
+  document.getElementById('kitchenLink').href = link('station.html?s=kueche');
+  document.getElementById('barLink').href = link('station.html?s=bar');
+  if (!room) {
+    liveBox.innerHTML = `
+      <p>Aktuell: <strong>nur dieser Browser</strong>. Für Handy + Tablets auf verschiedenen Geräten den Live-Modus starten.</p>
+      <button type="button" class="o-btn o-btn-primary" id="liveStart">Live-Modus starten</button>`;
+    document.getElementById('liveStart').addEventListener('click', () => setRoom(newRoomCode()));
+    return;
+  }
+  const guestUrl = `${location.origin}/${link('bestellen.html' + (mode === 'tisch' ? '?t=5' : ''))}`;
+  const svg = await qrSvg(guestUrl);
+  liveBox.innerHTML = `
+    <p><strong>Live-Modus an · Raum ${esc(room)}.</strong> Alle Geräte mit diesem Raumcode sehen dieselben Bestellungen.</p>
+    <div class="t-live-grid">
+      <div class="t-qr t-live-qr">${svg}</div>
+      <div>
+        <p>1. Mit dem <strong>Handy</strong> diesen Code scannen und bestellen (Probe-Tisch 5).<br>
+        2. Auf dem <strong>Küchen-</strong> und <strong>Bar-Tablet</strong> die Links unten öffnen (oder diese Seite am Tablet öffnen: Raumcode ${esc(room)} wird gemerkt).<br>
+        3. Die Tablets bekommen die Bestellung nach 1–2 Sekunden.</p>
+        <p class="t-live-status" id="liveStatus">Verbindung wird geprüft …</p>
+        <button type="button" class="o-btn" id="liveStop">Live-Modus beenden</button>
+      </div>
+    </div>`;
+  document.getElementById('liveStop').addEventListener('click', () => setRoom(null));
+  try {
+    const res = await fetch('/api/sync');
+    const data = await res.json();
+    document.getElementById('liveStatus').textContent = data.store === 'redis'
+      ? 'Verbindung ok · Datenbank eingerichtet, Bestellungen bleiben zuverlässig erhalten.'
+      : 'Verbindung ok · ohne Datenbank: Speicher kann zwischendurch geleert werden. Für die Vorführung meist ausreichend, Details in QR-BESTELLUNG.md.';
+  } catch {
+    document.getElementById('liveStatus').textContent = 'Der Live-Server ist hier nicht erreichbar (nur auf der Vercel-Vorschau vorhanden). Es gilt weiter: nur dieser Browser.';
+  }
+}
+let liveKey = null;
+subscribe((s) => { if (liveKey !== s.mode) { liveKey = s.mode; renderLive(s.mode); } });

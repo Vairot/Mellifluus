@@ -129,6 +129,7 @@ if (!station) {
 
   subscribe((s) => {
     state = s;
+    if (!s.sync.loaded) { render(); return; } // Live: erst die erste Serverantwort abwarten, sonst piept jede alte Bestellung
     const ids = new Set(s.orders.filter((o) => station in o.stations).map((o) => o.id));
     if (knownIds && [...ids].some((id) => !knownIds.has(id))) beep();
     knownIds = ids;

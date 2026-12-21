@@ -584,7 +584,8 @@ let lastMode = null;
     if (modeChanged && sheet.open && !paying) { closeSheet(); toast('Die Bestellart wurde geändert.'); }
     // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).
     if (!sheet.open) render();
-    // Schon fertige Bestellungen beim Öffnen nicht erneut melden.
+    // Schon fertige Bestellungen beim Öffnen nicht erneut melden (im Live-Modus erst nach der ersten Serverantwort).
+    if (!s.sync.loaded) return;
     if (!announceReady.started) {
       announceReady.started = true;
       s.orders.filter(isReady).forEach((o) => announced.add(o.id));

@@ -37,14 +37,14 @@
 
     <h2 class="t-h2">2. Tablets öffnen</h2>
     <p>Am besten jeweils in einem eigenen Fenster:
-      <a class="o-btn" href="station.html?s=kueche" target="_blank" rel="noopener">Küchen-Tablet</a>
-      <a class="o-btn" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a></p>
+      <a class="o-btn" id="kitchenLink" href="station.html?s=kueche" target="_blank" rel="noopener">Küchen-Tablet</a>
+      <a class="o-btn" id="barLink" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a></p>
+    <div class="t-live" id="live"></div>
 
     <h2 class="t-h2">3. Bestellen</h2>
     <p id="howto"></p>
-    <p class="t-note">Wichtig für die Demo: Ohne Datenbank sehen sich die Seiten nur <strong>im selben Browser</strong>.
-      Eine Bestellung vom Handy erscheint also nur auf Küche/Bar-Seiten, die auf demselben Handy offen sind.
-      Mit der geplanten Datenbank (Supabase) funktioniert es zwischen allen Geräten.</p>
+    <p class="t-note">Ohne Live-Modus sehen sich die Seiten nur <strong>im selben Browser</strong>. Für die Vorführung mit
+      Handy und Tablets den <strong>Live-Modus</strong> (Schritt 2) starten. Später übernimmt eine richtige Datenbank (Supabase).</p>
     <div class="t-tools">
       <button type="button" class="o-btn" onclick="print()">QR-Aufsteller drucken</button>
       <button type="button" class="o-btn" id="resetBtn">Demo-Bestellungen löschen</button>

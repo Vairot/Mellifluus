@@ -299,3 +299,11 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; margin: 8px 0; background: #f4efe2; border-radius: 8px; font-size: 1.05rem; }
 .o-receipts { margin: 12px 0; font-size: .95rem; }
 .o-receipts button { margin-right: 8px; }
+
+.o-live { position: fixed; top: 6px; right: 6px; z-index: 50; padding: 3px 10px; border-radius: 999px; background: #1f3529; color: #fff; font-size: .75rem; opacity: .85; pointer-events: none; }
+.o-live-off { background: #a33a2b; }
+.t-live { margin: 12px 0; padding: 12px 14px; border: 1px solid #cdbf9f; border-radius: 10px; background: #fff; }
+.t-live-grid { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.t-live-qr { width: 150px; flex: none; }
+.t-live-status { font-size: .9rem; color: var(--text-muted); }
+@media print { .o-live, .t-live { display: none; } }

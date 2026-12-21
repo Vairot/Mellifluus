@@ -31,9 +31,16 @@ Tische stehen in `lib/order/tables.js` (Demo: 1 bis 12). Bestellnummern starten 
 - `lib/order/pricing.js`: Preis- und MwSt.-Berechnung, im Browser und auf dem Server gleich.
 - `js/order/*-source.js`: Seiten-Code, von `build.js` mit esbuild zu `js/bestellen.js`,
   `js/station.js`, `js/tische.js` gebündelt (`npm run build`).
-- `js/order/store.js`: **Demo-Speicher** im Browser (localStorage + BroadcastChannel). Bestellseite und
-  Tablets sehen sich deshalb nur im **selben Browser** (mehrere Tabs/Fenster). Für echte Geräte wird
-  dieses Modul durch eine Datenbank mit Live-Updates ersetzt (Plan: Supabase, EU-Region).
+- `js/order/store.js`: **Ereignisliste** statt eines großen Datensatzes: jede Aktion (Bestellung, Statuswechsel,
+  ausverkauft, Variante) ist ein Eintrag, der Zustand wird daraus berechnet. Dadurch überschreiben sich zwei
+  Geräte nie, und Bestellnummern sind überall gleich. Ohne Raumcode liegen die Einträge in localStorage
+  (nur **derselbe Browser**). Mit Raumcode (`?room=CODE`, Live-Modus auf qr.html) laufen sie über `api/sync.js`.
+- `api/sync.js`: Live-Abgleich für **mehrere Geräte** (Handy + Tablets). Die Seiten fragen alle 1,5 Sekunden nach.
+  Speicher: Mit einer Upstash-Redis-Datenbank (in Vercel unter Storage / Marketplace in zwei Klicks, gratis)
+  bleibt alles zuverlässig. Dabei setzt Vercel `KV_REST_API_URL` und `KV_REST_API_TOKEN` selbst; danach einmal neu
+  deployen. Ohne Datenbank nutzt die Funktion ihren Arbeitsspeicher: für eine kurze Vorführung oft genug, aber Vercel
+  kann ihn jederzeit leeren (qr.html zeigt im Live-Modus, welche Variante läuft). Gespeichert werden nur
+  Test-Bestellungen, nach 2 Tagen verfallen sie. Später ersetzt Supabase dieses Modul.
 - `api/checkout.js`: Stripe Checkout im **Testmodus**. Ist in Vercel (nur Preview) `STRIPE_SECRET_KEY`
   mit einem `sk_test_...`-Schlüssel gesetzt, leitet die Bestellseite zur Stripe-Testkasse weiter
   (Testkarte 4242 4242 4242 4242). Live-Schlüssel werden abgelehnt. Ohne Schlüssel wird die Zahlung
@@ -47,6 +54,15 @@ npm run dev          # http://localhost:3000/qr.html
 ```
 
 Variante wählen, Küche und Bar in eigenen Fenstern öffnen, dann einen QR-Code anklicken und bestellen.
+(Lokal gibt es `api/sync.js` nicht; für den Live-Modus die Vercel-Vorschau nutzen oder `vercel dev`.)
+
+## Mehrere Geräte (Vorführung mit Handy und Tablets)
+
+1. Auf der Vercel-Vorschau `qr.html` öffnen (z. B. am Laptop), **Live-Modus starten**. Es entsteht ein Raumcode.
+2. Mit dem Handy den angezeigten QR-Code scannen und bestellen. Küchen- und Bar-Tablet öffnen die beiden Links
+   auf derselben Seite. Der Raumcode wird auf dem Gerät gemerkt; oben rechts steht „Live · Raum …“.
+3. Beenden: „Live-Modus beenden“ oder `?room=off` an die Adresse hängen.
+4. Besser vorbereiten: in Vercel eine Upstash-Redis-Datenbank mit dem Projekt verbinden (siehe oben).
 
 ## Was vor einem echten Einsatz fehlt
 

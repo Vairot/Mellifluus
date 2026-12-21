@@ -1,132 +1,289 @@
-// Demo-Speicher für Bestellungen: localStorage + BroadcastChannel.
+// Speicher für die Demo-Bestellungen als Ereignisliste ("Event Sourcing"): Jede Aktion (Bestellung,
+// Statuswechsel, ausverkauft, ...) ist ein kleiner Eintrag; der Zustand wird immer aus allen Einträgen
+// berechnet. Dadurch können sich zwei Geräte nie gegenseitig etwas überschreiben, und die Bestellnummern
+// sind überall gleich.
 //
-// Alle Seiten (Bestellseite, Küchen- und Bar-Tablet) sehen dieselben Daten, solange sie im
-// SELBEN Browser laufen (z. B. drei Tabs oder Fenster). Für echte Geräte (Handy des Gastes,
-// zwei Tablets) wird dieses Modul später durch eine Datenbank mit Live-Updates ersetzt
-// (Plan: Supabase). Die Funktionen unten sind die Schnittstelle, die dann gleich bleibt.
+// Zwei Betriebsarten:
+//  - Lokal (Standard): Einträge liegen je einzeln in localStorage. Alle Seiten im SELBEN Browser sehen sich
+//    (BroadcastChannel/storage-Ereignis).
+//  - Live (Adresse mit ?room=CODE): Einträge liegen zusätzlich auf dem Server (api/sync.js). So sehen sich
+//    Gast-Handy, Küchen- und Bar-Tablet auf verschiedenen Geräten. Der Raumcode bleibt auf dem Gerät
+//    gespeichert; ?room=off schaltet zurück auf lokal. Später ersetzt eine Datenbank (Supabase) den Server.
+//
+// Die exportierten Funktionen sind die Schnittstelle, die dann gleich bleibt.
 
 import {DEFAULT_MODE} from '../../lib/order/modes.js';
 
-const KEY = 'mellifluus-qr-demo-v1';
-const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(KEY) : null;
+const PREFIX = 'mellifluus-qr-op:';
+const ROOM_KEY = 'mellifluus-room';
+const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('mellifluus-qr-ops') : null;
 const listeners = new Set();
+const MAX_AGE = 2 * 24 * 3600 * 1000;
+const POLL_MS = 1500;
 
 // Bestellnummern starten jeden Tag neu bei FIRST_NUMBER (Abstand zu Nummern der Kasse, falls es dort welche gibt).
 export const FIRST_NUMBER = 101;
 
-const empty = () => ({orders: [], soldOut: [], counter: {day: '', n: FIRST_NUMBER - 1}, mode: DEFAULT_MODE});
+// ---------------------------------------------------------------- Raum (Live-Modus)
+const ROOM_RE = /^[a-z0-9]{4,16}$/i;
+(() => {
+  const param = new URLSearchParams(location.search).get('room');
+  if (param === 'off') localStorage.removeItem(ROOM_KEY);
+  else if (param && ROOM_RE.test(param)) localStorage.setItem(ROOM_KEY, param.toLowerCase());
+})();
+export const getRoom = () => localStorage.getItem(ROOM_KEY);
+export function setRoom(room) {
+  if (room) localStorage.setItem(ROOM_KEY, room.toLowerCase()); else localStorage.removeItem(ROOM_KEY);
+  location.reload();
+}
+export function newRoomCode() {
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => chars[b % chars.length]).join('');
+}
+const room = getRoom();
 
-function read() {
-  try {
-    const data = JSON.parse(localStorage.getItem(KEY));
-    return data && Array.isArray(data.orders) ? {...empty(), ...data} : empty();
-  } catch {
-    return empty();
+// ---------------------------------------------------------------- Einträge
+const today = (t = Date.now()) => new Date(t).toLocaleDateString('sv-SE'); // JJJJ-MM-TT, lokale Zeit
+const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+let serverOps = []; // in Reihenfolge des Servers
+let serverN = 0;
+let pending = []; // noch nicht bestätigt
+let online = true;
+let loaded = !room; // Live: erst true, wenn der Server zum ersten Mal geantwortet hat
+
+function localOps() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k.startsWith(PREFIX)) continue;
+    try { out.push([k, JSON.parse(localStorage.getItem(k))]); } catch { /* defekter Eintrag */ }
   }
+  return out.sort((a, b) => (a[0] < b[0] ? -1 : 1)).map((x) => x[1]);
 }
 
-function write(data) {
-  // Ältere Bestellungen als 2 Tage fliegen raus, damit der Demo-Speicher klein bleibt.
-  const cutoff = Date.now() - 2 * 24 * 3600 * 1000;
-  data.orders = data.orders.filter((o) => o.createdAt > cutoff);
-  localStorage.setItem(KEY, JSON.stringify(data));
-  channel?.postMessage('changed');
+function allOps() {
+  return room ? [...serverOps, ...pending] : localOps();
+}
+
+function fold(ops) {
+  const s = {orders: [], soldOut: [], mode: DEFAULT_MODE, counter: {day: '', n: FIRST_NUMBER - 1}};
+  const seen = new Set();
+  for (const op of ops) {
+    if (seen.has(op.id)) continue;
+    seen.add(op.id);
+    const order = op.orderId && s.orders.find((o) => o.id === op.orderId);
+    switch (op.type) {
+      case 'create': {
+        const day = today(op.t);
+        if (s.counter.day !== day) s.counter = {day, n: FIRST_NUMBER - 1};
+        s.counter.n += 1;
+        s.orders.push({...structuredClone(op.order), number: s.counter.n});
+        break;
+      }
+      case 'station':
+        if (order && op.station in order.stations) {
+          order.stations[op.station] = op.status;
+          order.times[`${op.station}-${op.status}`] = op.t;
+        }
+        break;
+      case 'served':
+        if (!order) break;
+        order.stationServed ||= {};
+        if (op.served && op.station && !Object.values(order.stations).every((x) => x === 'fertig')) {
+          order.stationServed[op.station] = true; // nur der Teil dieser Station
+          order.times[`${op.station}-served`] = op.t;
+          break;
+        }
+        if (op.station) { delete order.stationServed[op.station]; delete order.times[`${op.station}-served`]; }
+        order.served = op.served;
+        if (op.served) order.times.served = op.t; else delete order.times.served;
+        break;
+      case 'soldout': {
+        const set = new Set(s.soldOut);
+        op.on ? set.add(op.item) : set.delete(op.item);
+        s.soldOut = [...set];
+        break;
+      }
+      case 'mode': s.mode = op.mode; break;
+      case 'reset': s.orders = []; s.soldOut = []; s.counter = {day: '', n: FIRST_NUMBER - 1}; break;
+      default:
+    }
+  }
+  const cutoff = Date.now() - MAX_AGE;
+  s.orders = s.orders.filter((o) => o.createdAt > cutoff);
+  return s;
+}
+
+let cache = null;
+const compute = () => (cache = {...fold(allOps()), sync: {room, online, loaded}});
+
+function emit() {
+  compute();
+  listeners.forEach((fn) => fn(cache));
+  updateBadge();
+}
+
+function push(op) {
+  const full = {id: uid(), t: Date.now(), ...op};
+  if (room) {
+    pending.push(full);
+    emit();
+    flush();
+  } else {
+    localStorage.setItem(`${PREFIX}${String(full.t).padStart(14, '0')}-${full.id}`, JSON.stringify(full));
+    channel?.postMessage('changed');
+    emit();
+  }
+  return full;
+}
+
+// ---------------------------------------------------------------- Live-Abgleich mit dem Server
+let inflight = false;
+async function flush() {
+  if (!room || inflight) return;
+  inflight = true;
+  try {
+    const sending = pending.slice(0, 20);
+    const res = await fetch('/api/sync', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({room, ops: sending, since: serverN}),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Sync fehlgeschlagen');
+    apply(data, sending.map((o) => o.id));
+  } catch (err) {
+    online = false;
+    lastError = err.message;
+    emit();
+  } finally {
+    inflight = false;
+  }
+  if (pending.length && online) flush();
+}
+
+function apply(data, sentIds = []) {
+  serverOps.push(...data.ops);
+  serverN = data.n;
+  loaded = true;
+  const known = new Set(serverOps.map((o) => o.id));
+  pending = pending.filter((o) => !known.has(o.id) && !sentIds.includes(o.id));
+  online = true;
   emit();
 }
 
-function emit() {
-  const data = read();
-  listeners.forEach((fn) => fn(data));
+let lastError = '';
+async function poll() {
+  if (!room) return;
+  try {
+    if (pending.length) { await flush(); } else {
+      const res = await fetch(`/api/sync?room=${room}&since=${serverN}`, {cache: 'no-store'});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Sync fehlgeschlagen');
+      if (data.n < serverN) { serverOps = []; serverN = 0; return; } // Raum wurde geleert: neu laden
+      if (data.ops.length || !online) apply(data);
+      serverStore = data.store;
+    }
+  } catch (err) {
+    if (online) { online = false; lastError = err.message; emit(); }
+  }
+}
+let serverStore = '';
+
+// Kleine Anzeige oben rechts, damit klar ist, ob die Geräte verbunden sind.
+let badge = null;
+function updateBadge() {
+  if (!room || typeof document === 'undefined') return;
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.className = 'o-live';
+    badge.setAttribute('role', 'status');
+    document.body?.appendChild(badge);
+  }
+  badge.classList.toggle('o-live-off', !online);
+  badge.textContent = online ? `Live · Raum ${room}` : `Offline · Raum ${room}`;
+  badge.title = online ? `Geräteübergreifend verbunden${serverStore === 'memory' ? ' (flüchtiger Speicher, keine Datenbank eingerichtet)' : ''}` : (lastError || 'Keine Verbindung zum Server');
 }
 
-channel?.addEventListener('message', emit);
-window.addEventListener('storage', (e) => { if (e.key === KEY) emit(); });
+if (room) {
+  poll();
+  setInterval(poll, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+} else {
+  channel?.addEventListener('message', emit);
+  addEventListener('storage', (e) => { if (e.key && e.key.startsWith(PREFIX)) emit(); });
+  // Alte Einträge aufräumen, damit der Demo-Speicher klein bleibt.
+  for (const key of Object.keys(localStorage)) {
+    if (key.startsWith(PREFIX) && Date.now() - Number(key.slice(PREFIX.length).split('-')[0]) > MAX_AGE) localStorage.removeItem(key);
+  }
+}
 
 export function subscribe(fn) {
   listeners.add(fn);
-  fn(read());
+  fn(compute());
+  if (typeof document !== 'undefined') (document.body ? updateBadge() : addEventListener('DOMContentLoaded', updateBadge));
   return () => listeners.delete(fn);
 }
 
-export const getState = read;
+export const getState = () => compute();
 
-const today = () => new Date().toLocaleDateString('sv-SE'); // JJJJ-MM-TT, lokale Zeit
-
+// ---------------------------------------------------------------- Aktionen
 // priced = Ergebnis von priceCart(); payment = {method, ref}
 export function createOrder({priced, payment, table, mode, paid = false}) {
-  const data = read();
   // Schon bezahlte Bestellungen (Stripe) werden nie abgelehnt.
-  const gone = paid ? null : priced.lines.find((l) => data.soldOut.includes(l.id));
+  const gone = paid ? null : priced.lines.find((l) => compute().soldOut.includes(l.id));
   if (gone) throw new Error(`${gone.name} ist gerade ausverkauft.`);
-  if (data.counter.day !== today()) data.counter = {day: today(), n: FIRST_NUMBER - 1};
-  data.counter.n += 1;
   const stations = {};
   for (const l of priced.lines) stations[l.station] = 'neu';
   const now = Date.now();
-  const order = {
-    id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-    number: data.counter.n, // persönliche Bestellnummer des Gastes
-    table, // wohin das Personal die Bestellung bringt (null in Variante B)
-    mode, // Service-Variante zum Zeitpunkt der Bestellung
-    createdAt: now,
-    paidAt: now,
-    payment: {...payment, test: true},
-    lines: priced.lines,
-    total: priced.total,
-    vat: priced.vat,
-    stations, // { kitchen: 'neu' | 'in-arbeit' | 'fertig', bar: ... }
-    times: {},
-    served: false,
-  };
-  data.orders.push(order);
-  write(data);
-  return order;
+  const orderId = `${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  push({
+    type: 'create',
+    t: now,
+    order: {
+      id: orderId,
+      table, // wohin das Personal die Bestellung bringt (null in Variante B)
+      mode, // Service-Variante zum Zeitpunkt der Bestellung
+      createdAt: now,
+      paidAt: now,
+      payment: {...payment, test: true},
+      lines: priced.lines,
+      total: priced.total,
+      vat: priced.vat,
+      stations, // { kitchen: 'neu' | 'in-arbeit' | 'fertig', bar: ... }
+      times: {},
+      served: false,
+    },
+  });
+  return compute().orders.find((o) => o.id === orderId);
 }
 
 export function setStationStatus(orderId, station, status) {
-  const data = read();
-  const order = data.orders.find((o) => o.id === orderId);
-  if (!order || !(station in order.stations)) return;
-  order.stations[station] = status;
-  order.times[`${station}-${status}`] = Date.now();
-  write(data);
+  push({type: 'station', orderId, station, status});
 }
 
 // Am Tisch serviert: verschwindet aus der Liste "Fertig, noch nicht serviert".
 // Mit station: nur der Teil dieser Station ist serviert (die andere ist noch nicht fertig).
 export function setServed(orderId, served, station) {
-  const data = read();
-  const order = data.orders.find((o) => o.id === orderId);
-  if (!order) return;
-  order.stationServed ||= {};
-  if (served && station && !Object.values(order.stations).every((s) => s === 'fertig')) {
-    order.stationServed[station] = true;
-    order.times[`${station}-served`] = Date.now();
-    write(data);
-    return;
-  }
-  if (station) { delete order.stationServed[station]; delete order.times[`${station}-served`]; }
-  order.served = served;
-  if (served) order.times.served = Date.now(); else delete order.times.served;
-  write(data);
+  push({type: 'served', orderId, served, station});
 }
 
 export function setSoldOut(itemId, soldOut) {
-  const data = read();
-  const set = new Set(data.soldOut);
-  soldOut ? set.add(itemId) : set.delete(itemId);
-  data.soldOut = [...set];
-  write(data);
+  push({type: 'soldout', item: itemId, on: soldOut});
 }
 
-// Demo: Service-Variante umschalten (A/B/C), gilt für alle Seiten im selben Browser.
+// Demo: Service-Variante umschalten (A/B/C), gilt für alle Seiten im selben Browser bzw. Raum.
 export function setMode(mode) {
-  const data = read();
-  data.mode = mode;
-  write(data);
+  push({type: 'mode', mode});
 }
 
 export function resetDemo() {
-  const {mode} = read();
-  write({...empty(), mode});
+  if (!room) {
+    const {mode} = compute();
+    for (const key of Object.keys(localStorage)) if (key.startsWith(PREFIX)) localStorage.removeItem(key);
+    push({type: 'mode', mode});
+    return;
+  }
+  push({type: 'reset'});
 }
