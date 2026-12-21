@@ -5,7 +5,7 @@
 
 import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
-import {watchGuest, placeOrder, offlineBadge} from './store.js';
+import {watchGuest, placeOrder, findOrder, offlineBadge} from './store.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
 import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay} from './shared.js';
 
@@ -22,6 +22,7 @@ const MINE_KEY = 'mellifluus-mine';
 const AWAIT_KEY = 'mellifluus-awaiting'; // Stripe-Bestellung, deren Zahlung noch bestätigt wird
 const KEY_KEY = 'mellifluus-order-key';
 const TABLE_KEY = 'mellifluus-table';
+const ORDER_ID = /^\d{4}-\d{2}-\d{2}_[a-z0-9]{16,32}$/; // wie ID_RE auf dem Server
 
 // Warenkorb nur für diesen Tab; "meine Bestellungen" bleiben auch nach Neuladen/Schließen erhalten.
 let cart = loadJSON(sessionStorage, CART_KEY, []);
@@ -41,9 +42,9 @@ if (table) sessionStorage.setItem(TABLE_KEY, table);
 const badTable = params.has('t') && !isTable(params.get('t'));
 let activeCat = CATEGORIES[0].id;
 let view = 'menu';
-let awaiting = sessionStorage.getItem(AWAIT_KEY);
+let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen}
 // Gemerkte Bestellungen früherer Tage nicht mehr abfragen.
-const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlinDay())), awaiting].filter(Boolean))];
+const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlinDay())), awaiting?.id].filter(Boolean))];
 const store = watchGuest(polledIds, onState);
 let state = store.get();
 const closed = () => (state.loaded && (!state.payment || state.paused)
@@ -185,10 +186,12 @@ function updateItemPrice() {
   document.getElementById('addBtn').textContent = `Hinzufügen · ${euro((item.price + extra) * qty)}`;
 }
 
+const rowKey = (r) => JSON.stringify([r.id, r.sel, r.note]);
+
 function addToCart({item, sel, qty, note}) {
   if (state.soldOut.includes(item.id)) { toast(`${item.name} ist gerade ausverkauft.`); return; }
-  const key = JSON.stringify([item.id, sel, note]);
-  const existing = cart.find((r) => JSON.stringify([r.id, r.sel, r.note]) === key);
+  const key = rowKey({id: item.id, sel, note});
+  const existing = cart.find((r) => rowKey(r) === key);
   if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
   else cart.push({id: item.id, qty, sel, note});
   const inCart = (existing || cart[cart.length - 1]).qty;
@@ -219,7 +222,7 @@ function openCart() {
           <span class="o-cart-name">${esc(name)}</span>
           ${line && line.options.length ? `<span class="o-cart-opts">${esc(line.options.map((o) => o.choice).join(', '))}</span>` : ''}
           ${r.note ? `<span class="o-cart-opts">„${esc(r.note)}“</span>` : ''}
-          ${line ? '' : '<span class="o-soldout">Gerade nicht verfügbar, bitte entfernen</span>'}
+          ${line ? '' : '<span class="o-soldout">Gerade nicht verfügbar. Bitte entfernen Sie den Artikel.</span>'}
         </div>
         <div class="o-qty o-qty-small" role="group" aria-label="Menge ${esc(name)}">
           <button type="button" data-cart-qty="${idx}" data-delta="-1" aria-label="Weniger">−</button>
@@ -258,8 +261,10 @@ function changeCartQty(idx, delta) {
   else row.qty = Math.min(MAX_QTY, row.qty);
   saveCart();
   renderCartBar();
-  if (cart.length) openCart();
-  else closeSheet();
+  if (cart.length) {
+    openCart();
+    if (cart[idx] === row) sheetForm.querySelector(`[data-cart-qty="${idx}"][data-delta="${delta}"]`).focus();
+  } else closeSheet();
 }
 
 // ---------------------------------------------------------------- Zahlung
@@ -298,22 +303,35 @@ async function pay() {
   btn.disabled = true;
   btn.textContent = 'Zahlung läuft …';
   paying = true;
-  const before = awaiting;
-  const key = orderKey();
-  // ID schon vor dem Senden merken: geht die Antwort verloren, findet die Abfrage die Bestellung trotzdem.
-  setAwaiting(`${berlinDay()}_${key}`);
+  let sent = false;
   try {
+    // Eine frühere Bestellung ist noch unbestätigt: erst nachfragen, sonst wird evtl. doppelt bestellt.
+    if (awaiting) {
+      const earlier = await findOrder(awaiting.id);
+      if (earlier) {
+        paying = false;
+        finishOrder(earlier);
+        toast('Ihre frühere Bestellung ist angekommen. Bitte prüfen Sie den Warenkorb.');
+        return;
+      }
+      setAwaiting(null);
+    }
+    const key = orderKey();
+    const rows = cart.map((r) => ({...r}));
+    // ID schon vor dem Senden merken: geht die Antwort verloren, findet die Abfrage die Bestellung trotzdem.
+    setAwaiting(`${berlinDay()}_${key}`, rows);
+    sent = true;
     const result = await placeOrder({table, cart, key});
     if (result.url) {
-      setAwaiting(result.id);
+      setAwaiting(result.id, rows);
       location.href = result.url;
       return;
     }
     paying = false;
-    finishOrder(result.order);
+    finishOrder(result.order, rows);
   } catch (err) {
-    if (err.status < 500 || err.status === 503) setAwaiting(before); // sicher abgelehnt
-    toast(err.message);
+    if (sent && (err.status < 500 || err.status === 503)) setAwaiting(null); // sicher abgelehnt
+    toast(sent ? err.message : 'Keine Verbindung zum Server.');
     btn.disabled = false;
     btn.textContent = label;
     store.refresh();
@@ -322,16 +340,20 @@ async function pay() {
   }
 }
 
-function setAwaiting(id) {
-  awaiting = id;
-  if (id) sessionStorage.setItem(AWAIT_KEY, id);
+function setAwaiting(id, rows = []) {
+  awaiting = id ? {id, rows} : null;
+  if (id) sessionStorage.setItem(AWAIT_KEY, JSON.stringify(awaiting));
   else sessionStorage.removeItem(AWAIT_KEY);
 }
 
-function finishOrder(order) {
+// Nur die bestellten Mengen aus dem Warenkorb nehmen; später Hinzugefügtes bleibt.
+function finishOrder(order, rows = awaiting?.id === order.id ? awaiting.rows : []) {
   mine.push(order.id);
   saveMine();
-  cart = [];
+  for (const done of rows) {
+    const i = cart.findIndex((r) => rowKey(r) === rowKey(done));
+    if (i >= 0 && (cart[i].qty -= done.qty) < 1) cart.splice(i, 1);
+  }
   saveCart();
   sessionStorage.removeItem(KEY_KEY);
   setAwaiting(null);
@@ -346,7 +368,11 @@ function handleStripeReturn() {
   if (params.get('abgebrochen')) {
     setAwaiting(null);
     toast('Zahlung abgebrochen. Ihr Warenkorb ist noch da.');
-  } else if (params.get('order') && params.get('order') === awaiting) toast('Zahlung wird bestätigt …');
+  } else if (ORDER_ID.test(params.get('order'))) {
+    // Anderer Tab/Browser: ohne gemerkte Positionen trotzdem abfragen, der Warenkorb bleibt unberührt.
+    if (params.get('order') !== awaiting?.id) setAwaiting(params.get('order'));
+    toast('Zahlung wird bestätigt …');
+  }
   if (params.has('order') || params.has('abgebrochen')) history.replaceState(null, '', `${location.pathname}${table ? `?t=${table}` : ''}`);
 }
 
@@ -551,7 +577,7 @@ function onState(s) {
   state = s;
   offlineBadge(s.online);
   document.querySelector('.o-demo-bar').hidden = s.payment !== 'test';
-  const paid = s.orders.find((o) => o.id === awaiting);
+  const paid = s.orders.find((o) => o.id === awaiting?.id);
   if (paid && !paying) { finishOrder(paid); return; } // während des Bezahlens übernimmt pay()
   // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).
   if (!sheet.open) render();

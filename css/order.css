@@ -175,7 +175,6 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
   border-radius: 12px; border: 1.5px solid currentColor; background: transparent; color: inherit; font-weight: 700; cursor: pointer; text-decoration: none;
 }
 .s-header .s-btn { color: #fff; border-color: rgba(255, 255, 255, .5); }
-.s-btn[aria-pressed=true] { background: var(--gold); color: var(--green-dark); border-color: var(--gold); }
 .s-board { padding: 12px; }
 .s-summary { font-weight: 700; }
 .s-totals { margin: 0 0 10px; font-size: 1.15rem; font-weight: 700; overflow-wrap: break-word; }
@@ -300,3 +299,4 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-header .s-btn[hidden] { display: none; }
 .s-sound-hint { position: fixed; left: 12px; right: 12px; bottom: 36px; z-index: 40; min-height: 64px; border: 3px solid var(--green-dark); border-radius: 14px; background: var(--gold); color: var(--green-dark); font-size: 1.4rem; font-weight: 800; box-shadow: 0 4px 16px rgba(0, 0, 0, .3); cursor: pointer; }
 .s-sound-hint[hidden] { display: none; }
+.s-header .s-btn.s-sound-on { background: var(--gold); border-color: var(--gold); color: var(--green-dark); }

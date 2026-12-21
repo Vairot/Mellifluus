@@ -41,9 +41,11 @@ const itemList = (lines) => `<ul class="s-items">${lines.map((l) => `
 const tableTitle = (o) => (o.table ? `Tisch ${esc(o.table)}` : `Nr. ${o.number}`);
 
 function showSummary(open) {
-  document.getElementById('summary').textContent = open.length
+  const el = document.getElementById('summary');
+  const text = open.length
     ? `${open.length} offen · älteste ${minutesSince(Math.min(...open.map((o) => o.paidAt)))} min`
     : '0 offen';
+  if (el.textContent !== text) el.textContent = text; // sonst liest der Screenreader alle 4 s dasselbe vor
 }
 
 // Summe aller noch nicht fertigen Positionen, für die Vorbereitung am Stück.
@@ -107,7 +109,7 @@ function serviceTicket(o) {
   const waiting = ready.length ? minutesSince(readySince(o)) : minutesSince(o.paidAt);
   const parts = Object.keys(o.stations).map((s) => {
     const [cls, text] = o.stationServed[s] ? ['served', 'serviert'] : o.stations[s] === 'fertig' ? ['fertig', 'BEREIT']
-      : [o.stations[s], o.stations[s] === 'neu' ? 'offen' : 'in Arbeit'];
+      : [o.stations[s], o.stations[s] === 'neu' ? 'offen' : 'in Zubereitung'];
     return `<section class="s-part s-part-${cls}">
       <h3>${PART_NAMES[s]} <span>${text}</span></h3>
       ${itemList(o.lines.filter((l) => l.station === s))}
@@ -140,7 +142,7 @@ function renderService() {
     <section class="s-open" aria-label="Jetzt bringen">
       ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
     </section>
-    ${cooking.length ? `<h2 class="s-done-title">In Arbeit</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
+    ${cooking.length ? `<h2 class="s-done-title">In Zubereitung</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
     ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}`);
   return ready.length;
 }
@@ -276,7 +278,8 @@ if (!station && !isService) {
   });
 
   const soundBtn = document.getElementById('soundBtn');
-  if (soundOn) { soundBtn.textContent = 'Ton an'; soundBtn.setAttribute('aria-pressed', 'true'); audio(); }
+  soundBtn.classList.toggle('s-sound-on', soundOn);
+  if (soundOn) { soundBtn.textContent = 'Ton an'; audio(); }
   soundHint();
   // Nach dem Neuladen bleibt Ton gesperrt, bis jemand tippt. Touch zählt erst bei pointerup.
   for (const type of ['pointerdown', 'pointerup']) {
@@ -285,7 +288,7 @@ if (!station && !isService) {
   soundBtn.addEventListener('click', () => {
     soundOn = !soundOn;
     soundBtn.textContent = soundOn ? 'Ton an' : 'Ton aus';
-    soundBtn.setAttribute('aria-pressed', String(soundOn));
+    soundBtn.classList.toggle('s-sound-on', soundOn);
     localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0');
     if (soundOn) beep(); // Browser erlauben Ton erst nach einem Tippen
     soundHint();

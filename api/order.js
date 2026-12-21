@@ -57,7 +57,7 @@ function checkoutForm({order, origin, expires}) {
 
 export async function POST(request) {
   const mode = paymentMode();
-  if (!mode) return json(503, {error: 'Online-Bestellung ist noch nicht freigeschaltet. Bitte an der Theke bestellen.'});
+  if (!mode) return json(503, {error: 'Online-Bestellung ist noch nicht freigeschaltet. Bitte bestellen Sie an der Theke.'});
   let body;
   try { body = await request.json(); } catch { return json(400, {error: 'Ungültige Anfrage.'}); }
   const {table, cart, key} = body || {};
@@ -68,9 +68,9 @@ export async function POST(request) {
     const done = await getOrder(id);
     if (done) return json(200, {order: done}); // Wiederholung derselben Bestellung
     // Alle Gäste teilen sich meist die IP des Café-WLANs, deshalb großzügig.
-    if (await overLimit(`order:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Bestellungen. Bitte an der Theke bestellen.'});
+    if (await overLimit(`order:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Bestellungen. Bitte bestellen Sie an der Theke.'});
     const shop = await shopState();
-    if (shop.paused) return json(409, {error: 'Online-Bestellungen sind gerade pausiert. Bitte an der Theke bestellen.'});
+    if (shop.paused) return json(409, {error: 'Online-Bestellungen sind gerade pausiert. Bitte bestellen Sie an der Theke.'});
     let priced;
     try { priced = priceCart(cart, {soldOut: shop.soldOut}); } catch (err) { return json(400, {error: err.message}); }
     const stations = Object.fromEntries(priced.lines.map((l) => [l.station, 'neu']));
@@ -89,6 +89,6 @@ export async function POST(request) {
     return json(200, {url: session.url, id});
   } catch (err) {
     console.error(err);
-    return json(502, {error: 'Das hat nicht geklappt. Bitte erneut versuchen.'});
+    return json(502, {error: 'Das hat leider nicht geklappt. Bitte versuchen Sie es erneut.'});
   }
 }
