@@ -67,7 +67,11 @@ assert.equal((await call(staff.GET, '/api/staff', {pin: 'geheim99'})).status, 42
 process.env.VERCEL = '1';
 assert.equal(paymentMode(), null);
 assert.equal((await buy('ffffffffffffffff')).status, 503);
-delete process.env.VERCEL;
+Object.assign(process.env, {KV_REST_API_URL: 'x', KV_REST_API_TOKEN: 'x', ORDER_TEST_PAYMENT: '1', VERCEL_ENV: 'preview'});
+assert.equal(paymentMode(), 'test');
+process.env.VERCEL_ENV = 'production';
+assert.equal(paymentMode(), null, 'Testzahlung nie auf der echten Seite');
+for (const k of ['VERCEL', 'VERCEL_ENV', 'KV_REST_API_URL', 'KV_REST_API_TOKEN', 'ORDER_TEST_PAYMENT']) delete process.env[k];
 process.env.STRIPE_SECRET_KEY = 'sk_live_x';
 assert.equal(paymentMode(), 'test');
 delete process.env.STRIPE_SECRET_KEY;

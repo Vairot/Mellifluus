@@ -32,11 +32,12 @@ export async function GET(request) {
   }
 }
 
-function checkoutForm({order, origin}) {
+function checkoutForm({order, origin, expires}) {
   const back = `${origin}/bestellen.html?t=${encodeURIComponent(order.table)}`;
   const form = {
     mode: 'payment',
     locale: 'de',
+    expires_at: String(expires), // späte Zahlungen (z. B. nach Ladenschluss) verhindern
     success_url: `${back}&order=${order.id}`,
     cancel_url: `${back}&abgebrochen=1`,
     'metadata[order_id]': order.id,
@@ -78,7 +79,12 @@ export async function POST(request) {
       await markPaid(order, {method: 'test', ref: id.slice(-8), test: true});
       return json(200, {order: await getOrder(id)});
     }
-    const session = await stripe('checkout/sessions', {form: checkoutForm({order, origin: new URL(request.url).origin}), idempotencyKey: id});
+    // 30 bis 60 Minuten gültig; auf halbe Stunden gerundet, damit eine Wiederholung dieselbe Stripe-Anfrage ist.
+    const expires = (Math.ceil(Date.now() / 1800000) + 1) * 1800;
+    const session = await stripe('checkout/sessions', {
+      form: checkoutForm({order, origin: new URL(request.url).origin, expires}),
+      idempotencyKey: `${id}:${order.total}:${expires}`,
+    });
     await db(['SET', `mf:pending:${id}`, JSON.stringify({order, session: session.id})], ['EXPIRE', `mf:pending:${id}`, 4 * 24 * 3600]);
     return json(200, {url: session.url, id});
   } catch (err) {

@@ -3,7 +3,7 @@
 // checkout.session.async_payment_succeeded) und das Geheimnis als STRIPE_WEBHOOK_SECRET in Vercel hinterlegen.
 
 import {createHmac, timingSafeEqual} from 'node:crypto';
-import {json, db, markPaid, ID_RE} from '../lib/order/server.js';
+import {json, db, markPaid, getOrder, ID_RE} from '../lib/order/server.js';
 
 export function validSignature(payload, header, secret, now = Date.now()) {
   const parts = (header || '').split(',').map((p) => p.split('='));
@@ -25,9 +25,16 @@ export async function POST(request) {
   if (s.payment_status !== 'paid' || !ID_RE.test(id || '')) return json(200, {ok: true});
   // Fehler hier ergeben Status 500: Stripe versucht es dann erneut.
   const [raw] = await db(['GET', `mf:pending:${id}`]);
-  if (raw) {
-    const {order} = JSON.parse(raw);
-    if (s.amount_total === order.total) await markPaid(order, {method: 'stripe', ref: s.payment_intent || s.id, test: !event.livemode});
+  if (!raw) {
+    if (await getOrder(id)) return json(200, {ok: true});
+    console.error(`Bezahlt, aber Bestellung unbekannt: ${id} ${s.payment_intent}`);
+    return json(500, {error: 'Bestellung unbekannt.'});
   }
+  const {order} = JSON.parse(raw);
+  if (s.amount_total !== order.total) {
+    console.error(`Betrag passt nicht: ${id} ${s.payment_intent}`);
+    return json(500, {error: 'Betrag passt nicht.'});
+  }
+  await markPaid(order, {method: 'stripe', ref: s.payment_intent || s.id, test: !event.livemode});
   return json(200, {ok: true});
 }

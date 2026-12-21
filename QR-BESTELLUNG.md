@@ -22,7 +22,7 @@ Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12; ändern, dann `npm run
    - `STRIPE_SECRET_KEY` = `sk_test_…` (Stripe-Testmodus, Karte 4242 4242 4242 4242), dazu in Stripe einen Webhook auf
      `https://<Adresse>/api/stripe-webhook` mit `checkout.session.completed` und `checkout.session.async_payment_succeeded`
      anlegen und dessen Geheimnis als `STRIPE_WEBHOOK_SECRET` eintragen.
-   - `ORDER_TEST_PAYMENT=1` (nur für die Vorschau): Bestellen ohne Abbuchung, deutlich als Testmodus markiert.
+   - `ORDER_TEST_PAYMENT=1` (wirkt nur in der Vorschau, nie auf der echten Seite): Bestellen ohne Abbuchung, deutlich als Testmodus markiert.
 4. Neu deployen.
 
 Ohne Punkt 3 steht auf der Bestellseite „bitte an der Theke bestellen“.
