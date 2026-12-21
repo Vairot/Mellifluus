@@ -105,7 +105,7 @@ function renderSoldOut() {
     if (!items.length) return '';
     return `<fieldset class="o-fieldset"><legend>${esc(g.name)}</legend>${items.map((i) => `
       <label class="o-choice"><input type="checkbox" data-soldout="${i.id}" ${off.has(i.id) ? 'checked' : ''}>
-      <span>${esc(i.name)}</span><span class="o-choice-price">${off.has(i.id) ? 'aus' : ''}</span></label>`).join('')}</fieldset>`;
+      <span>${esc(i.name)}</span><span class="o-choice-price">${off.has(i.id) ? 'ausverkauft' : ''}</span></label>`).join('')}</fieldset>`;
   }).join('');
   document.getElementById('soldOutList').innerHTML = groups;
 }

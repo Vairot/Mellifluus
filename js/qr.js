@@ -20,7 +20,7 @@ Minimum version required to store current data is: `+s+`.
       <div class="t-qr t-live-qr">${e}</div>
       <div>
         <p>1. Mit dem <strong>Handy</strong> diesen Code scannen und bestellen (Probe-Tisch 5).<br>
-        2. Auf dem <strong>K\xFCchen-</strong> und <strong>Bar-Tablet</strong> die Links unten \xF6ffnen (oder diese Seite am Tablet \xF6ffnen: Raumcode ${Ze(re)} wird gemerkt).<br>
+        2. Auf dem <strong>K\xFCchen-</strong> und <strong>Bar-Tablet</strong> die Links oben \xF6ffnen (oder diese Seite am Tablet \xF6ffnen: Raumcode ${Ze(re)} wird gemerkt).<br>
         3. Die Tablets bekommen die Bestellung nach 1\u20132 Sekunden.</p>
         <p class="t-live-status" id="liveStatus">Verbindung wird gepr\xFCft \u2026</p>
         <button type="button" class="o-btn" id="liveStop">Live-Modus beenden</button>

@@ -4,7 +4,7 @@ Gäste scannen einen QR-Code, bestellen und bezahlen am Handy. Speisen erscheine
 Getränke auf dem Bar-Tablet.
 
 Ablauf: Jeder Tisch hat einen eigenen QR-Code (`bestellen.html?t=5`). Der Gast bestellt und bezahlt am Handy, der Bon
-zeigt „Tisch 5“ (Nr. 101 klein), das Personal bringt alles an den Tisch und tippt „Serviert“.
+zeigt „Tisch 5“ (dazu Nr. 101), das Personal bringt alles an den Tisch und tippt „Serviert“.
 
 ## Seiten
 
@@ -17,7 +17,7 @@ zeigt „Tisch 5“ (Nr. 101 klein), das Personal bringt alles an den Tisch und 
 
 Die Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12, Anzahl und Namen dort ändern, dann `npm run build`). Bestellnummern starten jeden Tag bei 101
 (`FIRST_NUMBER` in `js/order/store.js`), damit sie sich nicht mit Nummern der Kasse überschneiden.
-„Serviert“ geht erst, wenn Küche und Bar fertig sind.
+Ist eine Station noch nicht fertig, kann die andere schon ihren Teil als serviert melden; die Bestellung ist erst abgeschlossen, wenn beide fertig und serviert sind.
 
 ## Wie es gebaut ist
 

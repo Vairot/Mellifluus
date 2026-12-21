@@ -90,7 +90,7 @@ function renderMenu() {
     ${myOrdersHtml()}
     <nav class="o-tabs" aria-label="Kategorien">${tabs}</nav>
     ${groups}
-    <p class="o-footnote"><strong>Allergene &amp; Zusatzstoffe:</strong> Eine Übersicht liegt bereit, bitte sprechen Sie unser Personal an.
+    <p class="o-footnote"><strong>Allergene &amp; Zusatzstoffe:</strong> Bitte fragen Sie unser Personal.
     Alle Preise in Euro inkl. MwSt.</p>`;
   renderCartBar();
 }
@@ -273,7 +273,7 @@ function openPay() {
     </fieldset>
     <label class="o-note-label">Testkarte <input type="text" value="4242 4242 4242 4242" readonly></label>`}
     <label class="o-check"><input type="checkbox" name="receiptMail" disabled> <span>Beleg per E-Mail <small>(kommt später)</small></span></label>
-    <button type="submit" class="o-btn o-btn-primary o-btn-block" id="payBtn">zahlungspflichtig bestellen · ${euro(priced.total)}</button>
+    <button type="submit" class="o-btn o-btn-primary o-btn-block" id="payBtn">Zahlungspflichtig bestellen · ${euro(priced.total)}</button>
     <p class="o-fine">Mit der Bestellung gelten unsere Preise laut Karte. Bei Problemen hilft unser Personal gern.</p>`;
   openSheet();
 }
@@ -312,7 +312,7 @@ async function payInner(btn) {
     } catch (err) {
       toast(err.message);
       btn.disabled = false;
-      btn.textContent = `zahlungspflichtig bestellen · ${euro(priced.total)}`;
+      btn.textContent = `Zahlungspflichtig bestellen · ${euro(priced.total)}`;
     }
     return;
   }
