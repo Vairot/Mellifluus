@@ -247,7 +247,8 @@ input, textarea { caret-color: var(--green); }
   justify-content: center;
   overflow: hidden;
   color: var(--cream);
-  background: var(--green-dark);
+  /* Poster behind the video, so the hero never looks empty while the video is blocked or loading */
+  background: var(--green-dark) url("../assets/images/hero/hero-poster.jpg") center / cover no-repeat;
   text-align: center;
 }
 .hero-video {
