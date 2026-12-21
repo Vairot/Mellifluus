@@ -414,6 +414,15 @@ document.addEventListener('DOMContentLoaded', () => {
     heroVideo.addEventListener('suspend', resumeHeroVideo);
     document.addEventListener('visibilitychange', resumeHeroVideo);
     window.addEventListener('pageshow', resumeHeroVideo);
+
+    // Safari blocks autoplay in Low Power Mode (Mac and iPhone) but allows play()
+    // from a user gesture, so start the video on the visitor's first tap, click or key.
+    const gestureEvents = ['pointerdown', 'touchstart', 'keydown'];
+    const playOnGesture = () => resumeHeroVideo();
+    gestureEvents.forEach(type => document.addEventListener(type, playOnGesture, { passive: true }));
+    heroVideo.addEventListener('playing', () => {
+      gestureEvents.forEach(type => document.removeEventListener(type, playOnGesture));
+    }, { once: true });
   }
 
   // Footer year (not present on danke.html)
