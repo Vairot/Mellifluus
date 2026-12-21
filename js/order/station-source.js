@@ -17,11 +17,13 @@ const SOUND_KEY = 'mellifluus-station-sound';
 const UNDO_MIN = 15; // so lange kann „Serviert“ zurückgenommen werden
 const SAME_TAP_MS = 3000; // „Alles serviert“ speichert die Teile fast gleichzeitig
 const TAP_LOCK_MS = 700; // Doppeltipp würde sonst einen Schritt überspringen oder den nachgerückten Bon treffen
+const REMIND_MS = 120000; // solange Neues oder Fertiges liegen bleibt, erneut piepen
 
 let state = null;
 let known = null;
-let soundOn = localStorage.getItem(SOUND_KEY) === '1';
+let soundOn = localStorage.getItem(SOUND_KEY) !== '0'; // neue Bildschirme: Ton an
 let audioCtx = null;
+let lastBeep = 0;
 
 function tick() {
   document.getElementById('clock').textContent =
@@ -37,6 +39,19 @@ const itemList = (lines) => `<ul class="s-items">${lines.map((l) => `
       ${l.note ? `<span class="s-note">„${esc(l.note)}“</span>` : ''}</li>`).join('')}</ul>`;
 
 const tableTitle = (o) => (o.table ? `Tisch ${esc(o.table)}` : `Nr. ${o.number}`);
+
+function showSummary(open) {
+  document.getElementById('summary').textContent = open.length
+    ? `${open.length} offen · älteste ${minutesSince(Math.min(...open.map((o) => o.paidAt)))} min`
+    : '0 offen';
+}
+
+// Summe aller noch nicht fertigen Positionen, für die Vorbereitung am Stück.
+function totals(open) {
+  const sum = new Map();
+  for (const o of open) for (const l of o.lines) if (l.station === station) sum.set(l.name, (sum.get(l.name) || 0) + l.qty);
+  return `<p class="s-totals">Offen: ${[...sum].sort((a, b) => b[1] - a[1]).map(([name, qty]) => `${qty}× ${esc(name)}`).join(' · ')}</p>`;
+}
 
 // ---------------------------------------------------------------- Küche / Bar
 function ticket(o, done) {
@@ -72,7 +87,9 @@ function renderStation() {
     .sort((a, b) => (b.times[`${station}-fertig`] || 0) - (a.times[`${station}-fertig`] || 0)); // neueste zuerst
   const doneAll = done.length;
   done.length = Math.min(done.length, DONE_SHOWN);
+  showSummary(open);
   setHtml(board, `
+    ${open.length ? totals(open) : ''}
     <section class="s-open" aria-label="Offene Bons">
       ${open.length ? open.map((o) => ticket(o, false)).join('') : '<p class="s-empty">Keine offenen Bestellungen.</p>'}
     </section>
@@ -118,6 +135,7 @@ function renderService() {
   const lastParts = (o) => Object.keys(o.stationServed).filter((s) => servedAt(o) - o.times[`${s}-served`] < SAME_TAP_MS);
   const undo = state.orders.filter((o) => Object.keys(o.stationServed).length && Date.now() - servedAt(o) < UNDO_MIN * 60000)
     .sort((a, b) => servedAt(b) - servedAt(a)).slice(0, 5);
+  showSummary(open);
   setHtml(board, `
     <section class="s-open" aria-label="Jetzt bringen">
       ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
@@ -138,12 +156,30 @@ const beepKeys = (orders) => (isService
   ? orders.flatMap((o) => readyParts(o).map((s) => `${o.id}:${s}`))
   : orders.filter((o) => station in o.stations).map((o) => o.id));
 
+// Was noch niemand angefasst hat: Küche/Bar „neu“, Service „bereit“.
+const untouched = (orders) => orders.some((o) => (isService ? readyParts(o).length : o.stations[station] === 'neu'));
+
 // Bildschirm soll nicht einschlafen (wo der Browser das kann).
 const stayAwake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); };
 
+// Nach dem Laden sperrt der Browser den Ton, bis jemand tippt.
+function soundHint() {
+  document.getElementById('soundHint').hidden = !soundOn || audioCtx?.state === 'running';
+}
+function audio() {
+  if (!audioCtx) {
+    audioCtx = new AudioContext();
+    audioCtx.onstatechange = soundHint;
+  }
+  return audioCtx;
+}
+
 function beep() {
+  lastBeep = Date.now();
   if (!soundOn) return;
-  audioCtx ||= new AudioContext();
+  audio();
+  // Gesperrt: nichts einreihen, sonst kommen alle Töne beim ersten Tippen auf einmal.
+  if (audioCtx.state !== 'running' && !navigator.userActivation?.isActive) return;
   [0, 0.18].forEach((delay) => {
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
@@ -204,7 +240,8 @@ if (!station && !isService) {
     pauseBtn.textContent = s.paused ? 'Bestellen ist PAUSIERT · fortsetzen' : 'Bestellungen pausieren';
     pauseBtn.classList.toggle('s-btn-warn', s.paused);
     const keys = new Set(beepKeys(s.orders));
-    if (known && [...keys].some((k) => !known.has(k))) beep();
+    if (!known) lastBeep = Date.now();
+    else if ([...keys].some((k) => !known.has(k)) || (untouched(s.orders) && Date.now() - lastBeep >= REMIND_MS)) beep();
     known = keys;
     render();
     if (document.getElementById('soldOutSheet').open && !saving) renderSoldOut();
@@ -239,10 +276,11 @@ if (!station && !isService) {
   });
 
   const soundBtn = document.getElementById('soundBtn');
-  if (soundOn) { soundBtn.textContent = 'Ton an'; soundBtn.setAttribute('aria-pressed', 'true'); } // Browser spielt Ton erst nach dem ersten Tippen
+  if (soundOn) { soundBtn.textContent = 'Ton an'; soundBtn.setAttribute('aria-pressed', 'true'); audio(); }
+  soundHint();
   // Nach dem Neuladen bleibt Ton gesperrt, bis jemand tippt. Touch zählt erst bei pointerup.
   for (const type of ['pointerdown', 'pointerup']) {
-    addEventListener(type, () => { if (soundOn) (audioCtx ||= new AudioContext()).resume(); });
+    addEventListener(type, () => { if (soundOn) audio().resume().then(soundHint); });
   }
   soundBtn.addEventListener('click', () => {
     soundOn = !soundOn;
@@ -250,6 +288,7 @@ if (!station && !isService) {
     soundBtn.setAttribute('aria-pressed', String(soundOn));
     localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0');
     if (soundOn) beep(); // Browser erlauben Ton erst nach einem Tippen
+    soundHint();
   });
 
   const sheet = document.getElementById('soldOutSheet');

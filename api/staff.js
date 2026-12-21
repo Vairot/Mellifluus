@@ -1,5 +1,5 @@
 // Vercel Function für die Bildschirme von Küche, Bar und Service. Jede Anfrage braucht den Schlüssel aus dem privaten Link (x-staff-key).
-//   GET  /api/staff                      -> heutige Bestellungen, Ausverkauft, pausiert
+//   GET  /api/staff                      -> heute Offenes und in den letzten 15 min Serviertes, Ausverkauft, pausiert
 //   POST /api/staff {action, ...}        -> station {id, station, status} | served {id, station, served}
 //                                           | soldout {item, on} | pause {on}
 
@@ -7,6 +7,7 @@ import {getItem} from '../lib/order/pricing.js';
 import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, shopState} from '../lib/order/server.js';
 
 const STATUS = ['neu', 'in-arbeit', 'fertig'];
+const SERVED_KEEP_MS = 15 * 60000; // so lange braucht der Service „Zurücknehmen“
 
 async function handle(request, run) {
   try {
@@ -17,7 +18,10 @@ async function handle(request, run) {
   }
 }
 
-export const GET = (request) => handle(request, async () => json(200, {orders: await dayOrders(), ...(await shopState())}));
+export const GET = (request) => handle(request, async () => {
+  const orders = (await dayOrders()).filter((o) => !o.served || Date.now() - o.times.served < SERVED_KEEP_MS);
+  return json(200, {orders, ...(await shopState())});
+});
 
 export const POST = (request) => handle(request, async () => {
   let body;

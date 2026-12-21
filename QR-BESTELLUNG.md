@@ -9,9 +9,13 @@ auch getrennt (Getränke schon fertig, Essen noch in Arbeit); der Service bringt
 | Seite | Wofür |
 | --- | --- |
 | `bestellen.html?t=5` | Gast: Karte, Warenkorb, Bezahlen, Live-Status, Bestellübersicht |
-| `station.html?s=kueche` / `?s=bar` | Küche / Bar: Starten / Fertig, Ausverkauft, Bestellungen pausieren, Ton |
+| `station.html?s=kueche` / `?s=bar` | Küche / Bar: Starten / Fertig, Ausverkauft, Bestellungen pausieren, Ton, Summe der offenen Positionen |
 | `station.html?s=service` | Service: Tisch groß, Essen und Getränke mit Stand, „serviert“, Bestellungen pausieren, Ton |
 | `qr.html` | Tisch-Aufsteller drucken (auf www.mellifluus.de öffnen, damit die Codes stimmen) |
+
+Alle Bildschirme zeigen oben die Zahl der offenen Bestellungen und die längste Wartezeit. Der Ton ist auf neuen Bildschirmen an
+und wiederholt sich alle 2 Minuten, solange Neues (Küche/Bar) oder Fertiges (Service) unberührt ist. Nach dem Laden erlaubt der
+Browser Ton erst nach einem Tippen; dann steht unten „Für den Ton einmal tippen“. Vollständig Serviertes verschwindet nach 15 Minuten.
 
 Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12; ändern, dann `npm run build`). Bestellnummern beginnen jeden Tag bei 101.
 

@@ -14,6 +14,7 @@
 
 <header class="s-header">
   <h1 id="stationTitle">Station</h1>
+  <span class="s-summary" id="summary"></span>
   <span class="s-clock" id="clock"></span>
   <div class="s-actions" id="stationActions" hidden>
     <button type="button" class="s-btn" id="soundBtn" aria-pressed="false">Ton aus</button>
@@ -24,6 +25,8 @@
 </header>
 
 <main id="board" class="s-board"></main>
+
+<button type="button" class="s-sound-hint" id="soundHint" hidden>Für den Ton einmal tippen</button>
 
 <dialog class="o-sheet s-sheet" id="soldOutSheet" aria-labelledby="soldOutTitle">
   <div class="o-sheet-inner">
