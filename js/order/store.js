@@ -45,11 +45,12 @@ async function request(url, options) {
 }
 const post = (url, body, headers) => request(url, {method: 'POST', headers: {'Content-Type': 'application/json', ...headers}, body: JSON.stringify(body)});
 
-export function watchGuest(ids, onState) {
-  const open = (s) => s.orders.some((o) => !o.served);
-  return watch(() => request(`/api/order?ids=${ids().join(',')}`), onState, (s) => (document.hidden ? 60000 : open(s) ? 5000 : 30000));
+export function watchGuest(ids, table, onState) {
+  const open = (s) => s.called || s.orders.some((o) => !o.served);
+  return watch(() => request(`/api/order?ids=${ids().join(',')}&table=${encodeURIComponent(table() || '')}`), onState, (s) => (document.hidden ? 60000 : open(s) ? 5000 : 30000));
 }
 export const placeOrder = (body) => post('/api/order', body);
+export const callService = (table) => post('/api/order', {table, call: true});
 export const findOrder = async (id) => (await request(`/api/order?ids=${id}`)).orders[0];
 
 // Schlüssel aus dem privaten Link (station.html?s=kueche#key=…); das Gerät merkt ihn sich.

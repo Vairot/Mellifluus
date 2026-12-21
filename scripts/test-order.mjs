@@ -76,6 +76,37 @@ process.env.STAFF_KEY = 'kurz';
 assert.equal((await call(staff.GET, '/api/staff', {key: 'kurz'})).status, 503);
 process.env.STAFF_KEY = 'geheim-geheim-geheim';
 
+// Service-Ruf: je Tisch einer, nur gültige Tische, Personal mit Schlüssel erledigt, verfällt von selbst
+const ring = (table) => call(guest.POST, '/api/order', {body: {table, call: true}});
+const calls = async () => (await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).calls;
+const called = async (table) => (await call(guest.GET, `/api/order?table=${table}`)).called;
+assert.equal((await ring('99')).status, 400);
+assert.equal((await ring('<img>')).status, 400);
+assert.equal((await ring('5')).called, '5');
+const [first] = await calls();
+await ring(5);
+assert.deepEqual(await calls(), [first], 'erneutes Tippen ändert nichts');
+assert.deepEqual([await called('5'), await called('6')], ['5', null]);
+await ring('6');
+assert.equal((await call(staff.POST, '/api/staff', {body: {action: 'call-done', ...first}, key: 'falsch'})).status, 401);
+assert.equal((await act({action: 'call-done', table: '99', t: 1})).status, 400);
+await act({action: 'call-done', table: '5', t: first.t - 1});
+assert.equal(await called('5'), '5', 'veralteter Bildschirm löscht keinen neueren Ruf');
+await act({action: 'call-done', ...first});
+assert.deepEqual((await calls()).map((c) => c.table), ['6']);
+const before4h = Date.now;
+Date.now = () => before4h() + 4 * 3600000 + 1;
+assert.deepEqual(await calls(), [], 'verfallen');
+await ring('6');
+assert.equal((await calls()).length, 1, 'nach Verfall geht ein neuer Ruf');
+Date.now = before4h;
+await act({action: 'pause', on: true});
+assert.equal((await ring('7')).status, 200, 'Rufen geht auch bei Pause');
+await act({action: 'pause', on: false});
+for (let i = 0; i < 300; i++) await ring('8');
+assert.equal((await ring('8')).status, 429);
+await (await import('../lib/order/server.js')).db(['DEL', 'mf:limit:call:local']);
+
 // Auf Vercel ohne Datenbank: geschlossen. Live-Schlüssel werden nie benutzt.
 process.env.VERCEL = '1';
 assert.equal(paymentMode(), null);
@@ -226,6 +257,7 @@ process.env.VERCEL_ENV = 'production';
 const night = await buy('2222222222222222');
 assert.equal(night.status, 409);
 assert.match(night.error, /geschlossen/);
+assert.equal((await call(guest.POST, '/api/order', {body: {table: '5', call: true}})).status, 409, 'geschlossen: kein Ruf');
 assert.equal((await call(guest.GET, '/api/order')).closed, night.error);
 Date.now = () => Date.parse('2027-01-04T12:00+01:00');
 assert.equal((await call(guest.GET, '/api/order')).closed, null);

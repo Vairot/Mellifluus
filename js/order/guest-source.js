@@ -5,7 +5,7 @@
 
 import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
-import {watchGuest, placeOrder, findOrder, offlineBadge} from './store.js';
+import {watchGuest, placeOrder, findOrder, callService, offlineBadge} from './store.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
 import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay} from './shared.js';
 
@@ -45,7 +45,7 @@ let view = 'menu';
 let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen}
 // Gemerkte Bestellungen früherer Tage nicht mehr abfragen.
 const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlinDay())), awaiting?.id].filter(Boolean))];
-const store = watchGuest(polledIds, onState);
+const store = watchGuest(polledIds, () => table, onState);
 let state = store.get();
 const closed = () => state.closed || (state.loaded && (!state.payment || state.paused)
   ? 'Online-Bestellen ist gerade nicht möglich. Bitte bestellen Sie an der Theke.' : '');
@@ -95,12 +95,33 @@ function renderMenu() {
 
   setHtml(app, `
     ${closed() ? `<p class="o-error">${closed()}</p>` : ''}
+    ${callHtml()}
     ${myOrdersHtml()}
     <nav class="o-tabs" aria-label="Kategorien">${tabs}</nav>
     ${groups}
     <p class="o-footnote"><strong>Allergene &amp; Zusatzstoffe:</strong> Bitte fragen Sie unser Personal.
     Alle Preise in Euro inkl. MwSt.</p>`);
   renderCartBar();
+}
+
+// Bedienung an den Tisch holen (zahlen, fragen). Geht auch bei pausiertem Bestellen.
+function callHtml() {
+  if (!state.loaded || !state.payment || state.closed) return '';
+  return table && state.called === table
+    ? '<p class="o-call o-called" role="status">Service ist gerufen. Wir kommen an Ihren Tisch.</p>'
+    : '<p class="o-call"><button type="button" class="o-btn" data-call>Service rufen</button></p>';
+}
+
+async function ringService(button) {
+  if (!table) { openTablePicker(false, true); return; }
+  if (button) button.disabled = true;
+  try {
+    await callService(table);
+    await store.refresh();
+  } catch (err) {
+    toast(err.message);
+  }
+  if (button) button.disabled = false;
 }
 
 function myOrdersHtml() {
@@ -415,6 +436,7 @@ function renderOrder(id) {
       <p class="o-pickup">Tisch ${esc(o.table)}</p>
       <p>${lead}</p>
       <ul class="o-steps">${steps}</ul>
+      ${callHtml()}
       <div class="o-confirm-actions">
         <button type="button" class="o-btn" data-receipt="${o.id}">Beleg anzeigen</button>
         <button type="button" class="o-btn o-btn-primary" data-back>Noch etwas bestellen</button>
@@ -424,9 +446,10 @@ function renderOrder(id) {
 }
 
 // Tischwahl, wenn der QR-Code keinen Tisch mitbringt oder der Gast umgezogen ist.
-function openTablePicker(thenPay) {
+function openTablePicker(thenPay, thenCall) {
   sheetForm.dataset.mode = 'table';
   sheetForm.dataset.thenPay = thenPay ? '1' : '';
+  sheetForm.dataset.thenCall = thenCall ? '1' : '';
   sheetForm.innerHTML = `
     <div class="o-sheet-head">
       <h2 id="sheetTitle">Wo sitzen Sie?</h2>
@@ -524,7 +547,8 @@ sheetForm.addEventListener('click', (e) => {
   if (t.hasAttribute('data-pick-table')) openTablePicker(false);
   if (t.dataset.table) {
     setTable(t.dataset.table);
-    if (sheetForm.dataset.thenPay) openPay(); else if (cart.length) openCart(); else closeSheet();
+    store.refresh(); // Service-Ruf gilt je Tisch
+    if (sheetForm.dataset.thenCall) { closeSheet(); ringService(); } else if (sheetForm.dataset.thenPay) openPay(); else if (cart.length) openCart(); else closeSheet();
   }
   if (t.dataset.print) printReceipt(t.dataset.print);
 });
@@ -546,6 +570,7 @@ sheetForm.addEventListener('submit', (e) => {
 app.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
+  if (t.hasAttribute('data-call')) ringService(t);
   if (t.dataset.cat) { activeCat = t.dataset.cat; renderMenu(); }
   if (t.dataset.item) openItem(t.dataset.item);
   if (t.dataset.showOrder) showOrder(t.dataset.showOrder);

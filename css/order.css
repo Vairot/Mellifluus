@@ -148,6 +148,8 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .o-step-name { font-weight: 700; }
 .o-step-items { color: var(--text-muted); font-size: .88rem; overflow-wrap: anywhere; }
 .o-step-fertig { border-color: var(--ok); }
+/* Schmale Handys: Positionen in eine eigene Zeile, sonst brechen die Namen mitten im Wort. */
+@media (max-width: 420px) { .o-step { grid-template-columns: 1fr auto; } .o-step-items { grid-column: 1 / -1; order: 1; } }
 .o-confirm-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 
 /* Beleg */
@@ -225,7 +227,7 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 /* ------------------------------------------------------------ Tischanzeige (Gast) */
 .o-pickup {
   margin: 8px auto 12px; width: fit-content; min-width: 160px; padding: 10px 28px; border-radius: 20px;
-  font-family: var(--font-heading); font-size: 4.5rem; font-weight: 700; line-height: 1; color: var(--green-dark);
+  font-family: var(--font-heading); font-size: min(4.5rem, 17vw); white-space: nowrap; font-weight: 700; line-height: 1; color: var(--green-dark);
   background: #fff; border: 3px solid var(--gold);
 }
 .o-confirm-ready .o-pickup { background: var(--ok); border-color: var(--ok); color: #fff; animation: o-pulse 1.4s ease-in-out 3; }
@@ -300,3 +302,12 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-sound-hint { position: fixed; left: 12px; right: 12px; bottom: 36px; z-index: 40; min-height: 64px; border: 3px solid var(--green-dark); border-radius: 14px; background: var(--gold); color: var(--green-dark); font-size: 1.4rem; font-weight: 800; box-shadow: 0 4px 16px rgba(0, 0, 0, .3); cursor: pointer; }
 .s-sound-hint[hidden] { display: none; }
 .s-header .s-btn.s-sound-on { background: var(--gold); border-color: var(--gold); color: var(--green-dark); }
+
+/* ------------------------------------------------------------ Service-Ruf */
+.o-call { margin: 12px 0 0; text-align: center; }
+.o-called { padding: 10px 12px; background: #e3efe3; color: var(--ok); font-weight: 700; border-radius: 12px; }
+.s-call { border-top-color: var(--gold); }
+.s-call.s-late { border-top-color: var(--closed); }
+.s-calls { margin-bottom: 20px; }
+.s-call-title { margin-top: 0; }
+.o-confirm .o-call { margin: 0 0 10px; }

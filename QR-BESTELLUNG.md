@@ -4,13 +4,20 @@ Jeder Tisch hat einen eigenen QR-Code (`bestellen.html?t=5`). Der Gast bestellt 
 Speisen, die Bar nur Getränke; beide tippen „Starten“ und „Fertig“. Der Service-Bildschirm zeigt je Tisch, was bereit ist,
 auch getrennt (Getränke schon fertig, Essen noch in Arbeit); der Service bringt es hin und tippt „serviert“.
 
+## Service rufen
+
+Der Gast tippt auf der Bestellseite „Service rufen“ (z. B. zum Zahlen oder für eine Frage). Am Service-Bildschirm erscheint
+der Tisch mit Wartezeit und Ton, der Service tippt „Erledigt“; bis dahin steht beim Gast „Service ist gerufen“. Je Tisch gibt
+es nur einen offenen Ruf, er verfällt nach 4 Stunden. Rufen geht auch bei pausiertem Bestellen, aber nicht außerhalb der
+Öffnungszeiten und nur, wenn die Bestellung freigeschaltet ist (siehe „Einrichten“).
+
 ## Seiten
 
 | Seite | Wofür |
 | --- | --- |
 | `bestellen.html?t=5` | Gast: Karte, Warenkorb, Bezahlen, Live-Status, Bestellübersicht |
 | `station.html?s=kueche` / `?s=bar` | Küche / Bar: Starten / Fertig, Ausverkauft, Bestellungen pausieren, Ton, Summe der offenen Positionen |
-| `station.html?s=service` | Service: Tisch groß, Essen und Getränke mit Stand, „serviert“, Bestellungen pausieren, Ton |
+| `station.html?s=service` | Service: Tisch groß, Essen und Getränke mit Stand, „serviert“, Service-Rufe, Bestellungen pausieren, Ton |
 | `qr.html` | Tisch-Aufsteller drucken (auf www.mellifluus.de öffnen, damit die Codes stimmen) |
 
 Alle Bildschirme zeigen oben die Zahl der offenen Bestellungen und die längste Wartezeit. Der Ton ist auf neuen Bildschirmen an

@@ -1,11 +1,12 @@
 // Vercel Function für Gäste.
-//   GET  /api/order?ids=a,b             -> eigene Bestellungen (mit Status), Ausverkauft, ob bestellt werden kann
+//   GET  /api/order?ids=a,b&table=5     -> eigene Bestellungen (mit Status), Ausverkauft, ob bestellt werden kann, offener Service-Ruf
 //   POST /api/order {table, cart, key}  -> {order} (Testzahlung) oder {url} (Stripe-Bezahlseite)
+//   POST /api/order {table, call: true} -> {called} (Service an den Tisch rufen)
 // Preise, Ausverkauft und Tisch prüft immer der Server.
 
 import {priceCart} from '../lib/order/pricing.js';
 import {isTable} from '../lib/order/tables.js';
-import {ID_RE, KEEP, json, db, today, paymentMode, stripe, markPaid, getOrder, shopState, overLimit, clientIp} from '../lib/order/server.js';
+import {ID_RE, KEEP, json, db, today, paymentMode, stripe, markPaid, getOrder, shopState, overLimit, clientIp, openCalls, callService} from '../lib/order/server.js';
 
 // Kam die Zahlung an, aber (noch) kein Webhook? Dann bei Stripe nachfragen.
 async function confirm(id) {
@@ -18,14 +19,17 @@ async function confirm(id) {
 }
 
 export async function GET(request) {
-  const ids = (new URL(request.url).searchParams.get('ids') || '').split(',').filter((id) => ID_RE.test(id)).slice(-20);
+  const query = new URL(request.url).searchParams;
+  const table = query.get('table');
+  const ids = (query.get('ids') || '').split(',').filter((id) => ID_RE.test(id)).slice(-20);
   try {
     const orders = [];
     for (const id of ids) {
       const order = await getOrder(id) || (await confirm(id) && await getOrder(id));
       if (order) orders.push(order);
     }
-    return json(200, {orders, ...(await shopState()), payment: paymentMode()});
+    const called = isTable(table) && (await openCalls()).some((c) => c.table === table) ? table : null;
+    return json(200, {orders, ...(await shopState()), payment: paymentMode(), called});
   } catch (err) {
     console.error(err);
     return json(502, {error: 'Gerade nicht erreichbar.'});
@@ -58,16 +62,26 @@ function checkoutForm({order, origin, expires}) {
   return form;
 }
 
+// Auch bei „Bestellungen pausiert“ möglich (dann erst recht), aber nicht außerhalb der Öffnungszeiten.
+async function call(request, table) {
+  if (await overLimit(`call:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Rufe. Bitte sprechen Sie uns an der Theke an.'});
+  const {closed} = await shopState();
+  if (closed) return json(409, {error: closed});
+  await callService(table);
+  return json(200, {called: table});
+}
+
 export async function POST(request) {
   const mode = paymentMode();
   if (!mode) return json(503, {error: 'Online-Bestellung ist noch nicht freigeschaltet. Bitte bestellen Sie an der Theke.'});
   let body;
   try { body = await request.json(); } catch { return json(400, {error: 'Ungültige Anfrage.'}); }
-  const {table, cart, key} = body || {};
+  const {table, cart, key, call: isCall} = body || {};
   const id = `${today()}_${key}`;
-  if (!ID_RE.test(id)) return json(400, {error: 'Ungültige Anfrage.'});
+  if (!isCall && !ID_RE.test(id)) return json(400, {error: 'Ungültige Anfrage.'});
   if (!isTable(table)) return json(400, {error: 'Dieser Tisch ist nicht bekannt.'});
   try {
+    if (isCall) return await call(request, String(table));
     const done = await getOrder(id);
     if (done) return json(200, {order: done}); // Wiederholung derselben Bestellung
     // Alle Gäste teilen sich meist die IP des Café-WLANs, deshalb großzügig.

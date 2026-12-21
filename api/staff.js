@@ -1,10 +1,11 @@
 // Vercel Function für die Bildschirme von Küche, Bar und Service. Jede Anfrage braucht den Schlüssel aus dem privaten Link (x-staff-key).
-//   GET  /api/staff                      -> heute Offenes und in den letzten 15 min Serviertes, Ausverkauft, pausiert
+//   GET  /api/staff                      -> heute Offenes und in den letzten 15 min Serviertes, Service-Rufe, Ausverkauft, pausiert
 //   POST /api/staff {action, ...}        -> station {id, station, status} | served {id, station, served}
-//                                           | soldout {item, on} | pause {on}
+//                                           | soldout {item, on} | pause {on} | call-done {table, t}
 
 import {getItem} from '../lib/order/pricing.js';
-import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, shopState} from '../lib/order/server.js';
+import {isTable} from '../lib/order/tables.js';
+import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, shopState, openCalls, endCall} from '../lib/order/server.js';
 
 const STATUS = ['neu', 'in-arbeit', 'fertig'];
 const SERVED_KEEP_MS = 15 * 60000; // so lange braucht der Service „Zurücknehmen“
@@ -20,15 +21,18 @@ async function handle(request, run) {
 
 export const GET = (request) => handle(request, async () => {
   const orders = (await dayOrders()).filter((o) => !o.served || Date.now() - o.times.served < SERVED_KEEP_MS);
-  return json(200, {orders, ...(await shopState())});
+  return json(200, {orders, calls: await openCalls(), ...(await shopState())});
 });
 
 export const POST = (request) => handle(request, async () => {
   let body;
   try { body = await request.json(); } catch { body = null; }
-  const {action, id, station, status, served, item, on} = body || {};
+  const {action, id, station, status, served, item, on, table, t} = body || {};
   const bad = () => json(400, {error: 'Ungültige Anfrage.'});
-  if (action === 'soldout') {
+  if (action === 'call-done') {
+    if (!isTable(table)) return bad();
+    await endCall(String(table), t);
+  } else if (action === 'soldout') {
     if (!getItem(item)) return bad();
     await db([on ? 'SADD' : 'SREM', 'mf:soldout', item]);
   } else if (action === 'pause') {

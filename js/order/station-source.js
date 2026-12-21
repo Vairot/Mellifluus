@@ -40,11 +40,11 @@ const itemList = (lines) => `<ul class="s-items">${lines.map((l) => `
 
 const tableTitle = (o) => (o.table ? `Tisch ${esc(o.table)}` : `Nr. ${o.number}`);
 
-function showSummary(open) {
+function showSummary(open, calls = 0) {
   const el = document.getElementById('summary');
-  const text = open.length
+  const text = (open.length
     ? `${open.length} offen · älteste ${minutesSince(Math.min(...open.map((o) => o.paidAt)))} min`
-    : '0 offen';
+    : '0 offen') + (calls ? ` · ${calls} ${calls === 1 ? 'Ruf' : 'Rufe'}` : '');
   if (el.textContent !== text) el.textContent = text; // sonst liest der Screenreader alle 4 s dasselbe vor
 }
 
@@ -129,6 +129,18 @@ function serviceTicket(o) {
     </article>`;
 }
 
+function callTicket(c) {
+  const mins = minutesSince(c.t);
+  return `
+    <article class="s-ticket s-call${mins >= WAIT_MIN ? ' s-late' : ''}">
+      <header>
+        <span class="s-table">Tisch ${esc(c.table)}</span>
+        <span class="s-meta">ruft seit ${mins} min</span>
+      </header>
+      <button type="button" class="s-btn s-btn-go" data-call-done="${esc(c.table)}" data-t="${esc(c.t)}">Erledigt</button>
+    </article>`;
+}
+
 function renderService() {
   const open = state.orders.filter((o) => !o.served);
   const ready = open.filter((o) => readyParts(o).length).sort((a, b) => readySince(a) - readySince(b));
@@ -137,14 +149,15 @@ function renderService() {
   const lastParts = (o) => Object.keys(o.stationServed).filter((s) => servedAt(o) - o.times[`${s}-served`] < SAME_TAP_MS);
   const undo = state.orders.filter((o) => Object.keys(o.stationServed).length && Date.now() - servedAt(o) < UNDO_MIN * 60000)
     .sort((a, b) => servedAt(b) - servedAt(a)).slice(0, 5);
-  showSummary(open);
+  showSummary(open, state.calls.length);
   setHtml(board, `
+    ${state.calls.length ? `<h2 class="s-done-title s-call-title">Service gerufen</h2><section class="s-open s-calls">${state.calls.map(callTicket).join('')}</section>` : ''}
     <section class="s-open" aria-label="Jetzt bringen">
       ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
     </section>
     ${cooking.length ? `<h2 class="s-done-title">In Zubereitung</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
     ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}`);
-  return ready.length;
+  return ready.length + state.calls.length;
 }
 
 const viewName = isService ? 'Service' : STATION_NAMES[station];
@@ -154,12 +167,12 @@ function render() {
 }
 
 // Gepiept wird bei Neuem: Küche/Bar bei neuer Bestellung, Service wenn ein Teil fertig wird.
-const beepKeys = (orders) => (isService
-  ? orders.flatMap((o) => readyParts(o).map((s) => `${o.id}:${s}`))
+const beepKeys = ({orders, calls}) => (isService
+  ? [...calls.map((c) => `ruf:${c.table}:${c.t}`), ...orders.flatMap((o) => readyParts(o).map((s) => `${o.id}:${s}`))]
   : orders.filter((o) => station in o.stations).map((o) => o.id));
 
 // Was noch niemand angefasst hat: Küche/Bar „neu“, Service „bereit“.
-const untouched = (orders) => orders.some((o) => (isService ? readyParts(o).length : o.stations[station] === 'neu'));
+const untouched = ({orders, calls}) => (isService && calls.length > 0) || orders.some((o) => (isService ? readyParts(o).length : o.stations[station] === 'neu'));
 
 // Bildschirm soll nicht einschlafen (wo der Browser das kann).
 const stayAwake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); };
@@ -241,9 +254,9 @@ if (!station && !isService) {
     }
     pauseBtn.textContent = s.paused ? 'Bestellen ist PAUSIERT · fortsetzen' : 'Bestellungen pausieren';
     pauseBtn.classList.toggle('s-btn-warn', s.paused);
-    const keys = new Set(beepKeys(s.orders));
+    const keys = new Set(beepKeys(s));
     if (!known) lastBeep = Date.now();
-    else if ([...keys].some((k) => !known.has(k)) || (untouched(s.orders) && Date.now() - lastBeep >= REMIND_MS)) beep();
+    else if ([...keys].some((k) => !known.has(k)) || (untouched(s) && Date.now() - lastBeep >= REMIND_MS)) beep();
     known = keys;
     render();
     if (document.getElementById('soldOutSheet').open && !saving) renderSoldOut();
@@ -266,12 +279,14 @@ if (!station && !isService) {
   store.refresh();
 
   board.addEventListener('click', async (e) => {
-    const button = e.target.closest('button[data-set], button[data-served], button[data-unserve]');
+    const button = e.target.closest('button[data-set], button[data-served], button[data-unserve], button[data-call-done]');
     if (!button || Date.now() < lockUntil) return;
     lockUntil = Date.now() + TAP_LOCK_MS;
     button.disabled = true;
-    const {set, id, served, unserve, parts} = button.dataset;
-    await Promise.all(set
+    const {set, id, served, unserve, parts, callDone, t} = button.dataset;
+    await Promise.all(callDone
+      ? [send({action: 'call-done', table: callDone, t: Number(t)})]
+      : set
       ? [send({action: 'station', id, station, status: set})]
       : parts.split(',').map((part) => send({action: 'served', id: served || unserve, station: part, served: Boolean(served)})));
     button.disabled = false; // bleibt der Bon unverändert stehen (Fehler), ist der Knopf wieder benutzbar
