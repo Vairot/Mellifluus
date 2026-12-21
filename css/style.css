@@ -58,6 +58,45 @@ a:hover { color: var(--green-light); }
 
 ::selection { background: var(--gold-light); }
 
+/* Keyboard focus: one ring for every control, green on light surfaces, gold on dark ones */
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+.site-header :focus-visible,
+.hero :focus-visible,
+.reservation-intro :focus-visible,
+.site-footer :focus-visible { outline-color: var(--gold-light); }
+input, textarea { caret-color: var(--green); }
+
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: var(--green-dark);
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-150%);
+}
+.skip-link:focus { transform: none; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
 .container {
   width: 100%;
   max-width: 1180px;
@@ -300,6 +339,28 @@ a:hover { color: var(--green-light); }
   transform: rotate(45deg);
   background: var(--gold);
 }
+/* Pause/play for the background video (WCAG 2.2.2) */
+.hero-video-toggle {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(224, 196, 140, 0.55);
+  border-radius: 50%;
+  background: rgba(31, 53, 41, 0.45);
+  color: var(--gold-light);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.hero-video-toggle:hover { background: rgba(31, 53, 41, 0.8); border-color: var(--gold-light); }
+.hero-video-toggle .icon-play,
+.hero-video-toggle.is-stopped .icon-pause { display: none; }
+.hero-video-toggle.is-stopped .icon-play { display: block; }
 .hero-address {
   margin-top: 20px;
   font-size: clamp(14.5px, 2.4vw, 16px);
@@ -733,7 +794,7 @@ a:hover { color: var(--green-light); }
   padding: 5px 14px;
   border-radius: 999px;
   background: var(--gold);
-  color: var(--white);
+  color: var(--green-dark);
   font-weight: 700;
   font-size: 12px;
   white-space: nowrap;
@@ -965,7 +1026,7 @@ a:hover { color: var(--green-light); }
 .field input:focus,
 .field textarea:focus { border-bottom-color: var(--green-dark); }
 .field input::placeholder,
-.field textarea::placeholder { color: rgba(92, 100, 89, 0.7); }
+.field textarea::placeholder { color: var(--text-muted); opacity: 1; }
 .field input::-webkit-date-and-time-value { text-align: left; }
 
 .form-footer {

@@ -337,16 +337,28 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
-      panels.forEach(p => p.classList.remove('active'));
+  // WAI-ARIA tabs: only the active tab is in the Tab order, arrow keys move between tabs
+  const selectTab = (tab) => {
+    tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); t.tabIndex = -1; });
+    panels.forEach(p => p.classList.remove('active'));
 
-      tab.classList.add('active');
-      tab.setAttribute('aria-selected', 'true');
-      const panel = document.getElementById(tab.dataset.target);
-      panel.classList.add('active');
-      openFirstGroup(panel);
+    tab.classList.add('active');
+    tab.setAttribute('aria-selected', 'true');
+    tab.tabIndex = 0;
+    const panel = document.getElementById(tab.dataset.target);
+    panel.classList.add('active');
+    openFirstGroup(panel);
+  };
+  tabs.forEach((tab, i) => {
+    tab.tabIndex = tab.classList.contains('active') ? 0 : -1;
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (e) => {
+      const keys = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
+      if (!(e.key in keys)) return;
+      e.preventDefault();
+      const next = tabs[(keys[e.key] + tabs.length) % tabs.length];
+      selectTab(next);
+      next.focus();
     });
   });
 
@@ -367,12 +379,32 @@ document.addEventListener('DOMContentLoaded', () => {
   // pause the video under memory/power pressure or after the tab is backgrounded,
   // and don't resume it on their own even with autoplay/loop — it just freezes
   // on whatever frame it stopped at. Nudge it back to playing whenever that happens.
+  // Visitors who ask for reduced motion get the still poster; everyone can pause
+  // the video with the button in the hero's corner.
   const heroVideo = document.querySelector('.hero-video');
+  const heroVideoToggle = document.getElementById('heroVideoToggle');
   if (heroVideo) {
     heroVideo.muted = true;
+    let heroVideoStopped = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (heroVideoStopped) heroVideo.pause();
+
+    if (heroVideoToggle) {
+      const label = heroVideoToggle.querySelector('.visually-hidden');
+      const syncToggle = () => {
+        heroVideoToggle.classList.toggle('is-stopped', heroVideoStopped);
+        label.textContent = heroVideoStopped ? 'Hintergrundvideo abspielen' : 'Hintergrundvideo anhalten';
+      };
+      heroVideoToggle.addEventListener('click', () => {
+        heroVideoStopped = !heroVideoStopped;
+        if (heroVideoStopped) heroVideo.pause(); else heroVideo.play().catch(() => {});
+        syncToggle();
+      });
+      syncToggle();
+      heroVideoToggle.hidden = false;
+    }
 
     const resumeHeroVideo = () => {
-      if (document.visibilityState === 'visible' && heroVideo.paused) {
+      if (!heroVideoStopped && document.visibilityState === 'visible' && heroVideo.paused) {
         heroVideo.play().catch(() => {});
       }
     };
@@ -478,6 +510,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeClosureNotice = () => { closureNotice.hidden = true; };
     document.querySelectorAll('[data-closure-note]').forEach((el) => { el.hidden = false; });
     closureNotice.hidden = false;
+    document.getElementById('closureOkBtn')?.focus({ preventScroll: true });
     document.getElementById('closureOkBtn')?.addEventListener('click', closeClosureNotice);
     closureNotice.addEventListener('click', (event) => {
       if (event.target === closureNotice) closeClosureNotice();

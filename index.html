@@ -3,15 +3,58 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mellifluus – Specialty Coffee in Minden</title>
-<meta name="description" content="Mellifluus – Specialty Coffee &amp; 100% Halal Café in Minden Altstadt. Speisekarte, Öffnungszeiten, Lage und Tischreservierung.">
+<title>Mellifluus – Specialty Coffee &amp; 100% Halal Café in Minden</title>
+<meta name="description" content="Mellifluus – Specialty Coffee &amp; 100% Halal Café in der Mindener Altstadt (Kampstraße 7). Speisekarte, Öffnungszeiten, Lage und Online-Tischreservierung.">
+<link rel="canonical" href="https://www.mellifluus.de/">
+<meta name="theme-color" content="#1f3529">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="Mellifluus">
+<meta property="og:title" content="Mellifluus – Specialty Coffee &amp; 100% Halal Café in Minden">
+<meta property="og:description" content="Specialty Coffee, Frühstück und hausgemachte Speisen in der Mindener Altstadt. Jetzt Tisch reservieren.">
+<meta property="og:url" content="https://www.mellifluus.de/">
+<meta property="og:image" content="https://www.mellifluus.de/assets/images/hero/hero-poster.jpg">
+<meta property="og:image:width" content="1400">
+<meta property="og:image:height" content="788">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/images/logo/mellifluus-logo.jpg">
+<link rel="apple-touch-icon" href="assets/images/logo/apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/playfair-display-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/karla-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CafeOrCoffeeShop",
+  "name": "Mellifluus",
+  "description": "Specialty Coffee & 100 % Halal Café in der Mindener Altstadt",
+  "url": "https://www.mellifluus.de/",
+  "image": "https://www.mellifluus.de/assets/images/hero/hero-poster.jpg",
+  "logo": "https://www.mellifluus.de/assets/images/logo/mellifluus-logo.jpg",
+  "email": "info@mellifluus.de",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Kampstraße 7",
+    "postalCode": "32423",
+    "addressLocality": "Minden",
+    "addressRegion": "Nordrhein-Westfalen",
+    "addressCountry": "DE"
+  },
+  "openingHoursSpecification": [
+    { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Wednesday", "Thursday"], "opens": "09:00", "closes": "18:00" },
+    { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Friday", "Saturday", "Sunday"], "opens": "09:00", "closes": "19:00" }
+  ],
+  "servesCuisine": ["Specialty Coffee", "Frühstück", "Halal"],
+  "hasMenu": "https://www.mellifluus.de/#speisekarte",
+  "acceptsReservations": "https://www.mellifluus.de/#reservierung",
+  "currenciesAccepted": "EUR",
+  "sameAs": ["https://www.instagram.com/cafe.mellifluus/"]
+}
+</script>
 </head>
 <body>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
 
 <!-- Betriebsurlaub-Hinweis (wiederverwendbar): zum Einschalten nur data-from / data-to setzen,
      erster / letzter Urlaubstag im Format JJJJ-MM-TT (inklusive), z. B. data-from="2027-07-12" data-to="2027-07-25".
@@ -37,7 +80,7 @@
 <header class="site-header">
   <div class="container header-inner">
     <a href="#top" class="brand">
-      <img src="assets/images/logo/mellifluus-logo.jpg" alt="Mellifluus Logo" class="brand-logo">
+      <img src="assets/images/logo/mellifluus-logo-320.webp" alt="" class="brand-logo" width="40" height="40">
       <span class="brand-name">Mellifluus</span>
     </a>
     <button class="nav-toggle" id="navToggle" aria-label="Menü öffnen" aria-expanded="false" aria-controls="mainNav">
@@ -52,13 +95,14 @@
   </div>
 </header>
 
+<main id="main">
 <section class="hero" id="top">
-  <video class="hero-video" autoplay muted loop playsinline poster="assets/images/hero/hero-poster.jpg">
+  <video class="hero-video" autoplay muted loop playsinline poster="assets/images/hero/hero-poster.jpg" aria-hidden="true">
     <source src="assets/video/hero-background.mp4" type="video/mp4">
   </video>
   <div class="hero-overlay"></div>
   <div class="hero-content container">
-    <img src="assets/images/logo/mellifluus-logo.jpg" alt="Mellifluus Logo" class="hero-logo">
+    <img src="assets/images/logo/mellifluus-logo-320.webp" alt="" class="hero-logo" width="132" height="132">
     <p class="hero-tagline">Specialty Coffee &middot; 100% Halal</p>
     <div class="hero-heading">
       <h1>Mellifluus</h1>
@@ -77,6 +121,11 @@
       <a href="#speisekarte" class="btn btn-light">Speisekarte ansehen</a>
     </div>
   </div>
+  <button type="button" class="hero-video-toggle" id="heroVideoToggle" hidden>
+    <svg class="icon-pause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>
+    <svg class="icon-play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"></path></svg>
+    <span class="visually-hidden">Hintergrundvideo anhalten</span>
+  </button>
 </section>
 
 <section id="monatsspecial" class="section section-special" hidden>
@@ -99,7 +148,7 @@
       <p class="section-lede">Frisch, hausgemacht &amp; mit Liebe zubereitet</p>
     </div>
 
-    <div class="menu-tabs" role="tablist">
+    <div class="menu-tabs" role="tablist" aria-label="Speisekarte">
       <button class="menu-tab active" id="tab-heisse" data-target="heisse" role="tab" aria-selected="true" aria-controls="heisse">Heiße Getränke</button>
       <button class="menu-tab" id="tab-kalte" data-target="kalte" role="tab" aria-selected="false" aria-controls="kalte">Kalte Getränke</button>
       <button class="menu-tab" id="tab-speisen" data-target="speisen" role="tab" aria-selected="false" aria-controls="speisen">Speisekarte</button>
@@ -115,18 +164,18 @@
               <div class="menu-group">
                 <h3 class="menu-group-title">Specialty Coffee</h3>
                 <ul class="menu-list">
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Espresso <span class="menu-item-note">(single/double)</span></span><span class="menu-item-price">2.50 / 3.20</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Espresso Macchiato</span><span class="menu-item-price">3.20</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Cortado</span><span class="menu-item-price">3.60</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Americano</span><span class="menu-item-price">3.60</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Cappuccino</span><span class="menu-item-price">3.90</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Flat White</span><span class="menu-item-price">4.10</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Latte Macchiato</span><span class="menu-item-price">4.20</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Mocha <span class="menu-item-note">(Vollmilch/Zartbitter)</span></span><span class="menu-item-price">4.60</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Filterkaffee</span><span class="menu-item-price">3.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Milchkaffee</span><span class="menu-item-price">3.90</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Espresso <span class="menu-item-note">(single/double)</span></span><span class="menu-item-price">2,50 / 3,20</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Espresso Macchiato</span><span class="menu-item-price">3,20</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Cortado</span><span class="menu-item-price">3,60</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Americano</span><span class="menu-item-price">3,60</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Cappuccino</span><span class="menu-item-price">3,90</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Flat White</span><span class="menu-item-price">4,10</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Latte Macchiato</span><span class="menu-item-price">4,20</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Mocha <span class="menu-item-note">(Vollmilch/Zartbitter)</span></span><span class="menu-item-price">4,60</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Filterkaffee</span><span class="menu-item-price">3,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Milchkaffee</span><span class="menu-item-price">3,90</span></div></li>
                 </ul>
-                <p class="menu-note"><strong>Bohnen-Upgrade:</strong> Alle Kaffee-Getränke auch mit unserem fruchtig-beerigen Spezialitätenkaffee erhältlich (+0.40)</p>
+                <p class="menu-note"><strong>Bohnen-Upgrade:</strong> Alle Kaffee-Getränke auch mit unserem fruchtig-beerigen Spezialitätenkaffee erhältlich (+0,40)</p>
                 <p class="menu-note"><strong>Decaf:</strong> Alle Kaffeespezialitäten auf Wunsch auch entkoffeiniert (ohne Aufpreis)</p>
               </div>
             </div>
@@ -134,13 +183,13 @@
               <div class="menu-group">
                 <h3 class="menu-group-title">Signature &amp; Klassiker</h3>
                 <ul class="menu-list">
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Heiße Schokolade <span class="menu-item-note">(Vollmilch/Zartbitter/Weiß)</span></span><span class="menu-item-price">4.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Goldene Milch</span><span class="menu-item-price">4.70</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Spanish Latte</span><span class="menu-item-price">4.70</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Chai Latte</span><span class="menu-item-price">4.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Traditional Mokka</span><span class="menu-item-price">3.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Helva Latte</span><span class="menu-item-price">4.90</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Tee nach Wahl</span><span class="menu-item-price">2.90</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Heiße Schokolade <span class="menu-item-note">(Vollmilch/Zartbitter/Weiß)</span></span><span class="menu-item-price">4,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Goldene Milch</span><span class="menu-item-price">4,70</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Spanish Latte</span><span class="menu-item-price">4,70</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Chai Latte</span><span class="menu-item-price">4,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Traditional Mokka</span><span class="menu-item-price">3,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Helva Latte</span><span class="menu-item-price">4,90</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Tee nach Wahl</span><span class="menu-item-price">2,90</span></div></li>
                 </ul>
               </div>
             </div>
@@ -148,14 +197,14 @@
           <div class="menu-group menu-group-full">
             <h3 class="menu-group-title">Matcha</h3>
             <ul class="menu-list">
-              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Matcha Latte</span><span class="menu-item-price">4.90</span></div></li>
-              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Dirty Matcha Latte</span><span class="menu-item-price">5.20</span></div></li>
-              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">White Choc. Matcha Latte</span><span class="menu-item-price">5.50</span></div></li>
-              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Matcha Pure</span><span class="menu-item-price">4.50</span></div></li>
-              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Spanish Matcha Latte</span><span class="menu-item-price">5.20</span></div></li>
+              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Matcha Latte</span><span class="menu-item-price">4,90</span></div></li>
+              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Dirty Matcha Latte</span><span class="menu-item-price">5,20</span></div></li>
+              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">White Choc. Matcha Latte</span><span class="menu-item-price">5,50</span></div></li>
+              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Matcha Pure</span><span class="menu-item-price">4,50</span></div></li>
+              <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Spanish Matcha Latte</span><span class="menu-item-price">5,20</span></div></li>
             </ul>
           </div>
-          <p class="menu-milk-note"><span class="menu-milk-label">Milchauswahl</span><span class="menu-milk-options">Hafer <span class="menu-milk-dot">/</span> Kokos-Reis <span class="menu-milk-dot">/</span> Vanille</span><span class="menu-milk-price">+0.30</span></p>
+          <p class="menu-milk-note"><span class="menu-milk-label">Milchauswahl</span><span class="menu-milk-options">Hafer <span class="menu-milk-dot">/</span> Kokos-Reis <span class="menu-milk-dot">/</span> Vanille</span><span class="menu-milk-price">+0,30</span></p>
         </div>
       </div>
 
@@ -167,34 +216,34 @@
               <div class="menu-group">
                 <h3 class="menu-group-title">Iced Matcha</h3>
                 <ul class="menu-list">
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Matcha Pure</span><span class="menu-item-price">5.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Matcha Latte</span><span class="menu-item-price">5.90</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Strawberry Matcha Latte</span><span class="menu-item-price">6.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Mango Matcha Latte</span><span class="menu-item-price">6.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Vanilla Sea Salt Matcha</span><span class="menu-item-price">6.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Ube Matcha Latte</span><span class="menu-item-price">7.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Dirty Matcha Latte</span><span class="menu-item-price">6.80</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Orange Matcha</span><span class="menu-item-price">6.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Lychee Matcha</span><span class="menu-item-price">7.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Spanish Matcha Latte</span><span class="menu-item-price">6.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Bananabread Matcha Latte</span><span class="menu-item-price">6.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Kokoswasser Matcha Cloud</span><span class="menu-item-price">6.50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Matcha Pure</span><span class="menu-item-price">5,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Matcha Latte</span><span class="menu-item-price">5,90</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Strawberry Matcha Latte</span><span class="menu-item-price">6,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Mango Matcha Latte</span><span class="menu-item-price">6,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Vanilla Sea Salt Matcha</span><span class="menu-item-price">6,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Ube Matcha Latte</span><span class="menu-item-price">7,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Dirty Matcha Latte</span><span class="menu-item-price">6,80</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Orange Matcha</span><span class="menu-item-price">6,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Lychee Matcha</span><span class="menu-item-price">7,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Spanish Matcha Latte</span><span class="menu-item-price">6,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Bananabread Matcha Latte</span><span class="menu-item-price">6,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Kokoswasser Matcha Cloud</span><span class="menu-item-price">6,50</span></div></li>
                 </ul>
                 <p class="menu-note"><strong>Matcha-Standard:</strong> Alle Matcha-Getränke bereiten wir ohne Aufpreis mit Haferdrink zu. Andere Milchsorten auf Wunsch erhältlich.</p>
               </div>
               <div class="menu-group">
                 <h3 class="menu-group-title">Iced Signatures</h3>
                 <ul class="menu-list">
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Frappé Caramel</span><span class="menu-item-price">6.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Orange Espresso Tonic</span><span class="menu-item-price">5.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Vanilla Ube Latte</span><span class="menu-item-price">6.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Goldene Milch</span><span class="menu-item-price">5.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Chai Latte</span><span class="menu-item-price">5.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Chocolate Latte</span><span class="menu-item-price">5.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Affogato</span><span class="menu-item-price">5.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Milchshake</span><span class="menu-item-price">6.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Kokoswasser Espresso Cloud</span><span class="menu-item-price">6.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Earl Grey Lavender</span><span class="menu-item-price">5.50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Frappé Caramel</span><span class="menu-item-price">6,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Orange Espresso Tonic</span><span class="menu-item-price">5,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Vanilla Ube Latte</span><span class="menu-item-price">6,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Goldene Milch</span><span class="menu-item-price">5,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Chai Latte</span><span class="menu-item-price">5,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Chocolate Latte</span><span class="menu-item-price">5,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Affogato</span><span class="menu-item-price">5,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Milchshake</span><span class="menu-item-price">6,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Kokoswasser Espresso Cloud</span><span class="menu-item-price">6,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Earl Grey Lavender</span><span class="menu-item-price">5,50</span></div></li>
                 </ul>
               </div>
             </div>
@@ -202,30 +251,30 @@
               <div class="menu-group">
                 <h3 class="menu-group-title">Iced Coffee</h3>
                 <ul class="menu-list">
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Latte</span><span class="menu-item-price">5.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Americano</span><span class="menu-item-price">4.20</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Americano Vanilla Cloud</span><span class="menu-item-price">5.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Vanilla Latte</span><span class="menu-item-price">6.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Cold Brew</span><span class="menu-item-price">4.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Cold Brew Vanilla Cloud</span><span class="menu-item-price">6.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Spanish Latte</span><span class="menu-item-price">5.50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Latte</span><span class="menu-item-price">5,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Americano</span><span class="menu-item-price">4,20</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Americano Vanilla Cloud</span><span class="menu-item-price">5,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Vanilla Latte</span><span class="menu-item-price">6,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Cold Brew</span><span class="menu-item-price">4,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Cold Brew Vanilla Cloud</span><span class="menu-item-price">6,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Iced Spanish Latte</span><span class="menu-item-price">5,50</span></div></li>
                 </ul>
-                <p class="menu-note"><strong>Bohnen-Upgrade:</strong> Alle Kaffee-Getränke auch mit unserem fruchtig-beerigen Spezialitätenkaffee erhältlich (+0.40)</p>
+                <p class="menu-note"><strong>Bohnen-Upgrade:</strong> Alle Kaffee-Getränke auch mit unserem fruchtig-beerigen Spezialitätenkaffee erhältlich (+0,40)</p>
                 <p class="menu-note"><strong>Decaf:</strong> Alle Kaffeespezialitäten auf Wunsch auch entkoffeiniert (ohne Aufpreis)</p>
               </div>
               <div class="menu-group">
                 <h3 class="menu-group-title">Erfrischendes</h3>
                 <ul class="menu-list">
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Homemade Bio Limonade</span><span class="menu-item-price">5.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Homemade Beeren-Eistee</span><span class="menu-item-price">5.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Slush Smoothie</span><span class="menu-item-price">5.50</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Orangensaft / Apfelsaft</span><span class="menu-item-price">3.00</span></div></li>
-                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Wasser</span><span class="menu-item-price">2.50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Homemade Bio Limonade</span><span class="menu-item-price">5,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Homemade Beeren-Eistee</span><span class="menu-item-price">5,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Slush Smoothie</span><span class="menu-item-price">5,50</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Orangensaft / Apfelsaft</span><span class="menu-item-price">3,00</span></div></li>
+                  <li class="menu-item"><div class="menu-item-head"><span class="menu-item-name">Wasser</span><span class="menu-item-price">2,50</span></div></li>
                 </ul>
               </div>
             </div>
           </div>
-          <p class="menu-milk-note"><span class="menu-milk-label">Milchauswahl</span><span class="menu-milk-options">Hafer <span class="menu-milk-dot">/</span> Kokos-Reis <span class="menu-milk-dot">/</span> Vanille</span><span class="menu-milk-price">+0.30</span></p>
+          <p class="menu-milk-note"><span class="menu-milk-label">Milchauswahl</span><span class="menu-milk-options">Hafer <span class="menu-milk-dot">/</span> Kokos-Reis <span class="menu-milk-dot">/</span> Vanille</span><span class="menu-milk-price">+0,30</span></p>
         </div>
       </div>
 
@@ -238,28 +287,28 @@
                 <h3 class="menu-group-title">Open Toast <span class="menu-group-subtitle">Sauerteigbrot</span></h3>
                 <ul class="menu-list">
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Avocado-Ei</span><span class="menu-item-price">9.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Avocado-Ei</span><span class="menu-item-price">9,90</span></div>
                     <p class="menu-item-desc">Avocadocreme, Blattsalat, Ei, Sprossen</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Burrata Bella</span><span class="menu-item-price">11.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Burrata Bella</span><span class="menu-item-price">11,90</span></div>
                     <p class="menu-item-desc">Pesto, Burrata, Hähnchenbrust, Tomate, Blattsalat</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Pastırma</span><span class="menu-item-price">10.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Pastırma</span><span class="menu-item-price">10,90</span></div>
                     <p class="menu-item-desc">Dattel-Curry Creme, Rinderschinken, Blattsalat, Weichkäse, Schnittlauch</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Lachs-Avocado</span><span class="menu-item-price">11.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Lachs-Avocado</span><span class="menu-item-price">11,50</span></div>
                     <p class="menu-item-desc">Dattel-Curry Creme, Räucherlachs, Avocado, Dill, Sprossen, Lauch</p>
-                    <p class="menu-item-note-line">* Nach Wunsch mit cremigem Ei +1.50</p>
+                    <p class="menu-item-note-line">* Nach Wunsch mit cremigem Ei +1,50</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Vegan Garden <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">10.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Vegan Garden <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">10,50</span></div>
                     <p class="menu-item-desc">Auberginencreme, Tomate, Zwiebel, Blattsalat, Sprossen, Granatapfelsauce</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Süßer Camembert</span><span class="menu-item-price">9.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Süßer Camembert</span><span class="menu-item-price">9,50</span></div>
                     <p class="menu-item-desc">Butter, Camembert, Apfel, Preiselbeer-Marmelade, Walnüsse</p>
                   </li>
                 </ul>
@@ -268,11 +317,11 @@
                 <h3 class="menu-group-title">Warme Toasts <span class="menu-group-subtitle">Fladenbrot</span></h3>
                 <ul class="menu-list">
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Heißer Weichkäse Fladen</span><span class="menu-item-price">7.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Heißer Weichkäse Fladen</span><span class="menu-item-price">7,50</span></div>
                     <p class="menu-item-desc">Hausgemachte Kräuterbutter, Weichkäse</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Istanbul Toast</span><span class="menu-item-price">8.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Istanbul Toast</span><span class="menu-item-price">8,90</span></div>
                     <p class="menu-item-desc">Tomaten-Paprikacreme, Sucuk/Pastırma, Käse, Frische Tomaten</p>
                   </li>
                 </ul>
@@ -283,12 +332,12 @@
                 <h3 class="menu-group-title">Brioche <span class="menu-group-subtitle">Egg Drop</span></h3>
                 <ul class="menu-list">
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Fluffiges Brioche Sandwich</span><span class="menu-item-price">8.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Fluffiges Brioche Sandwich</span><span class="menu-item-price">8,90</span></div>
                     <p class="menu-item-desc">Rührei, Avocado, Käse, Dattel-Curry-Mayo</p>
                     <ul class="menu-addons">
-                      <li><span>+ Rinderschinken (Pastırma)</span><span>2.50</span></li>
-                      <li><span>+ Räucherlachs</span><span>3.00</span></li>
-                      <li><span>+ Hähnchenbrust</span><span>2.00</span></li>
+                      <li><span>+ Rinderschinken (Pastırma)</span><span>2,50</span></li>
+                      <li><span>+ Räucherlachs</span><span>3,00</span></li>
+                      <li><span>+ Hähnchenbrust</span><span>2,00</span></li>
                     </ul>
                   </li>
                 </ul>
@@ -297,7 +346,7 @@
                 <h3 class="menu-group-title">Suppe <span class="menu-badge-gf" aria-label="glutenfrei"><span class="menu-badge-gf-free">Free</span><span class="menu-badge-gf-word">Gluten</span></span> <span class="menu-group-subtitle">Hausgemacht</span></h3>
                 <ul class="menu-list">
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Linsensuppe <span class="menu-item-note">(Mercimek)</span> <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">7.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Linsensuppe <span class="menu-item-note">(Mercimek)</span> <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">7,90</span></div>
                     <p class="menu-item-desc">Rote Linsen mit feinem Gemüse und orientalischen Gewürzen, serviert mit einer frischen Zitronenspalte</p>
                   </li>
                 </ul>
@@ -306,15 +355,15 @@
                 <h3 class="menu-group-title">Frühstücksteller</h3>
                 <ul class="menu-list">
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Klassisches</span><span class="menu-item-price">9.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Klassisches</span><span class="menu-item-price">9,90</span></div>
                     <p class="menu-item-desc">Ei, Käse, Hähnchenbrust, Marmelade, Butter, Gurken, Tomaten, 1 Brötchen, 1 Croissant</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Glow UP</span><span class="menu-item-price">12.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Glow UP</span><span class="menu-item-price">12,50</span></div>
                     <p class="menu-item-desc">Rührei, Sauerteigbrot, Avocado, Butter, Chiapudding, Obst</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Türkisches Frühstück</span><span class="menu-item-price">12.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Türkisches Frühstück</span><span class="menu-item-price">12,90</span></div>
                     <p class="menu-item-desc">Menemen (geschmorte Tomaten, Zwiebeln, Paprika, Ei) – serviert mit Oliven, Weichkäse, Fladenbrot und Tee</p>
                   </li>
                 </ul>
@@ -325,31 +374,31 @@
                 <h3 class="menu-group-title">Frische Waffeln</h3>
                 <ul class="menu-list">
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Beerentraum</span><span class="menu-item-price">7.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Beerentraum</span><span class="menu-item-price">7,50</span></div>
                     <p class="menu-item-desc">Beeren, Sahne, Erdbeersauce, Puderzucker</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Matcha-Erdbeere</span><span class="menu-item-price">8.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Matcha-Erdbeere</span><span class="menu-item-price">8,50</span></div>
                     <p class="menu-item-desc">Matchacreme, Erdbeeren, Erdbeersauce, Puderzucker</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Mellifluus Special</span><span class="menu-item-price">9.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Mellifluus Special</span><span class="menu-item-price">9,50</span></div>
                     <p class="menu-item-desc">Hausgemachte Honigcreme, Honig, Walnüsse, Eis nach Wahl</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Biscoff-Lotus</span><span class="menu-item-price">7.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Biscoff-Lotus</span><span class="menu-item-price">7,90</span></div>
                     <p class="menu-item-desc">Lotus Biscoff Sauce, Lotus Kekse, Sahne</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Nutella</span><span class="menu-item-price">7.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Nutella</span><span class="menu-item-price">7,90</span></div>
                     <p class="menu-item-desc">Nutella, Banane, Haselnüsse, Sahne</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Blaubeer-Zitronenzeste</span><span class="menu-item-price">8.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Blaubeer-Zitronenzeste</span><span class="menu-item-price">8,50</span></div>
                     <p class="menu-item-desc">Blaubeeren, Vanillesauce, Bio-Zitronenschale</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Kraftpaket <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">9.00</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Kraftpaket <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">9,00</span></div>
                     <p class="menu-item-desc">Erdnussmus, Bananen, Blaubeeren, Hanfsamen, Puderzucker</p>
                   </li>
                 </ul>
@@ -358,11 +407,11 @@
                 <h3 class="menu-group-title">Griess-Helva</h3>
                 <ul class="menu-list">
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Tahin-Helva</span><span class="menu-item-price">5.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Tahin-Helva</span><span class="menu-item-price">5,50</span></div>
                     <p class="menu-item-desc">Helva mit Sesampaste und Kugel Vanilleeis</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Lotus-Helva</span><span class="menu-item-price">6.00</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Lotus-Helva</span><span class="menu-item-price">6,00</span></div>
                     <p class="menu-item-desc">Helva mit Lotus Sauce und Kugel Vanilleeis</p>
                   </li>
                 </ul>
@@ -373,23 +422,23 @@
                 <h3 class="menu-group-title">Bowls</h3>
                 <ul class="menu-list">
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Joghurt Chia Bowl</span><span class="menu-item-price">10.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Joghurt Chia Bowl</span><span class="menu-item-price">10,90</span></div>
                     <p class="menu-item-desc">Griechischer Joghurt, Chia Pudding, Granola, Marmelade, Blaubeeren, Erdnussmus, Ahornsirup</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Buchweizen Porridge <span class="menu-badge-gf" aria-label="glutenfrei"><span class="menu-badge-gf-free">Free</span><span class="menu-badge-gf-word">Gluten</span></span></span><span class="menu-item-price">12.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Buchweizen Porridge <span class="menu-badge-gf" aria-label="glutenfrei"><span class="menu-badge-gf-free">Free</span><span class="menu-badge-gf-word">Gluten</span></span></span><span class="menu-item-price">12,50</span></div>
                     <p class="menu-item-desc">Karamellisierte Banane, Schokolade, Erdnussmus</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Booster Porridge <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">11.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Booster Porridge <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">11,90</span></div>
                     <p class="menu-item-desc">Haferflocken, pflanzliche Milch, Banane, Beeren, Erdnussmus, Walnüsse, Hanfsamen, Ahornsirup</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Turkish Eggs <span class="menu-item-note">(Çılbır)</span></span><span class="menu-item-price">13.90</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Turkish Eggs <span class="menu-item-note">(Çılbır)</span></span><span class="menu-item-price">13,90</span></div>
                     <p class="menu-item-desc">Cremig gekochte Eier, Joghurt, frischer Dill &amp; Minze, warme Chili-Butter, Weichkäse, Sauerteigbrot</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Açaí Protein Bowl <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">13.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Açaí Protein Bowl <span class="menu-tag-vegan">Vegan</span></span><span class="menu-item-price">13,50</span></div>
                     <p class="menu-item-desc">Açaí-Püree mit Beeren &amp; Banane, Erdnussmus, Hanfsamen, Granola</p>
                     <p class="menu-item-note-line">100% natürliches Pflanzeneiweiß</p>
                   </li>
@@ -399,16 +448,16 @@
                 <h3 class="menu-group-title">Eis <span class="menu-group-subtitle">Regional</span></h3>
                 <ul class="menu-list">
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Kugel Eis</span><span class="menu-item-price">2.10</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Kugel Eis</span><span class="menu-item-price">2,10</span></div>
                     <p class="menu-item-desc">Verschiedene Eissorten vorne an der Eistheke</p>
                   </li>
                   <li class="menu-item">
-                    <div class="menu-item-head"><span class="menu-item-name">Beeren Becher</span><span class="menu-item-price">8.50</span></div>
+                    <div class="menu-item-head"><span class="menu-item-name">Beeren Becher</span><span class="menu-item-price">8,50</span></div>
                     <p class="menu-item-desc">3 Kugeln Eis, Beeren, Sahne, Erdbeersauce</p>
                     <ul class="menu-addons">
-                      <li><span>+ Hanfsamen</span><span>1.50</span></li>
-                      <li><span>+ Zuckerstreusel</span><span>0.80</span></li>
-                      <li><span>+ Schokostreusel</span><span>0.80</span></li>
+                      <li><span>+ Hanfsamen</span><span>1,50</span></li>
+                      <li><span>+ Zuckerstreusel</span><span>0,80</span></li>
+                      <li><span>+ Schokostreusel</span><span>0,80</span></li>
                     </ul>
                   </li>
                 </ul>
@@ -522,12 +571,13 @@
     </div>
   </div>
 </section>
+</main>
 
 <footer class="site-footer">
   <div class="container">
     <div class="footer-top">
       <div class="footer-brand">
-        <img src="assets/images/logo/mellifluus-logo.jpg" alt="Mellifluus Logo">
+        <img src="assets/images/logo/mellifluus-logo-320.webp" alt="" width="48" height="48">
         <span>Mellifluus</span>
       </div>
       <div class="footer-info">
