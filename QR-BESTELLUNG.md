@@ -37,7 +37,7 @@ Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12; ändern, dann `npm run
    Wer den Link kennt, kann Bestellungen abhaken und das Bestellen pausieren, also nicht weitergeben.
    Ist er doch bekannt geworden: `STAFF_KEY` ändern, neu deployen, neue Links öffnen.
 3. **Zahlung**, eines davon:
-   - `STRIPE_SECRET_KEY` = `sk_test_…` (Stripe-Testmodus, Karte 4242 4242 4242 4242), dazu in Stripe einen Webhook auf
+   - `STRIPE_SECRET_KEY` = `sk_test_…` (Stripe-Testmodus, Karte 4242 4242 4242 4242; nur für Preview, auf der echten Seite wirkungslos), dazu in Stripe einen Webhook auf
      `https://<Adresse>/api/stripe-webhook` mit `checkout.session.completed` und `checkout.session.async_payment_succeeded`
      anlegen und dessen Geheimnis als `STRIPE_WEBHOOK_SECRET` eintragen.
    - `ORDER_TEST_PAYMENT=1` (wirkt nur in der Vorschau, nie auf der echten Seite): Bestellen ohne Abbuchung, deutlich als Testmodus markiert.

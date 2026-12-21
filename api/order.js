@@ -21,7 +21,8 @@ async function confirm(id) {
 export async function GET(request) {
   const query = new URL(request.url).searchParams;
   const table = query.get('table');
-  const ids = (query.get('ids') || '').split(',').filter((id) => ID_RE.test(id)).slice(-20);
+  // Set: eine doppelt genannte ID fragt Stripe nur einmal.
+  const ids = [...new Set((query.get('ids') || '').split(','))].filter((id) => ID_RE.test(id)).slice(-20);
   try {
     const orders = [];
     for (const id of ids) {

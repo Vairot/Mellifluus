@@ -132,6 +132,9 @@ assert.equal((await call(webhook.POST, '/api/stripe-webhook', {body: payload})).
 
 // Stripe (nachgestellt, Antworten wie dokumentiert): erst die bestätigte Zahlung macht daraus eine Bestellung
 process.env.STRIPE_SECRET_KEY = 'sk_test_x';
+process.env.VERCEL_ENV = 'production';
+assert.equal(paymentMode(), null, 'Testschlüssel nie auf der echten Seite');
+delete process.env.VERCEL_ENV;
 const realFetch = globalThis.fetch;
 const sessions = new Map(); // Idempotency-Key -> Session
 let lastForm;
