@@ -10,4 +10,5 @@ studio/.sanity/
 
 # Monatsspecial: generated at build time from Sanity
 /data/monatsspecial.json
+/data/karte/
 /assets/images/specials/

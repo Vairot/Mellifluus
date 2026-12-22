@@ -14,6 +14,17 @@ await build({
   target: ['es2020'],
 }).catch(() => process.exit(1));
 
+// --- 1b. Küchenchef-Seite (chef.html) ----------------------------------------
+await build({
+  entryPoints: ['js/karte/chef-source.js'],
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  outfile: 'js/chef.js',
+  platform: 'browser',
+  target: ['es2020'],
+}).catch(() => process.exit(1));
+
 // --- 2. Pull the Monatsspecial posters from Sanity ---------------------------
 // Runs on every build (locally via `npm run dev`, and on every Vercel deploy).
 // The posters are DOWNLOADED into the site (assets/images/specials/) so they are

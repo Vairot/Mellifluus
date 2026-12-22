@@ -1,0 +1,34 @@
+/* Küchenchef-Seite (chef.html), zusätzlich zu order.css */
+.c-tabs { top: 56px; }
+.c-tabs .o-tab { flex: 1; min-height: 48px; }
+.o-main h2 { font-size: 1.25rem; margin: 28px 0 4px; color: var(--green-dark); }
+.c-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.c-card { display: grid; grid-template-columns: 96px 1fr; gap: 4px 12px; align-items: center; padding: 10px; margin-bottom: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.c-card-on { background: #fff; border: 2px solid var(--ok); }
+.c-card img { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; }
+.c-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.c-card-text span { color: var(--text-muted); font-size: .92rem; }
+.c-card-text strong { font-size: 1.1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.c-card-text .c-missing { color: var(--closed); font-weight: 700; }
+.c-card-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.c-card-actions .o-btn { flex: 1 1 140px; min-height: 48px; padding: 6px 12px; }
+.c-card-actions .o-link { min-height: 48px; }
+.c-input { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid #cdbf9f; border-radius: 10px; background: #fff; font: inherit; font-weight: 400; }
+.c-photo-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.c-photo-buttons .o-btn { flex: 1; position: relative; }
+.c-file { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.c-photo-buttons label:focus-within { outline: 3px solid var(--gold); }
+#photoBox canvas, .c-saved-photo { display: block; width: 100%; max-width: 420px; max-height: 60vh; object-fit: contain; margin: 0 auto; border-radius: 12px; background: var(--line); }
+.c-movable { touch-action: none; cursor: grab; }
+.c-range { display: grid; grid-template-columns: 5em 1fr; align-items: center; min-height: 44px; font-weight: 700; }
+.c-range input { width: 100%; accent-color: var(--green); }
+.c-photo .o-check input { width: 22px; height: 22px; flex: none; accent-color: var(--green); }
+.c-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.c-dates input { min-width: 0; }
+.c-allergens { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); column-gap: 12px; }
+.c-form-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; background: var(--card); }
+.c-form-foot .o-btn { flex: 1 1 100px; min-height: 52px; padding: 6px 14px; line-height: 1.2; }
+.c-form-foot .o-link { flex: 0 1 130px; min-height: 48px; line-height: 1.2; }
+.c-delete { display: block; margin: 12px auto 0; color: var(--closed); }
+.c-remind { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 12px 14px; border: 2px solid var(--gold); border-radius: 14px; background: #fff3d1; color: #5c4306; }
+.c-card-actions { flex-wrap: wrap; }
