@@ -739,7 +739,7 @@ app.addEventListener('click', (e) => {
   if (t.hasAttribute('data-new-name')) go('name');
   if (t.dataset.name) chooseName(t.dataset.name);
   if (t.hasAttribute('data-call')) ringService(t);
-  if (t.dataset.cat) { activeCat = t.dataset.cat; draw(); }
+  if (t.dataset.cat) showCategory(t.dataset.cat);
   if (t.dataset.item) openItem(t.dataset.item);
   if (t.dataset.cartQty) changeCartQty(Number(t.dataset.cartQty), Number(t.dataset.delta));
   if (t.dataset.remove) changeCartQty(Number(t.dataset.remove), -MAX_QTY);
@@ -747,6 +747,18 @@ app.addEventListener('click', (e) => {
   if (t.dataset.showOrder) showOrder(t.dataset.showOrder);
   if (t.dataset.receipt) openReceipt(t.dataset.receipt);
 });
+
+// Neue Liste von oben zeigen, falls schon nach unten gescrollt wurde; die Kategorienleiste bleibt, wo sie war.
+function showCategory(id) {
+  const left = app.querySelector('.o-tabs').scrollLeft;
+  activeCat = id;
+  draw();
+  const tabs = app.querySelector('.o-tabs');
+  tabs.scrollLeft = left;
+  tabs.querySelector('.active').scrollIntoView({inline: 'nearest', block: 'nearest'}); // auch halb verdeckte ganz zeigen
+  const gap = app.querySelector('.o-group').getBoundingClientRect().top - tabs.getBoundingClientRect().bottom;
+  if (gap < 0) scrollBy({top: gap, behavior: 'instant'});
+}
 
 function chooseName(name) {
   guest = name;
