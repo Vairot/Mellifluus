@@ -23,6 +23,15 @@ async function renderGrid() {
 }
 renderGrid();
 
+// Nur im lokalen Test: Knöpfe öffnen jeden Bildschirm gleich freigeschaltet. Den Schlüssel kennt nur der
+// Testserver (scripts/dev-api.mjs); auf der echten Seite gibt es /testen/ nicht und der Chef-Knopf bleibt versteckt.
+if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+  document.querySelectorAll('a[href^="station.html?s="]').forEach((a) => { a.href = `/testen/${a.href.split('s=')[1]}`; });
+  const chef = document.getElementById('chefTest');
+  chef.href = '/testen/chef';
+  chef.hidden = false;
+}
+
 // Die QR-Codes zeigen auf die Adresse, unter der diese Seite gerade offen ist.
 if (location.hostname !== 'www.mellifluus.de') {
   const note = document.getElementById('originNote');

@@ -157,8 +157,8 @@ function openForm(item) {
     </fieldset>
     <p class="o-error" id="formError" role="alert"></p>
     <div class="c-form-foot">
-      ${kind === 'dessert' && off ? `<button type="submit" class="o-btn o-btn-primary" value="show">Speichern und heute anbieten</button>
-      <button type="submit" class="o-btn" value="">Nur speichern</button>` : `<button type="submit" class="o-btn o-btn-primary" value="${off ? '' : 'show'}">Speichern</button>`}
+      ${kind === 'dessert' && off ? `<button type="submit" class="o-btn o-btn-primary" value="show">Auf die Karte setzen</button>
+      <button type="submit" class="o-link" value="">Nur speichern, nicht zeigen</button>` : `<button type="submit" class="o-btn o-btn-primary" value="${off ? '' : 'show'}">Speichern</button>`}
     </div>
     ${item ? '<button type="button" class="o-link c-delete" data-delete>Für immer löschen</button>' : ''}`;
   if (!sheet.open) sheet.showModal();

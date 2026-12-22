@@ -42,12 +42,15 @@ const itemList = (lines) => `<ul class="s-items">${lines.map((l) => `
 
 const tableTitle = (o) => (o.table ? `Tisch ${esc(o.table)}` : `Nr. ${o.number}`);
 const guestName = (o) => (o.name ? `<span class="s-guest">${esc(o.name)}</span>` : '');
+// Tisch schon freigegeben, aber noch nicht serviert oder bezahlt.
+const previous = (o) => (o.previous ? '<span class="s-prev">vorherige Gäste</span>' : '');
 
-function showSummary(open, calls = 0) {
+function showSummary(open, calls = 0, free) {
   const el = document.getElementById('summary');
   const text = (open.length
     ? `${open.length} offen · älteste ${minutesSince(Math.min(...open.map((o) => o.paidAt)))} min`
-    : '0 offen') + (calls ? ` · ${calls} ${calls === 1 ? 'Ruf' : 'Rufe'}` : '');
+    : '0 offen') + (calls ? ` · ${calls} ${calls === 1 ? 'Ruf' : 'Rufe'}` : '')
+    + (free === undefined ? '' : ` · ${free} ${free === 1 ? 'Tisch' : 'Tische'} frei`);
   if (el.textContent !== text) el.textContent = text; // sonst liest der Screenreader alle 4 s dasselbe vor
 }
 
@@ -78,6 +81,7 @@ function ticket(o, done) {
         <span class="s-table">${tableTitle(o)}</span>
         <span class="s-meta">Nr. ${o.number} · ${done ? `seit ${minutesSince(o.times[`${station}-fertig`] || o.paidAt)} min fertig` : `${mins} min`}</span>
         ${guestName(o)}
+        ${previous(o)}
       </header>
       ${itemList(o.lines.filter((l) => l.station === station))}
       ${other}
@@ -128,6 +132,7 @@ function serviceTicket(o) {
         <span class="s-table">${tableTitle(o)}</span>
         <span class="s-meta">Nr. ${o.number} · ${ready.length ? `bereit seit ${waiting} min` : `${waiting} min`}</span>
         ${guestName(o)}
+        ${previous(o)}
       </header>
       ${parts}
       ${button}
@@ -150,8 +155,8 @@ function callTicket(c) {
 function byGuest(orders) {
   const groups = new Map();
   for (const o of orders) {
-    const key = JSON.stringify([o.table, o.name.toLocaleLowerCase('de'), o.payment.paidAt]);
-    const g = groups.get(key) || groups.set(key, {table: o.table, name: o.name, at: o.payment.paidAt, ids: [], numbers: [], lines: [], total: 0}).get(key);
+    const key = JSON.stringify([o.table, o.name.toLocaleLowerCase('de'), o.payment.paidAt, o.previous]);
+    const g = groups.get(key) || groups.set(key, {table: o.table, name: o.name, previous: o.previous, at: o.payment.paidAt, ids: [], numbers: [], lines: [], total: 0}).get(key);
     g.lines.push(...o.lines);
     g.ids.push(o.id);
     g.numbers.push(o.number);
@@ -170,7 +175,7 @@ function cashSection() {
       <header><span class="s-table">Tisch ${esc(t)}</span><span class="s-meta">offen ${euro(guests.reduce((s, g) => s + g.total, 0))}</span></header>
       ${guests.map((g) => `
       <div class="s-cash-row">
-        <span class="s-cash-who"><strong>${esc(g.name)}</strong> <small>Nr. ${g.numbers.join(', ')}</small></span>
+        <span class="s-cash-who"><strong>${esc(g.name)}</strong> <small>Nr. ${g.numbers.join(', ')}</small> ${previous(g)}</span>
         ${itemList(g.lines)}
         <strong>${euro(g.total)}</strong>
         <button type="button" class="s-btn s-btn-done" data-pay="${g.ids.join(',')}" aria-label="${esc(g.name)}, Tisch ${esc(t)}: ${euro(g.total)} bezahlt">${PAY_TEXT.paid}</button>
@@ -183,7 +188,27 @@ function cashSection() {
 function cashUndo() {
   const done = byGuest(state.orders.filter((o) => o.payment.method === 'cash' && Date.now() - o.payment.paidAt < UNDO_MIN * 60000))
     .sort((a, b) => b.at - a.at).slice(0, 5);
-  return done.length ? `<h2 class="s-done-title">${PAY_TEXT.staffDone}</h2>${done.map((g) => `<div class="s-undo"><span>Tisch ${esc(g.table)} · ${esc(g.name)} · ${euro(g.total)}</span><button type="button" class="s-btn" data-unpay="${g.ids.join(',')}" data-t="${g.at}">Zurücknehmen</button></div>`).join('')}` : '';
+  return done.length ? `<h2 class="s-done-title">${PAY_TEXT.staffDone}</h2>${done.map((g) => `<div class="s-undo"><span>Tisch ${esc(g.table)} · ${esc(g.name)} · ${euro(g.total)} ${previous(g)}</span><button type="button" class="s-btn" data-unpay="${g.ids.join(',')}" data-t="${g.at}">Zurücknehmen</button></div>`).join('')}` : '';
+}
+
+function tableTile({table, occupied, visit, undo}) {
+  const button = (attr, text, cls = '') => `<button type="button" class="s-btn${cls}" data-${attr}="${esc(table)}" data-t="${visit}" aria-label="Tisch ${esc(table)}: ${text}">${text}</button>`;
+  return `
+    <li class="s-tile${occupied ? ' s-tile-busy' : ''}">
+      <span class="s-table">Tisch ${esc(table)}</span>
+      <span class="s-meta">${occupied ? 'besetzt' : 'frei'}</span>
+      ${occupied ? button('free', 'Tisch frei', ' s-btn-go') : button('occupy', 'Besetzen')}
+      ${undo ? button('unfree', 'Zurücknehmen') : ''}
+    </li>`;
+}
+
+// Nachfrage, falls am Tisch noch Geld oder Essen offen ist.
+function confirmFree(table) {
+  const orders = state.orders.filter((o) => o.table === table && !o.previous);
+  const due = orders.filter((o) => o.payment.unpaid).reduce((s, o) => s + o.total, 0);
+  const items = orders.flatMap((o) => o.lines.filter((l) => !o.stationServed[l.station])).reduce((s, l) => s + l.qty, 0);
+  const open = [due && `${euro(due)} bar noch nicht kassiert`, items && `${items} Artikel noch nicht serviert`].filter(Boolean);
+  return !open.length || confirm(`Tisch ${table}: ${open.join(', ')}.\nTrotzdem freigeben? Offenes bleibt als „vorherige Gäste“ in der Liste.`);
 }
 
 function renderService() {
@@ -194,15 +219,18 @@ function renderService() {
   const lastParts = (o) => Object.keys(o.stationServed).filter((s) => servedAt(o) - o.times[`${s}-served`] < SAME_TAP_MS);
   const undo = state.orders.filter((o) => Object.keys(o.stationServed).length && Date.now() - servedAt(o) < UNDO_MIN * 60000)
     .sort((a, b) => servedAt(b) - servedAt(a)).slice(0, 5);
-  showSummary(open, state.calls.length);
+  const tables = state.tables || []; // noch nicht neu gestarteter Server: ohne Tische statt leerem Bildschirm
+  const free = tables.filter((x) => !x.occupied).length;
+  showSummary(open, state.calls.length, tables.length ? free : undefined);
   setHtml(board, `
     ${state.calls.length ? `<h2 class="s-done-title s-call-title">Service gerufen</h2><section class="s-open s-calls">${state.calls.map(callTicket).join('')}</section>` : ''}
     <section class="s-open" aria-label="Jetzt bringen">
       ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
     </section>
+    ${tables.length ? `<h2 class="s-done-title">Tische · ${free} von ${tables.length} frei</h2><ul class="s-tables">${tables.map(tableTile).join('')}</ul>` : ''}
     ${cashSection()}
     ${cooking.length ? `<h2 class="s-done-title">In Zubereitung</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
-    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)}${o.name ? ` · ${esc(o.name)}` : ''} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}
+    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)}${o.name ? ` · ${esc(o.name)}` : ''} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')} ${previous(o)}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}
     ${cashUndo()}`);
   return ready.length + state.calls.length;
 }
@@ -326,12 +354,15 @@ if (!station && !isService) {
   store.refresh();
 
   board.addEventListener('click', async (e) => {
-    const button = e.target.closest('button[data-set], button[data-served], button[data-unserve], button[data-call-done], button[data-pay], button[data-unpay]');
+    const button = e.target.closest('button[data-set], button[data-served], button[data-unserve], button[data-call-done], button[data-pay], button[data-unpay], button[data-free], button[data-occupy], button[data-unfree]');
     if (!button || Date.now() < lockUntil) return;
+    if (button.dataset.free && !confirmFree(button.dataset.free)) return;
     lockUntil = Date.now() + TAP_LOCK_MS;
     button.disabled = true;
-    const {set, id, served, unserve, parts, callDone, t, pay, unpay} = button.dataset;
-    await Promise.all(callDone
+    const {set, id, served, unserve, parts, callDone, t, pay, unpay, free, occupy, unfree} = button.dataset;
+    await Promise.all(free || occupy || unfree
+      ? [send({action: free ? 'free' : occupy ? 'occupy' : 'free-undo', table: free || occupy || unfree, t: Number(t)})]
+      : callDone
       ? [send({action: 'call-done', table: callDone, t: Number(t)})]
       : pay || unpay
       ? [send({action: 'paid', ids: (pay || unpay).split(','), paid: Boolean(pay), at: Number(t)})]

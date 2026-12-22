@@ -163,6 +163,66 @@ Date.now = () => t0() + 32 * 60000;
 assert.ok(!(await view()).some((o) => o.id === cem.id));
 Date.now = t0;
 
+// Tische: erste Bestellung besetzt, „Tisch frei“ beendet den Besuch, Offenes bleibt als „vorherige Gäste“
+const staffView = () => call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'});
+const tableNo = async (n) => (await staffView()).tables.find((x) => x.table === n);
+const visit = async (n) => (await call(guest.GET, `/api/order?table=${n}`)).visit.id;
+const free = async (n) => act({action: 'free', table: n, t: await visit(n)});
+assert.equal((await staffView()).tables.length, 12);
+assert.deepEqual([(await tableNo('2')).occupied, await visit('2')], [false, 0]);
+const unpaid = (await buy('table00000000001', {table: '2', name: 'Alt', method: 'cash', visit: 0})).order;
+const paid = (await buy('table00000000002', {table: '2', name: 'Weg', visit: 0})).order;
+for (const station of ['bar', 'kitchen']) {
+  await act({action: 'station', id: paid.id, station, status: 'fertig'});
+  await act({action: 'served', id: paid.id, station, served: true});
+}
+assert.equal((await tableNo('2')).occupied, true);
+assert.equal((await call(staff.POST, '/api/staff', {body: {action: 'free', table: '2', t: 0}, key: 'falsch'})).status, 401);
+assert.equal((await act({action: 'free', table: '99', t: 0})).status, 400);
+await call(guest.POST, '/api/order', {body: {table: '2', call: true, visit: 0}});
+const callsBefore = (await staffView()).calls;
+await free('2');
+const ended = await visit('2');
+assert.ok(ended > 0);
+await act({action: 'free', table: '2', t: 0});
+assert.equal(await visit('2'), ended, 'veralteter Bildschirm ändert nichts');
+let v = await staffView();
+assert.deepEqual([(await tableNo('2')).occupied, (await tableNo('2')).undo, v.calls.some((c) => c.table === '2')], [false, true, false]);
+assert.equal(v.orders.find((o) => o.id === unpaid.id).previous, true);
+assert.ok(!v.orders.some((o) => o.id === paid.id), 'erledigt: nicht mehr zu sehen');
+for (const body of [{table: '2', key: 'table00000000003', name: 'Alt', method: 'cash', cart: [{id: drink, qty: 1}], visit: 0}, {table: '2', call: true, visit: 0}]) {
+  const stale = await call(guest.POST, '/api/order', {body});
+  assert.equal(stale.status, 409);
+  assert.match(stale.error, /abgeschlossen/);
+}
+assert.equal((await buy('table00000000001', {table: '2', visit: 0})).order.number, unpaid.number, 'Wiederholung nach dem Freigeben findet die Bestellung');
+
+// Zurücknehmen: nur mit Schlüssel, stellt Ruf und Besuch her, Wiederholen ändert nichts
+await act({action: 'free-undo', table: '2', t: ended});
+await act({action: 'free-undo', table: '2', t: ended});
+v = await staffView();
+assert.deepEqual([await visit('2'), v.calls.length, (await tableNo('2')).occupied], [0, callsBefore.length, true]);
+assert.ok(v.orders.some((o) => o.id === paid.id) && !v.orders.find((o) => o.id === unpaid.id).previous);
+
+// Neue Gäste: kein Zurücknehmen mehr
+await free('2');
+const second = await visit('2');
+assert.equal((await buy('table00000000004', {table: '2', name: 'Alt', method: 'cash', visit: second})).status, 200);
+assert.equal((await act({action: 'free-undo', table: '2', t: second})).status, 409);
+assert.deepEqual((await staffView()).orders.filter((o) => o.table === '2').map((o) => Boolean(o.previous)), [true, false]);
+
+// Von Hand besetzen; später als 15 min lässt sich nichts zurücknehmen
+await act({action: 'occupy', table: '3'});
+assert.equal((await tableNo('3')).occupied, true);
+await free('3');
+assert.equal((await tableNo('3')).occupied, false);
+const third = await visit('3');
+const beforeUndo = Date.now;
+Date.now = () => beforeUndo() + 16 * 60000;
+assert.equal((await tableNo('3')).undo, false);
+assert.equal((await act({action: 'free-undo', table: '3', t: third})).status, 409);
+Date.now = beforeUndo;
+
 // Auf Vercel ohne Datenbank: geschlossen. Live-Schlüssel werden nie benutzt.
 process.env.VERCEL = '1';
 assert.equal(paymentMode(), null);

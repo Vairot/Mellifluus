@@ -27,6 +27,7 @@ const MINE_KEY = 'mellifluus-mine';
 const AWAIT_KEY = 'mellifluus-awaiting'; // Stripe-Bestellung, deren Zahlung noch bestätigt wird
 const KEY_KEY = 'mellifluus-order-key';
 const TABLE_KEY = 'mellifluus-table';
+const VISITS_KEY = 'mellifluus-visits'; // je Tisch der zuletzt gesehene Besuch (ändert sich, wenn der Service ihn freigibt)
 const NAME_KEY = 'mellifluus-name'; // wer in diesem Tab gerade bestellt
 const ORDER_ID = /^\d{4}-\d{2}-\d{2}_[a-z0-9]{16,32}$/; // wie ID_RE auf dem Server
 
@@ -45,8 +46,10 @@ const rescanned = urlTable && urlTable !== sessionStorage.getItem(SCANNED_KEY);
 if (urlTable) sessionStorage.setItem(SCANNED_KEY, urlTable);
 let table = rescanned ? urlTable : (sessionStorage.getItem(TABLE_KEY) || urlTable);
 if (!isTable(table)) table = null;
+const lastTable = sessionStorage.getItem(TABLE_KEY);
 if (table) sessionStorage.setItem(TABLE_KEY, table);
 const badTable = params.has('t') && !isTable(params.get('t'));
+let tableClosed = false; // Hinweis auf dem Namens-Bildschirm
 let chosenCat = null; // vom Gast gewählte Kategorie
 let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen, name}
 // Der Schritt steckt im Verlauf: Zurück-Taste = ein Schritt zurück, Neuladen bleibt stehen.
@@ -70,17 +73,66 @@ function loadJSON(store, key, fallback) {
   try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; }
 }
 const keyOf = (name) => name.toLocaleLowerCase('de');
+
+// Dieser Tab, sonst dieses Handy; undefined = noch nie gesehen.
+function visitOf(t) {
+  return tabVisit(t) ?? loadJSON(localStorage, VISITS_KEY, {})[t];
+}
+// Nur was dieser Tab selbst gesehen hat, darf Eingaben als veraltet werten.
+function tabVisit(t) {
+  return loadJSON(sessionStorage, VISITS_KEY, {})[t];
+}
+function setVisit(t, id) {
+  for (const s of [sessionStorage, localStorage]) s.setItem(VISITS_KEY, JSON.stringify({...loadJSON(s, VISITS_KEY, {}), [t]: id}));
+}
+// Von den Gästen, die jetzt am Tisch sind (Server-Zeit gegen Server-Zeit).
+const current = (o) => !(o.createdAt <= visitOf(o.table));
+// Wer den Tisch wechselt, nimmt seinen Warenkorb mit.
+function carryCart(t) {
+  const cart = carts[keyOf(guest)];
+  if (!cart || cart.table === t) return;
+  Object.assign(cart, {table: t, visit: undefined});
+  sessionStorage.setItem(CARTS_KEY, JSON.stringify(carts));
+}
+if (rescanned) { // neuer Scan in diesem Tab
+  if (lastTable && lastTable !== table) setVisit(table, undefined); // umgesetzt, wie in setTable
+  carryCart(table);
+}
+// true = der Tisch wurde freigegeben, seit dieser Tab ihn zuletzt gesehen hat.
+// Nur ein neuerer Besuch beendet etwas: beim Zurücknehmen wird die Nummer wieder kleiner.
+function followVisit({table: t, id}) {
+  const ended = id > tabVisit(t);
+  // Neu geöffnet: nichts zurückzusetzen, nur der Hinweis, falls von diesem Handy heute dort bestellt wurde.
+  if (id > visitOf(t) && loadJSON(localStorage, NAMES_KEY, []).some((n) => n.day === berlinDay() && n.table === t && n.t <= id)) tableClosed = true;
+  setVisit(t, id);
+  for (const [name, cart] of Object.entries(carts)) {
+    if (cart.table !== t) continue;
+    if (cart.visit < id) delete carts[name];
+    else cart.visit = id;
+  }
+  saveCart();
+  return ended;
+}
+function endVisit(id) {
+  guest = '';
+  sessionStorage.removeItem(NAME_KEY);
+  sessionStorage.removeItem(KEY_KEY);
+  if (awaiting?.table === table && awaiting.visit !== id) setAwaiting(null);
+  tableClosed = true;
+  closeSheet();
+  toStart();
+}
 const basket = (name = guest) => (carts[keyOf(name)] ||= {name, rows: [], tip: '0', own: ''});
 const saveCart = () => sessionStorage.setItem(CARTS_KEY, JSON.stringify(carts));
 function knownNames() {
-  const stored = loadJSON(localStorage, NAMES_KEY, []).filter((n) => n.day === berlinDay() && (!table || n.table === table));
+  const stored = loadJSON(localStorage, NAMES_KEY, []).filter((n) => n.day === berlinDay() && (!table || n.table === table) && !(n.t <= visitOf(n.table)));
   const open = Object.values(carts).filter((c) => c.rows.length);
   return [...new Map([...stored, ...open].map((c) => [keyOf(c.name), c.name])).values()];
 }
-function rememberName({name, table: at}) {
+function rememberName({name, table: at, createdAt}) {
   if (!name) return;
   const rest = loadJSON(localStorage, NAMES_KEY, []).filter((n) => n.day === berlinDay() && !(n.table === at && keyOf(n.name) === keyOf(name)));
-  localStorage.setItem(NAMES_KEY, JSON.stringify([...rest, {day: berlinDay(), table: at, name}]));
+  localStorage.setItem(NAMES_KEY, JSON.stringify([...rest, {day: berlinDay(), table: at, name, t: createdAt}]));
 }
 const saveMine = () => {
   // Andere Tabs desselben Browsers können inzwischen Bestellungen ergänzt haben: nicht überschreiben.
@@ -115,9 +167,10 @@ function enter(next) {
 const heading = (text) => `<h1 tabindex="-1">${text}</h1>`;
 const backHtml = () => (depth ? '<button type="button" class="o-link o-back" data-back>‹ Zurück</button>' : '');
 const closedHtml = () => (closed() ? `<p class="o-error">${closed()}</p>` : '');
+const tableClosedHtml = () => (tableClosed ? '<p class="o-called" role="status">Der Tisch wurde abgeschlossen.</p>' : '');
 
 function nameHtml() {
-  return `${backHtml()}${closedHtml()}
+  return `${backHtml()}${tableClosedHtml()}${closedHtml()}
     <form class="o-screen" data-form="name">
       <p class="o-claim">Specialty Coffee · 100% Halal</p>
       ${heading('Wie heißen Sie?')}
@@ -134,7 +187,7 @@ function startHtml() {
     const count = (carts[keyOf(n)]?.rows || []).reduce((s, r) => s + r.qty, 0);
     return `<button type="button" class="o-btn o-btn-block o-btn-big" data-name="${esc(n)}">${esc(n)}${count ? ` <small>· ${count} im Warenkorb</small>` : ''}</button>`;
   }).join('');
-  return `${closedHtml()}
+  return `${tableClosedHtml()}${closedHtml()}
     <div class="o-screen">
       ${heading('Wer bestellt?')}
       ${buttons}
@@ -187,10 +240,12 @@ function todayHtml(soldOut) {
 
 function menuHtml() {
   const soldOut = new Set(state.soldOut);
-  const current = activeCat();
+  // Kommt „Heute“ erst dazu, während der Gast liest, bleibt er in seiner Kategorie.
+  if (state.loaded) chosenCat = activeCat();
+  const cat = activeCat();
   const tabs = categories().map((c) => `
-    <button type="button" class="o-tab${c.id === current ? ' active' : ''}" data-cat="${c.id}" aria-pressed="${c.id === current}">${esc(c.name)}</button>`).join('');
-  const groups = current === 'heute' ? todayHtml(soldOut) : GROUPS.filter((g) => g.category === current).map((g) => {
+    <button type="button" class="o-tab${c.id === cat ? ' active' : ''}" data-cat="${c.id}" aria-pressed="${c.id === cat}">${esc(c.name)}</button>`).join('');
+  const groups = cat === 'heute' ? todayHtml(soldOut) : GROUPS.filter((g) => g.category === cat).map((g) => {
     const items = ITEMS.filter((i) => i.group === g.id).map((i) => itemHtml(i, soldOut.has(i.id))).join('');
     return `<section class="o-group"><h2>${esc(g.name)}${g.subtitle ? ` <small>${esc(g.subtitle)}</small>` : ''}</h2><ul>${items}</ul></section>`;
   }).join('');
@@ -218,10 +273,11 @@ async function ringService(button) {
   if (!table) { openTablePicker(false, true); return; }
   if (button) button.disabled = true;
   try {
-    await callService(table);
+    await callService(table, visitOf(table));
     await store.refresh();
   } catch (err) {
     toast(err.message);
+    store.refresh(); // z. B. Tisch inzwischen abgeschlossen
   }
   if (button) button.disabled = false;
 }
@@ -229,8 +285,8 @@ async function ringService(button) {
 function myOrdersHtml() {
   // Serviert, aber noch nicht bezahlt, bleibt oben stehen.
   const isOpen = (o) => !o.served || o.payment.unpaid;
-  const orders = state.orders.filter((o) => mine.includes(o.id) && isOpen(o));
-  const served = state.orders.filter((o) => mine.includes(o.id) && !isOpen(o)).slice(-5).reverse();
+  const orders = state.orders.filter((o) => mine.includes(o.id) && current(o) && isOpen(o));
+  const served = state.orders.filter((o) => mine.includes(o.id) && current(o) && !isOpen(o)).slice(-5).reverse();
   const receipts = served.length ? `<p class="o-receipts">Belege: ${served.map((o) => `<button type="button" class="o-link" data-receipt="${o.id}">Nr. ${o.number}</button>`).join('')}</p>` : '';
   if (!orders.length) return receipts ? `<section class="o-mine">${receipts}</section>` : '';
   const rows = orders.slice().reverse().map((o) => `
@@ -328,6 +384,7 @@ function addToCart({item, sel, qty, note}) {
   if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
   else cart.push({id: item.id, qty, sel, note});
   const inCart = (existing || cart[cart.length - 1]).qty;
+  if (basket().table !== table) Object.assign(basket(), {table, visit: tabVisit(table)});
   saveCart();
   renderCartBar();
   toast(inCart === qty ? `${qty}× ${item.name} im Warenkorb` : `${item.name}: jetzt ${inCart}× im Warenkorb${inCart === MAX_QTY ? ' (Maximum)' : ''}`);
@@ -545,6 +602,8 @@ async function pay(method, btn) {
   if (!rows.length || !priced) { back(); return; }
   if (tip === null) { invalid(app.querySelector('input[name=tipAmount]'), TIP_ERROR); return; }
   const at = table;
+  carryCart(at);
+  const visit = basket().visit ?? visitOf(at);
   const label = btn.innerHTML;
   const buttons = app.querySelectorAll('[data-pay]');
   buttons.forEach((b) => { b.disabled = true; });
@@ -565,11 +624,12 @@ async function pay(method, btn) {
     }
     const key = orderKey(rows, name, method, tip);
     // ID schon vor dem Senden merken: geht die Antwort verloren, findet die Abfrage die Bestellung trotzdem.
-    setAwaiting(`${berlinDay()}_${key}`, rows, name);
+    const from = {table: at, visit};
+    setAwaiting(`${berlinDay()}_${key}`, rows, name, from);
     sent = true;
-    const result = await placeOrder({table: at, cart: rows, key, name, method, tip, total: priced.total});
+    const result = await placeOrder({table: at, cart: rows, key, name, method, tip, visit, total: priced.total});
     if (result.url) {
-      setAwaiting(result.id, rows, name);
+      setAwaiting(result.id, rows, name, from);
       location.href = result.url;
       return;
     }
@@ -586,8 +646,8 @@ async function pay(method, btn) {
   }
 }
 
-function setAwaiting(id, rows = [], name = '') {
-  awaiting = id ? {id, rows, name} : null;
+function setAwaiting(id, rows = [], name = '', from = {}) {
+  awaiting = id ? {id, rows, name, ...from} : null;
   if (id) sessionStorage.setItem(AWAIT_KEY, JSON.stringify(awaiting));
   else sessionStorage.removeItem(AWAIT_KEY);
 }
@@ -698,6 +758,10 @@ function openTablePicker(thenPay, thenCall) {
 }
 
 function setTable(t) {
+  if (t !== table) {
+    setVisit(t, undefined); // neu hingesetzt: was früher an diesem Tisch war, meldet nichts
+    carryCart(t);
+  }
   table = t;
   sessionStorage.setItem(TABLE_KEY, t);
   updateLabel();
@@ -706,7 +770,7 @@ function setTable(t) {
 // Meldet einmal pro Bestellung, wenn alles fertig ist: Vibration (Android) + kurzer Ton.
 function announceReady() {
   for (const o of state.orders) {
-    if (!mine.includes(o.id) || announced.has(o.id) || !isReady(o)) continue;
+    if (!mine.includes(o.id) || !current(o) || announced.has(o.id) || !isReady(o)) continue;
     announced.add(o.id);
     navigator.vibrate?.([200, 100, 200]);
     try {
@@ -718,7 +782,7 @@ function announceReady() {
       osc.stop(ctx.currentTime + 0.2);
     } catch { /* Ton ist ohne vorheriges Tippen evtl. blockiert */ }
     toast(`Nr. ${o.number} ist fertig und kommt gleich an Ihren Tisch.`);
-    if (step === 'start' && !sheet.open && !app.querySelector('input[name=guest]')?.value && mine.filter((id) => state.orders.some((x) => x.id === id && !x.served)).length === 1) showOrder(o.id); // nur wenn der Gast nichts anderes tut
+    if (step === 'start' && !sheet.open && !app.querySelector('input[name=guest]')?.value && mine.filter((id) => state.orders.some((x) => x.id === id && current(x) && !x.served)).length === 1) showOrder(o.id); // nur wenn der Gast nichts anderes tut
   }
 }
 
@@ -825,6 +889,8 @@ function showCategory(id) {
 
 function chooseName(name) {
   guest = name;
+  tableClosed = false;
+  chosenCat = null; // jede Bestellung beginnt bei „Heute“
   sessionStorage.setItem(NAME_KEY, name);
   go('menu');
 }
@@ -887,9 +953,13 @@ function draw(force) {
 }
 
 function onState(s) {
+  const added = state.loaded ? s.today.filter((i) => !state.today.some((x) => x.id === i.id)) : [];
   state = s;
+  if (added.length && step === 'menu') toast(`Neu auf der Karte: ${added.map((i) => i.name).join(', ')}`);
   offlineBadge(s.online);
   document.querySelector('.o-demo-bar').hidden = s.payment !== 'test';
+  // Nur mit frischer Antwort für genau diesen Tisch; sonst wird nichts vergessen.
+  if (s.online && s.visit?.table === table && !paying && followVisit(s.visit)) { endVisit(s.visit.id); return; }
   const paid = s.orders.find((o) => o.id === awaiting?.id);
   if (paid && !paying) { finishOrder(paid); return; } // während des Bezahlens übernimmt pay()
   // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt oder die Zahlung läuft.

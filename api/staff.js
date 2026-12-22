@@ -1,15 +1,15 @@
 // Vercel Function für die Bildschirme von Küche, Bar und Service. Jede Anfrage braucht den Schlüssel aus dem privaten Link (x-staff-key).
-//   GET  /api/staff                      -> heute Offenes, noch nicht bar Bezahltes, in den letzten 15 min Serviertes/Kassiertes, Service-Rufe, Ausverkauft, pausiert
+//   GET  /api/staff                      -> heute Offenes, noch nicht bar Bezahltes, in den letzten 15 min Serviertes/Kassiertes, Tische, Service-Rufe, Ausverkauft, pausiert
 //   POST /api/staff {action, ...}        -> station {id, station, status} | served {id, station, served}
 //                                           | paid {ids, paid: true} | paid {ids, paid: false, at}
 //                                           | soldout {item, on} | pause {on} | call-done {table, t}
+//                                           | occupy {table} | free {table, t: Besuch} | free-undo {table, t: Besuch}
 
 import {getItem} from '../lib/order/pricing.js';
 import {isTable} from '../lib/order/tables.js';
-import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, setCashPaid, shopState, openCalls, endCall} from '../lib/order/server.js';
+import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, setCashPaid, shopState, openCalls, endCall, tableStates, occupyTable, freeTable, undoFree, UNDO_KEEP_MS} from '../lib/order/server.js';
 
 const STATUS = ['neu', 'in-arbeit', 'fertig'];
-const UNDO_KEEP_MS = 15 * 60000; // so lange braucht der Service „Zurücknehmen“
 
 async function handle(request, run) {
   try {
@@ -22,9 +22,17 @@ async function handle(request, run) {
 
 export const GET = (request) => handle(request, async () => {
   const recent = (t) => Date.now() - t < UNDO_KEEP_MS;
-  const orders = (await dayOrders()).filter((o) => !o.served || o.payment.unpaid || recent(o.times.served)
-    || (o.payment.method === 'cash' && recent(o.payment.paidAt)));
-  return json(200, {orders, calls: await openCalls(), ...(await shopState())});
+  const all = await dayOrders();
+  const calls = await openCalls();
+  const tables = await tableStates(all, calls);
+  const visits = new Map(tables.map((x) => [x.table, x.visit]));
+  // Offenes der vorherigen Gäste bleibt (Essen und Geld dürfen nicht verschwinden); Erledigtes geht mit dem Freigeben.
+  const orders = all.map((o) => (o.createdAt <= visits.get(o.table) ? {...o, previous: true} : o)).filter((o) => {
+    if (!o.served || o.payment.unpaid) return true;
+    const done = Math.max(o.times.served, o.payment.method === 'cash' ? o.payment.paidAt : 0);
+    return recent(done) && !(o.previous && done <= visits.get(o.table));
+  });
+  return json(200, {orders, calls, tables, ...(await shopState())});
 });
 
 export const POST = (request) => handle(request, async () => {
@@ -35,6 +43,11 @@ export const POST = (request) => handle(request, async () => {
   if (action === 'call-done') {
     if (!isTable(table)) return bad();
     await endCall(String(table), t);
+  } else if (action === 'occupy' || action === 'free' || action === 'free-undo') {
+    if (!isTable(table)) return bad();
+    if (action === 'occupy') await occupyTable(String(table));
+    else if (action === 'free') await freeTable(String(table), t);
+    else if (!await undoFree(String(table), t)) return json(409, {error: 'Zurücknehmen geht nicht mehr.'});
   } else if (action === 'paid') {
     // Nur die IDs, die der Bildschirm gezeigt hat: eine inzwischen neue Bestellung bleibt offen.
     if (!Array.isArray(ids) || !ids.length || ids.length > 100 || typeof paid !== 'boolean'

@@ -28,5 +28,5 @@
 .c-allergens { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); column-gap: 12px; }
 .c-form-foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; background: var(--card); }
 .c-form-foot .o-btn { flex: 1 1 100px; min-height: 52px; padding: 6px 14px; line-height: 1.2; }
-.c-form-foot .o-btn-primary { flex-grow: 2; flex-basis: 170px; }
+.c-form-foot .o-link { flex: 0 1 130px; min-height: 48px; line-height: 1.2; }
 .c-delete { display: block; margin: 12px auto 0; color: var(--closed); }

@@ -1,5 +1,6 @@
 // Vercel Function für Gäste.
-//   GET  /api/order?ids=a,b&table=5     -> eigene Bestellungen (mit Status), Ausverkauft, Desserts/Specials von heute, ob bestellt werden kann, offener Service-Ruf
+//   GET  /api/order?ids=a,b&table=5     -> eigene Bestellungen (mit Status), Ausverkauft, Desserts/Specials von heute, ob bestellt werden kann, offener Service-Ruf,
+//                                          Besuch des Tischs (visit; POST schickt ihn mit, ein beendeter wird abgelehnt)
 //   POST /api/order {table, cart, key, name, method: 'cash'|'digital', tip?: Cent, total?: angezeigte Summe}
 //                                        -> {order} (Barzahlung oder Testzahlung) oder {url} (Stripe-Bezahlseite)
 //   POST /api/order {table, call: true} -> {called} (Service an den Tisch rufen)
@@ -9,7 +10,9 @@ import {priceCart, getItem} from '../lib/order/pricing.js';
 import {todayItems} from '../lib/karte/store.js';
 import {isTable} from '../lib/order/tables.js';
 import {cleanName, isTip, toPay, NAME_ERROR, TIP_ERROR, PAY_TEXT} from '../lib/order/pay.js';
-import {ID_RE, KEEP, json, db, today, paymentMode, stripe, acceptOrder, getOrder, shopState, overLimit, clientIp, openCalls, callService} from '../lib/order/server.js';
+import {ID_RE, KEEP, json, db, today, paymentMode, stripe, acceptOrder, getOrder, shopState, overLimit, clientIp, openCalls, callService, visitOf} from '../lib/order/server.js';
+
+const GONE = 'Der Tisch wurde inzwischen abgeschlossen. Bitte beginnen Sie neu.';
 
 // Kam die Zahlung an, aber (noch) kein Webhook? Dann bei Stripe nachfragen.
 async function confirm(id) {
@@ -33,7 +36,8 @@ export async function GET(request) {
       if (order) orders.push(order);
     }
     const called = isTable(table) && (await openCalls()).some((c) => c.table === table) ? table : null;
-    return json(200, {orders, ...(await shopState()), today: await todayItems(), payment: paymentMode(), called});
+    const visit = isTable(table) ? {table, id: await visitOf(table)} : null;
+    return json(200, {orders, ...(await shopState()), today: await todayItems(), payment: paymentMode(), called, visit});
   } catch (err) {
     console.error(err);
     return json(502, {error: 'Gerade nicht erreichbar.'});
@@ -74,10 +78,11 @@ function checkoutForm({order, origin, expires}) {
 }
 
 // Auch bei „Bestellungen pausiert“ möglich (dann erst recht), aber nicht außerhalb der Öffnungszeiten.
-async function call(request, table) {
+async function call(request, table, seen) {
   if (await overLimit(`call:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Rufe. Bitte sprechen Sie uns an der Theke an.'});
   const {closed} = await shopState();
   if (closed) return json(409, {error: closed});
+  if (seen !== undefined && seen !== await visitOf(table)) return json(409, {error: GONE});
   await callService(table);
   return json(200, {called: table});
 }
@@ -93,11 +98,13 @@ export async function POST(request) {
   if (!isCall && !ID_RE.test(id)) return json(400, {error: 'Ungültige Anfrage.'});
   if (!isTable(table)) return json(400, {error: 'Dieser Tisch ist nicht bekannt.'});
   try {
-    if (isCall) return await call(request, String(table));
+    if (isCall) return await call(request, String(table), body.visit);
     const done = await getOrder(id);
     if (done) return json(200, {order: done}); // Wiederholung derselben Bestellung
     // Alle Gäste teilen sich meist die IP des Café-WLANs, deshalb großzügig.
     if (await overLimit(`order:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Bestellungen. Bitte bestellen Sie an der Theke.'});
+    const visit = await visitOf(String(table));
+    if (body.visit !== undefined && body.visit !== visit) return json(409, {error: GONE});
     const shop = await shopState();
     if (shop.closed) return json(409, {error: shop.closed});
     if (shop.paused) return json(409, {error: 'Online-Bestellungen sind gerade pausiert. Bitte bestellen Sie an der Theke.'});
@@ -112,7 +119,7 @@ export async function POST(request) {
     // Der Chef kann Preise jederzeit ändern: nie mehr berechnen, als der Gast gesehen hat.
     if (body.total !== undefined && body.total !== priced.total) return json(409, {error: 'Ein Preis hat sich gerade geändert. Bitte prüfen Sie die Summe.'});
     const stations = Object.fromEntries(priced.lines.map((l) => [l.station, 'neu']));
-    const order = {id, table: String(table), name, createdAt: Date.now(), ...priced, tip, stations};
+    const order = {id, table: String(table), name, createdAt: Math.max(Date.now(), visit + 1), ...priced, tip, stations};
     // Barzahlung geht sofort in Küche und Bar; kassiert wird später am Tisch.
     if (method === 'cash' || mode === 'test') {
       await acceptOrder(order, method === 'cash' ? {method: 'cash', test: true} : {method: 'test', ref: id.slice(-8), test: true});
