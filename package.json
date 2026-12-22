@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.js",
     "dev": "node build.js && node scripts/dev-api.mjs",
-    "test": "node scripts/test-order.mjs && node scripts/test-menu.mjs"
+    "test": "node scripts/test-order.mjs && node scripts/test-menu.mjs && node scripts/test-karte.mjs"
   },
   "keywords": [],
   "author": "",

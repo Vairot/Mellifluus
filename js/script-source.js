@@ -1,4 +1,5 @@
 import { injectSpeedInsights } from '@vercel/speed-insights';
+import { allergenText } from '../lib/karte/item.js';
 
 // Cookie consent: Google Maps and Vercel Analytics/Speed Insights are only
 // loaded once the visitor accepts them via the cookie banner (or clicks the
@@ -88,7 +89,34 @@ const MONATSSPECIAL_CONFIG = {
 const SPECIAL_ONE_PER_VIEW = '(max-width: 639px)';
 const SPECIAL_TWO_PER_VIEW = '(max-width: 1023px)';
 
-const initMonatsspecial = () => {
+// Was der Chef heute auf die Karte gesetzt hat (chef.html). Ist die Funktion nicht erreichbar,
+// zeigt das Monatsspecial den Stand vom letzten Build.
+const photoUrl = (file) => `/api/karte?foto=${file}&w=1100`;
+const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text || '' });
+const price = (cents) => (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const getJson = (url) => fetch(url, { cache: 'no-cache' }).then(res => (res.ok ? res.json() : Promise.reject(new Error('no data'))));
+const loadKarte = () => getJson('/api/karte');
+
+const initTodayDesserts = (karte) => {
+  const box = document.getElementById('todayDesserts');
+  if (!box) return;
+  karte.then(({ items }) => {
+    const desserts = items.filter(i => i.kind === 'dessert');
+    box.querySelector('ul').replaceChildren(...desserts.map(d => {
+      const li = el('li', 'today-card');
+      const img = Object.assign(el('img'), { src: photoUrl(d.photo), alt: '', loading: 'lazy', decoding: 'async' });
+      const head = el('p', 'today-head');
+      head.append(el('strong', '', d.name), el('span', '', price(d.price)));
+      li.append(img, head);
+      if (d.desc) li.append(el('p', 'today-desc', d.desc));
+      li.append(el('p', 'today-allergens', allergenText(d.allergens)));
+      return li;
+    }));
+    box.hidden = desserts.length === 0;
+  }).catch(() => {});
+};
+
+const initMonatsspecial = (karte) => {
   const section = document.getElementById('monatsspecial');
   if (!section) return;
 
@@ -97,10 +125,11 @@ const initMonatsspecial = () => {
   const navLink = document.querySelector('.main-nav a[href="#monatsspecial"]');
   const keepHidden = () => { section.hidden = true; if (navLink) navLink.hidden = true; };
 
-  fetch(MONATSSPECIAL_CONFIG.dataUrl, { cache: 'no-cache' })
-    .then(res => (res.ok ? res.json() : Promise.reject(new Error('no data'))))
+  karte
+    .then(({ day, items }) => ({ day, specials: items.filter(i => i.kind === 'special').map(i => ({ ...i, poster: photoUrl(i.photo) })) }))
+    .catch(() => getJson(MONATSSPECIAL_CONFIG.dataUrl))
     .then(data => {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = data.day || new Date().toISOString().slice(0, 10);
       const specials = (data && Array.isArray(data.specials) ? data.specials : []).filter(s => {
         if (!s || !s.poster) return false;
         if (s.start && s.start > today) return false; // not started yet
@@ -134,6 +163,15 @@ const initMonatsspecial = () => {
         img.loading = i === 0 ? 'eager' : 'lazy';
         img.decoding = 'async';
         li.appendChild(img);
+
+        if (s.name) {
+          img.alt = ''; // Name und Text stehen darunter
+          const head = el('p', 'today-head');
+          head.append(el('strong', '', s.name), el('span', '', s.price ? price(s.price) : ''));
+          li.append(head);
+          if (s.desc) li.append(el('p', 'today-desc', s.desc));
+          li.append(el('p', 'today-allergens', allergenText(s.allergens)));
+        }
 
         const caption = document.createElement('p');
         caption.className = 'special-card-caption';
@@ -253,7 +291,9 @@ const initMonatsspecial = () => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-  initMonatsspecial();
+  const karte = loadKarte();
+  initMonatsspecial(karte);
+  initTodayDesserts(karte);
 
   // Mobile nav toggle (not present on danke.html)
   const navToggle = document.getElementById('navToggle');

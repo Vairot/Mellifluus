@@ -3,7 +3,7 @@
 
 // load() liefert die Daten; every(state) die Pause bis zum nächsten Abholen in ms.
 function watch(load, onState, every) {
-  let state = {orders: [], soldOut: [], paused: false, payment: null, loaded: false, online: true};
+  let state = {orders: [], soldOut: [], today: [], paused: false, payment: null, loaded: false, online: true};
   let timer = null;
   let run = 0;
   async function refresh() {
@@ -53,13 +53,17 @@ export const placeOrder = (body) => post('/api/order', body);
 export const callService = (table) => post('/api/order', {table, call: true});
 export const findOrder = async (id) => (await request(`/api/order?ids=${id}`)).orders[0];
 
-// Schlüssel aus dem privaten Link (station.html?s=kueche#key=…); das Gerät merkt ihn sich.
-const KEY_STORE = 'mellifluus-staff-key';
+// Schlüssel aus dem privaten Link (station.html?s=kueche#key=…, chef.html#key=…); das Gerät merkt ihn sich.
+const KEY_STORE = location.pathname.includes('chef') ? 'mellifluus-chef-key' : 'mellifluus-staff-key';
 const linkKey = new URLSearchParams(location.hash.slice(1)).get('key');
 if (linkKey) localStorage.setItem(KEY_STORE, linkKey);
 const headers = () => ({'x-staff-key': localStorage.getItem(KEY_STORE) || ''});
 export const watchStaff = (onState) => watch(() => request('/api/staff', {headers: headers()}), onState, () => 4000);
 export const staffAction = (body) => post('/api/staff', body, headers());
+export const loadKarte = () => request('/api/karte?alle=1', {headers: headers()});
+export const karteAction = (body) => post('/api/karte', body, headers());
+// Fotos brauchen im Mobilfunk länger als die üblichen 10 Sekunden.
+export const uploadPhoto = async (blob) => (await request('/api/karte?foto=1', {method: 'POST', body: blob, headers: headers(), signal: AbortSignal.timeout?.(60000)})).photo;
 
 // Kleine Anzeige, wenn die Verbindung fehlt.
 export function offlineBadge(online) {

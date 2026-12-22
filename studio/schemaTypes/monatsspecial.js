@@ -1,4 +1,5 @@
 import {defineField, defineType} from 'sanity'
+import {karteFields} from './karteFields'
 
 export default defineType({
   name: 'monatsspecial',
@@ -50,6 +51,8 @@ export default defineType({
       description: 'Kleinere Zahl = weiter vorne im Karussell. Bei gleicher Zahl zählt das Erstelldatum.',
       initialValue: 100,
     }),
+    ...karteFields,
+    defineField({name: 'drink', title: 'Getränk (geht an die Bar, 19 % MwSt.)', type: 'boolean'}),
   ],
   orderings: [
     {

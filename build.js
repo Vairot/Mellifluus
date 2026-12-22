@@ -20,6 +20,7 @@ await build({
     bestellen: 'js/order/guest-source.js',
     station: 'js/order/station-source.js',
     qr: 'js/order/qr-source.js',
+    chef: 'js/karte/chef-source.js',
   },
   bundle: true,
   minify: true,

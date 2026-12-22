@@ -368,3 +368,10 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .o-testcard[hidden] { display: none; }
 .o-remove { grid-column: 1 / -1; justify-self: start; padding: 0 0 2px; min-height: 32px; font-size: .9rem; }
 .s-cash-row .s-items { flex-basis: 100%; font-size: 1.05rem; text-align: left; }
+
+/* ------------------------------------------------------------ Heute: Dessert des Tages, Monatsspecial */
+.o-today .o-item { grid-template-columns: 1fr auto 36px; padding: 0 12px 12px 0; overflow: hidden; background: #fff; border-color: var(--gold); }
+.o-today .o-item img { grid-column: 1 / -1; width: calc(100% + 12px); height: auto; aspect-ratio: 4 / 3; border-radius: 0; }
+.o-today .o-item-text { padding-left: 12px; }
+.o-today .o-item-name { font-family: var(--font-heading); font-size: 1.2rem; }
+.o-sheet-photo { display: block; width: 100%; max-height: 45vh; object-fit: cover; border-radius: 12px; margin-bottom: 10px; }

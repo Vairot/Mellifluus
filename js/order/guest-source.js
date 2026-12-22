@@ -4,11 +4,12 @@
 // Ohne Tisch im Link wählt der Gast ihn vor dem Bezahlen selbst.
 
 import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
-import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
+import {priceCart, getItem, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
 import {watchGuest, placeOrder, findOrder, callService, offlineBadge} from './store.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
 import {PAY_TEXT, NAME_MAX, NAME_ERROR, TIP_ERROR, cleanName, parseTip, toPay} from '../../lib/order/pay.js';
-import {receiptHtml, GUEST_STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay} from './shared.js';
+import {receiptHtml, GUEST_STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay, photoUrl} from './shared.js';
+import {allergenText} from '../../lib/karte/item.js';
 import {DRINK_TEXT} from '../../lib/order/drink-text.js';
 import {PICKS, SWEET_WITH_DRINKS, DRINKS_WITH_FOOD} from '../../lib/order/picks.js';
 
@@ -46,7 +47,7 @@ let table = rescanned ? urlTable : (sessionStorage.getItem(TABLE_KEY) || urlTabl
 if (!isTable(table)) table = null;
 if (table) sessionStorage.setItem(TABLE_KEY, table);
 const badTable = params.has('t') && !isTable(params.get('t'));
-let activeCat = CATEGORIES[0].id;
+let chosenCat = null; // vom Gast gewählte Kategorie
 let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen, name}
 // Der Schritt steckt im Verlauf: Zurück-Taste = ein Schritt zurück, Neuladen bleibt stehen.
 let step = history.state?.step || 'start';
@@ -58,6 +59,10 @@ const TAP_LOCK_MS = 700; // Doppeltipp auf „Weiter“ darf nicht gleich eine Z
 const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlinDay())), awaiting?.id].filter(Boolean))];
 const store = watchGuest(polledIds, () => table, onState);
 let state = store.get();
+const findItem = (id) => getItem(id) || state.today.find((i) => i.id === id);
+// „Heute“ gibt es nur, solange ein Dessert oder Special auf der Karte steht.
+const categories = () => (state.today.length ? [{id: 'heute', name: 'Heute'}, ...CATEGORIES] : CATEGORIES);
+const activeCat = () => (categories().find((c) => c.id === chosenCat) || categories()[0]).id;
 const closed = () => state.closed || (state.loaded && (!state.payment || state.paused)
   ? 'Online-Bestellen ist gerade nicht möglich. Bitte bestellen Sie an der Theke.' : '');
 
@@ -161,19 +166,28 @@ function itemHtml(item, out, img) {
 
 // Nur in der ersten Kategorie, damit die anderen Listen direkt beginnen.
 function picksHtml(soldOut) {
-  if (activeCat !== CATEGORIES[0].id) return '';
+  if (activeCat() !== CATEGORIES[0].id) return '';
   const items = PICKS.filter((p) => !soldOut.has(p.id)).map((p) => {
-    const item = ITEMS.find((i) => i.id === p.id);
+    const item = findItem(p.id);
     return item ? itemHtml(item, false, p.img) : '';
   }).join('');
   return items && `<section class="o-group o-picks"><h2>Unsere Empfehlung</h2><ul>${items}</ul></section>`;
 }
 
+// Desserts des Tages und Monatsspecial mit großem Foto.
+function todayHtml(soldOut) {
+  return [['special', 'Monatsspecial'], ['dessert', 'Dessert des Tages']].map(([kind, title]) => {
+    const items = state.today.filter((i) => i.kind === kind);
+    return items.length ? `<section class="o-group o-today"><h2>${title}</h2><ul>${items.map((i) => itemHtml(i, soldOut.has(i.id), photoUrl(i.photo, 1100))).join('')}</ul></section>` : '';
+  }).join('');
+}
+
 function menuHtml() {
   const soldOut = new Set(state.soldOut);
-  const tabs = CATEGORIES.map((c) => `
-    <button type="button" class="o-tab${c.id === activeCat ? ' active' : ''}" data-cat="${c.id}" aria-pressed="${c.id === activeCat}">${esc(c.name)}</button>`).join('');
-  const groups = GROUPS.filter((g) => g.category === activeCat).map((g) => {
+  const current = activeCat();
+  const tabs = categories().map((c) => `
+    <button type="button" class="o-tab${c.id === current ? ' active' : ''}" data-cat="${c.id}" aria-pressed="${c.id === current}">${esc(c.name)}</button>`).join('');
+  const groups = current === 'heute' ? todayHtml(soldOut) : GROUPS.filter((g) => g.category === current).map((g) => {
     const items = ITEMS.filter((i) => i.group === g.id).map((i) => itemHtml(i, soldOut.has(i.id))).join('');
     return `<section class="o-group"><h2>${esc(g.name)}${g.subtitle ? ` <small>${esc(g.subtitle)}</small>` : ''}</h2><ul>${items}</ul></section>`;
   }).join('');
@@ -240,14 +254,15 @@ function renderCartBar() {
   if (!count) return;
   let total = 0;
   const off = new Set(state.soldOut);
-  try { total = priceCart(cart.filter((r) => !off.has(r.id))).total; } catch { /* veraltete Position, wird im Warenkorb gemeldet */ }
+  try { total = priceCart(cart.filter((r) => findItem(r.id) && !off.has(r.id)), {today: state.today}).total; } catch { /* veraltete Position, wird im Warenkorb gemeldet */ }
   document.getElementById('cartCount').textContent = count;
   document.getElementById('cartTotal').textContent = euro(total);
 }
 
 // ---------------------------------------------------------------- Artikel-Auswahl
+let openedItem = null; // bleibt lesbar, auch wenn der Artikel währenddessen von der Karte geht
 function openItem(id) {
-  const item = ITEMS.find((i) => i.id === id);
+  const item = findItem(id);
   if (!item) return;
   const opts = item.options.map((o) => {
     const inputs = o.choices.map((c, idx) => `
@@ -263,11 +278,12 @@ function openItem(id) {
       <h2 id="sheetTitle">${esc(item.name)}</h2>
       <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
     </div>
+    ${item.photo ? `<img class="o-sheet-photo" src="${esc(photoUrl(item.photo, 1100))}" alt="">` : ''}
     ${descOf(item) ? `<p class="o-sheet-desc">${esc(descOf(item))}</p>` : ''}
-    ${item.allergens?.length ? `<p class="o-sheet-desc">Allergene: ${esc(item.allergens.join(', '))}</p>` : ''}
+    ${item.photo || item.allergens?.length ? `<p class="o-sheet-desc">${esc(allergenText(item.allergens))}</p>` : ''}
     ${opts}
     <label class="o-note-label">Hinweis zum ${item.station === 'kitchen' ? 'Essen' : 'Getränk'} <small>(optional)</small>
-      <input type="text" name="note" maxlength="140" placeholder="${item.station === 'kitchen' ? 'z. B. ohne Zwiebeln' : 'z. B. extra heiß, wenig Eis'}">
+      <input type="text" name="note" maxlength="140" placeholder="${item.kind === 'dessert' ? 'z. B. mit zwei Gabeln' : item.station === 'kitchen' ? 'z. B. ohne Zwiebeln' : 'z. B. extra heiß, wenig Eis'}">
     </label>
     <div class="o-sheet-foot">
       <div class="o-qty" role="group" aria-label="Menge">
@@ -277,14 +293,14 @@ function openItem(id) {
       </div>
       <button type="submit" class="o-btn o-btn-primary" id="addBtn">Hinzufügen</button>
     </div>`;
-  sheetForm.dataset.item = id;
+  openedItem = item;
   sheetForm.dataset.mode = 'item';
   updateItemPrice();
   openSheet();
 }
 
 function readItemForm() {
-  const item = ITEMS.find((i) => i.id === sheetForm.dataset.item);
+  const item = openedItem;
   const fd = new FormData(sheetForm);
   const sel = {};
   for (const o of item.options) sel[o.id] = o.type === 'one' ? fd.get(o.id) : fd.getAll(o.id);
@@ -301,6 +317,7 @@ function updateItemPrice() {
 const rowKey = (r) => JSON.stringify([r.id, r.sel, r.note]);
 
 function addToCart({item, sel, qty, note}) {
+  if (!findItem(item.id)) { toast(`${item.name} ist heute nicht mehr verfügbar.`); return; }
   if (state.soldOut.includes(item.id)) { toast(`${item.name} ist gerade ausverkauft.`); return; }
   const cart = basket().rows;
   const key = rowKey({id: item.id, sel, note});
@@ -316,7 +333,7 @@ function addToCart({item, sel, qty, note}) {
 // ---------------------------------------------------------------- Prüfen
 // null = etwas ist ausverkauft oder nicht mehr auf der Karte.
 function price(rows) {
-  try { return priceCart(rows, {soldOut: state.soldOut}); } catch { return null; }
+  try { return priceCart(rows, state); } catch { return null; }
 }
 const TIPS = [['0', 'Keins'], ['100', euro(100)], ['200', euro(200)], ['10%', '10 %'], ['own', 'Betrag']];
 // Gewähltes Trinkgeld in Cent; null = eigene Eingabe ungültig.
@@ -329,11 +346,11 @@ function tipCents(total) {
 
 // Nur Getränke im Korb: etwas Süßes; nur Essen: ein Getränk. Legt nie selbst etwas hinein.
 function suggestHtml(cart) {
-  const stations = new Set(cart.map((r) => ITEMS.find((i) => i.id === r.id)?.station));
+  const stations = new Set(cart.map((r) => findItem(r.id)?.station));
   if (stations.has('bar') === stations.has('kitchen')) return '';
-  const rows = (stations.has('bar') ? SWEET_WITH_DRINKS : DRINKS_WITH_FOOD)
+  const rows = (stations.has('bar') ? [...state.today.filter((i) => i.kind === 'dessert').map((i) => i.id), ...SWEET_WITH_DRINKS] : DRINKS_WITH_FOOD)
     .filter((id) => !state.soldOut.includes(id))
-    .map((id) => ITEMS.find((i) => i.id === id)).filter(Boolean).slice(0, 2)
+    .map(findItem).filter(Boolean).slice(0, 2)
     .map((i) => `
       <li><span>${esc(i.name)}</span><span>${euro(i.price)}</span>
         <button type="button" class="o-item-add" data-suggest="${i.id}" aria-label="${esc(i.name)} hinzufügen">+</button></li>`).join('');
@@ -342,7 +359,7 @@ function suggestHtml(cart) {
 
 // Mit Auswahl (Milch, Sorte …) öffnet sich der normale Dialog.
 function addSuggestion(id) {
-  const item = ITEMS.find((i) => i.id === id);
+  const item = findItem(id);
   if (item.options.length) { openItem(id); return; }
   addToCart({item, sel: {}, qty: 1, note: ''});
   draw();
@@ -353,9 +370,9 @@ function reviewHtml() {
   const cart = basket().rows;
   const priced = price(cart);
   let problem = '';
-  try { priceCart(cart, {soldOut: state.soldOut}); } catch (err) { problem = err.message; }
+  try { priceCart(cart, state); } catch (err) { problem = err.message; }
   const rows = cart.map((r, idx) => {
-    const item = ITEMS.find((i) => i.id === r.id);
+    const item = findItem(r.id);
     const line = price([r])?.lines[0];
     const name = item ? item.name : 'Nicht mehr verfügbar';
     return `
@@ -547,7 +564,7 @@ async function pay(method, btn) {
     // ID schon vor dem Senden merken: geht die Antwort verloren, findet die Abfrage die Bestellung trotzdem.
     setAwaiting(`${berlinDay()}_${key}`, rows, name);
     sent = true;
-    const result = await placeOrder({table: at, cart: rows, key, name, method, tip});
+    const result = await placeOrder({table: at, cart: rows, key, name, method, tip, total: priced.total});
     if (result.url) {
       setAwaiting(result.id, rows, name);
       location.href = result.url;
@@ -794,7 +811,7 @@ app.addEventListener('click', (e) => {
 // Neue Liste von oben zeigen, falls schon nach unten gescrollt wurde; die Kategorienleiste bleibt, wo sie war.
 function showCategory(id) {
   const left = app.querySelector('.o-tabs').scrollLeft;
-  activeCat = id;
+  chosenCat = id;
   draw();
   const tabs = app.querySelector('.o-tabs');
   tabs.scrollLeft = left;

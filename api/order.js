@@ -1,11 +1,12 @@
 // Vercel Function für Gäste.
-//   GET  /api/order?ids=a,b&table=5     -> eigene Bestellungen (mit Status), Ausverkauft, ob bestellt werden kann, offener Service-Ruf
-//   POST /api/order {table, cart, key, name, method: 'cash'|'digital', tip?: Cent}
+//   GET  /api/order?ids=a,b&table=5     -> eigene Bestellungen (mit Status), Ausverkauft, Desserts/Specials von heute, ob bestellt werden kann, offener Service-Ruf
+//   POST /api/order {table, cart, key, name, method: 'cash'|'digital', tip?: Cent, total?: angezeigte Summe}
 //                                        -> {order} (Barzahlung oder Testzahlung) oder {url} (Stripe-Bezahlseite)
 //   POST /api/order {table, call: true} -> {called} (Service an den Tisch rufen)
 // Preise, Ausverkauft und Tisch prüft immer der Server.
 
-import {priceCart} from '../lib/order/pricing.js';
+import {priceCart, getItem} from '../lib/order/pricing.js';
+import {todayItems} from '../lib/karte/store.js';
 import {isTable} from '../lib/order/tables.js';
 import {cleanName, isTip, toPay, NAME_ERROR, TIP_ERROR, PAY_TEXT} from '../lib/order/pay.js';
 import {ID_RE, KEEP, json, db, today, paymentMode, stripe, acceptOrder, getOrder, shopState, overLimit, clientIp, openCalls, callService} from '../lib/order/server.js';
@@ -32,7 +33,7 @@ export async function GET(request) {
       if (order) orders.push(order);
     }
     const called = isTable(table) && (await openCalls()).some((c) => c.table === table) ? table : null;
-    return json(200, {orders, ...(await shopState()), payment: paymentMode(), called});
+    return json(200, {orders, ...(await shopState()), today: await todayItems(), payment: paymentMode(), called});
   } catch (err) {
     console.error(err);
     return json(502, {error: 'Gerade nicht erreichbar.'});
@@ -104,8 +105,12 @@ export async function POST(request) {
     if (!name) return json(400, {error: NAME_ERROR});
     if (method !== 'cash' && method !== 'digital') return json(400, {error: PAY_TEXT.noMethod});
     if (!isTip(tip)) return json(400, {error: TIP_ERROR});
+    // Nur nachsehen, wenn nötig: die feste Karte bleibt bestellbar, auch wenn Sanity ausfällt.
+    const today = Array.isArray(cart) && cart.some((r) => !getItem(r?.id)) ? await todayItems(true) : [];
     let priced;
-    try { priced = priceCart(cart, {soldOut: shop.soldOut}); } catch (err) { return json(400, {error: err.message}); }
+    try { priced = priceCart(cart, {soldOut: shop.soldOut, today}); } catch (err) { return json(400, {error: err.message}); }
+    // Der Chef kann Preise jederzeit ändern: nie mehr berechnen, als der Gast gesehen hat.
+    if (body.total !== undefined && body.total !== priced.total) return json(409, {error: 'Ein Preis hat sich gerade geändert. Bitte prüfen Sie die Summe.'});
     const stations = Object.fromEntries(priced.lines.map((l) => [l.station, 'neu']));
     const order = {id, table: String(table), name, createdAt: Date.now(), ...priced, tip, stations};
     // Barzahlung geht sofort in Küche und Bar; kassiert wird später am Tisch.
