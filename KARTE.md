@@ -4,9 +4,11 @@
 eingeben; danach reicht ein Tippen auf **Heute anbieten**. Alles Gespeicherte bleibt in der Sammlung.
 
 - **Desserts** stehen nur am selben Tag auf der Karte und gehen um Mitternacht von selbst herunter. **Von der Karte nehmen** (z. B. ausverkauft) wirkt sofort.
-- **Monatsspecials** laufen von/bis; „Diesen Monat zeigen“ setzt heute bis Monatsende. Getränke gehen an die Bar (19 %), Speisen an die Küche (7 %).
+- **Monatsspecials** laufen von/bis; **Diesen Monat** setzt heute bis Monatsende, **Nächsten Monat** plant den ganzen nächsten Monat. Start und Ende passieren von selbst, ohne Neubau. Ein früheres Special (auch die alten Poster aus Sanity) kommt mit einem Tippen zurück. Getränke gehen an die Bar (19 %), Speisen an die Küche (7 %).
 - Zu sehen auf der Website (über der Speisekarte bzw. im Bereich Monatsspecial) und beim Bestellen am Tisch unter **Heute**.
   Die Website braucht bis zu einer Minute, Bestellen ist sofort gesperrt oder möglich.
+- **Erinnerung:** Ist an einem der nächsten 14 Tage kein Special vorgesehen, steht das oben auf der Chef-Seite und auf dem Küchen-Bildschirm.
+- Der Chef braucht Sanity nicht. Wer dort trotzdem etwas einträgt: es ist dieselbe Sammlung, nichts erscheint doppelt.
 - Ohne Allergen-Angabe steht beim Gast „Bitte fragen Sie unser Personal“. Die Seite rät nie.
 
 ## Foto
@@ -20,11 +22,12 @@ Einen anderen Hintergrund einsetzen kann die Seite nicht; das ginge nur mit eine
 
 Gespeichert wird im vorhandenen Sanity-Projekt (`nzfdq0wm`), kein neues Konto nötig.
 
-1. [sanity.io/manage](https://www.sanity.io/manage) → Cafe Mellifluus → API → Tokens → neuer Token mit Rolle **Editor**.
-2. Vercel → Project → Settings → Environment Variables, nur für **Production**:
+1. [sanity.io/manage](https://www.sanity.io/manage) → Cafe Mellifluus → API → Tokens → neuer Token mit Berechtigung **Editor**. Das kann nur ein Mitglied mit der Rolle Administrator oder Developer. Der Token wird nur einmal angezeigt.
+   Dass der Chef Mitglied im Sanity-Projekt ist, ersetzt den Token nicht.
+2. Vercel → Project → Settings → Environment Variables, nur für **Production**, Typ **Secret**:
    - `SANITY_WRITE_TOKEN` = der Token
    - `CHEF_KEY` = `openssl rand -hex 16` (ein anderer als `STAFF_KEY`)
-3. Neu deployen, auf dem Gerät des Chefs einmal `https://www.mellifluus.de/chef.html#key=<CHEF_KEY>` öffnen und als Lesezeichen speichern.
+3. Neu deployen, auf dem Gerät des Chefs einmal `https://www.mellifluus.de/chef.html#key=<CHEF_KEY>` öffnen und als Lesezeichen speichern. Einmal auch auf dem Küchen-Tablet, dann öffnet „Jetzt planen“ direkt.
 
 Wer den Link kennt, kann die Karte ändern. Ist er bekannt geworden: `CHEF_KEY` ändern und neu deployen.
 Vorschau-Deployments lesen dieselben echten Daten; ohne Token können sie nichts ändern.

@@ -2,7 +2,7 @@
 // Jedes Dessert und Special wird nur einmal angelegt und danach mit einem Tippen wieder angeboten.
 // Zugang über den privaten Link chef.html#key=… (CHEF_KEY).
 
-import {ALLERGENS, DESC_MAX, NAME_MAX, isActive, monthEnd, parsePrice} from '../../lib/karte/item.js';
+import {ALLERGENS, DESC_MAX, NAME_MAX, dayMonth, gapText, isActive, monthEnd, nextMonth, parsePrice, specialGap} from '../../lib/karte/item.js';
 import {euro} from '../../lib/order/pricing.js';
 import {karteAction, loadKarte, uploadPhoto} from '../order/store.js';
 import {esc, photoUrl} from '../order/shared.js';
@@ -17,12 +17,12 @@ const KINDS = {
   dessert: {tab: 'Desserts', now: 'Heute auf der Karte', none: 'Heute steht noch kein Dessert auf der Karte.', add: 'Neues Dessert', edit: 'Dessert bearbeiten',
     show: 'Heute anbieten', hide: 'Von der Karte nehmen', ratio: 1, name: 'z. B. Brownie', desc: 'z. B. Cremig und nicht zu süß.'},
   special: {tab: 'Monatsspecial', now: 'Gerade auf der Karte', none: 'Gerade läuft kein Monatsspecial.', add: 'Neues Special', edit: 'Special bearbeiten',
-    show: 'Diesen Monat zeigen', hide: 'Beenden', ratio: 3 / 4, name: 'z. B. Pumpkin Spice Latte', desc: 'z. B. Herbst im Glas: warm, würzig und ein bisschen süß.'},
+    show: 'Diesen Monat', hide: 'Beenden', ratio: 3 / 4, name: 'z. B. Pumpkin Spice Latte', desc: 'z. B. Herbst im Glas: warm, würzig und ein bisschen süß.'},
 };
 
 let day = '';
 let items = null;
-let kind = 'dessert';
+let kind = location.hash === '#special' ? 'special' : 'dessert'; // Link vom Küchen-Bildschirm
 let search = '';
 let editing = null; // {item (oder null), photo: geöffnetes Foto-Fenster oder null}
 let busy = false;
@@ -39,11 +39,19 @@ const title = (i) => i.name || i.alt || 'Ohne Namen';
 // ---------------------------------------------------------------- Übersicht
 function period(i, active) {
   if (i.kind === 'dessert') return !active && i.start ? `zuletzt am ${fmtDay(i.start)}` : '';
-  if (i.start > day) return `ab ${fmtDay(i.start)}`;
+  if (i.start > day) return `${fmtDay(i.start)} bis ${fmtDay(i.end)}`;
   return i.end ? `${active ? 'bis' : 'lief bis'} ${fmtDay(i.end)}` : '';
 }
 
-function card(i, active) {
+function actions(i, state) {
+  const button = (text, attrs, primary) => `<button type="button" class="o-btn${primary ? ' o-btn-primary' : ''}" data-show="${esc(i.id)}" ${attrs} aria-label="${esc(title(i))}: ${text}">${text}</button>`;
+  if (state === 'planned') return button('Nicht mehr planen', 'data-off');
+  if (state === 'on') return (kind === 'special' && specialGap(items, day) ? button('Auch nächsten Monat', 'data-next', true) : '') + button(KINDS[kind].hide, 'data-off');
+  return button(KINDS[kind].show, '', true) + (kind === 'special' ? button('Nächsten Monat', 'data-next', true) : '');
+}
+
+function card(i, state) { // state: 'on' läuft, 'planned' kommt noch, 'saved' nur in der Sammlung
+  const active = state === 'on';
   const facts = [i.price ? euro(i.price) : '', period(i, active)].filter(Boolean).join(' · ');
   return `
     <li class="c-card${active ? ' c-card-on' : ''}">
@@ -51,10 +59,10 @@ function card(i, active) {
       <div class="c-card-text">
         <strong>${esc(title(i))}</strong>
         <span>${esc(facts)}</span>
-        ${i.allergens ? '' : '<span class="c-missing">Allergene fehlen noch</span>'}
+        ${!i.name || !i.price ? '<span class="c-missing">Nur Poster. Zum Bestellen am Tisch fehlen Name und Preis.</span>' : i.allergens ? '' : '<span class="c-missing">Allergene fehlen noch</span>'}
       </div>
       <div class="c-card-actions">
-        <button type="button" class="o-btn${active ? '' : ' o-btn-primary'}" data-show="${esc(i.id)}" data-on="${active ? '' : '1'}" aria-label="${esc(title(i))}: ${KINDS[kind][active ? 'hide' : 'show']}">${KINDS[kind][active ? 'hide' : 'show']}</button>
+        ${actions(i, state)}
         <button type="button" class="o-link" data-edit="${esc(i.id)}" aria-label="${esc(title(i))} bearbeiten">Bearbeiten</button>
       </div>
     </li>`;
@@ -62,27 +70,38 @@ function card(i, active) {
 
 function savedHtml(saved) {
   const found = saved.filter((i) => title(i).toLocaleLowerCase('de').includes(search.trim().toLocaleLowerCase('de')));
-  return found.length ? `<ul class="c-list">${found.map((i) => card(i, false)).join('')}</ul>` : '<p class="o-hint">Nichts gefunden.</p>';
+  return found.length ? `<ul class="c-list">${found.map((i) => card(i, 'saved')).join('')}</ul>` : '<p class="o-hint">Nichts gefunden.</p>';
 }
-const savedItems = () => items.filter((i) => i.kind === kind && !isActive(i, day))
+const isPlanned = (i) => i.kind === 'special' && i.start > day;
+const savedItems = () => items.filter((i) => i.kind === kind && !isActive(i, day) && !isPlanned(i))
   .sort((a, b) => b.end.localeCompare(a.end) || title(a).localeCompare(title(b), 'de'));
 
 function draw() {
   const k = KINDS[kind];
   const now = items.filter((i) => i.kind === kind && isActive(i, day));
+  const planned = items.filter((i) => i.kind === kind && isPlanned(i)).sort((a, b) => a.start.localeCompare(b.start));
   const saved = savedItems();
+  const gap = specialGap(items, day);
   app.innerHTML = `
+    ${gap ? `<div class="c-remind"><strong>${gapText(gap, day)}</strong>
+      ${kind === 'special' ? '<span>Neues Special anlegen oder unten ein früheres wieder zeigen. Es startet und endet von selbst.</span>'
+    : '<button type="button" class="o-btn" data-kind="special">Jetzt planen</button>'}</div>` : ''}
     <nav class="o-tabs c-tabs" aria-label="Bereich">${Object.entries(KINDS).map(([id, x]) => `
       <button type="button" class="o-tab${id === kind ? ' active' : ''}" data-kind="${id}" aria-pressed="${id === kind}">${x.tab}</button>`).join('')}</nav>
     <section>
       <h1 tabindex="-1">${k.now}</h1>
-      ${now.length ? `<ul class="c-list">${now.map((i) => card(i, true)).join('')}</ul>` : `<p class="o-hint">${k.none}</p>`}
+      ${now.length ? `<ul class="c-list">${now.map((i) => card(i, 'on')).join('')}</ul>` : `<p class="o-hint">${k.none}</p>`}
       ${kind === 'dessert' && now.length ? '<p class="o-hint">Um Mitternacht geht alles von selbst wieder herunter.</p>' : ''}
       <button type="button" class="o-btn o-btn-primary o-btn-block o-btn-big" data-new>+ ${k.add}</button>
     </section>
+    ${planned.length ? `<section>
+      <h2>Geplant</h2>
+      <p class="o-hint">Startet von selbst.</p>
+      <ul class="c-list">${planned.map((i) => card(i, 'planned')).join('')}</ul>
+    </section>` : ''}
     ${saved.length ? `<section>
       <h2>Schon gespeichert</h2>
-      <p class="o-hint">Ein Tippen genügt. Foto, Text und Preis sind noch da.</p>
+      <p class="o-hint">${kind === 'special' ? 'Wann soll es zu sehen sein? Ein Tippen genügt.' : 'Ein Tippen genügt. Foto, Text und Preis sind noch da.'}</p>
       ${saved.length > 5 ? `<input type="search" class="c-input" id="search" placeholder="Suchen" aria-label="Gespeicherte durchsuchen" value="${esc(search)}">` : ''}
       <div id="saved">${savedHtml(saved)}</div>
     </section>` : ''}`;
@@ -126,7 +145,8 @@ const editorHtml = () => `
 function openForm(item) {
   editing = {item, photo: null};
   const k = KINDS[kind];
-  const v = item || {name: '', desc: '', price: 0, allergens: null, drink: kind === 'special', start: day, end: monthEnd(day || '2000-01-01')};
+  const from = specialGap(items, day, 40) || day; // Neues Special: ab dem ersten Tag ohne Special
+  const v = item || {name: '', desc: '', price: 0, allergens: null, drink: kind === 'special', start: from, end: monthEnd(from)};
   const off = !item || !isActive(item, day);
   form.innerHTML = `
     <div class="o-sheet-head">
@@ -145,6 +165,8 @@ function openForm(item) {
         <label class="o-tip"><input type="radio" name="drink" value="" ${v.drink ? '' : 'checked'}><span>Speise</span></label>
       </div></fieldset>
     <div class="c-dates">
+      <button type="button" class="o-btn" data-from="${day}">Diesen Monat</button>
+      <button type="button" class="o-btn" data-from="${nextMonth(day)}">Nächsten Monat</button>
       <label class="o-note-label">Zeigen ab <input type="date" name="start" value="${esc(v.start || day)}"></label>
       <label class="o-note-label">Zeigen bis <input type="date" name="end" value="${esc(v.end || monthEnd(day))}"></label>
     </div>` : ''}
@@ -245,7 +267,7 @@ async function save(show, button) {
     take(await karteAction({action: 'save', item, show}));
     sheet.close();
     const live = kind === 'dessert' ? show : isActive({...item, kind}, day);
-    toast(live ? `${item.name.trim()} steht jetzt auf der Karte.` : `${item.name.trim()} ist gespeichert.`);
+    toast(live ? `${item.name.trim()} steht jetzt auf der Karte.` : item.start > day ? `${item.name.trim()} startet am ${dayMonth(item.start)} von selbst.` : `${item.name.trim()} ist gespeichert.`);
   } catch (err) {
     error.textContent = `Nicht gespeichert: ${err.message}`;
     form.querySelectorAll('button').forEach((b) => { b.disabled = false; });
@@ -278,8 +300,11 @@ app.addEventListener('click', (e) => {
   if (b.hasAttribute('data-reload')) load();
   const item = items?.find((i) => i.id === (b.dataset.edit || b.dataset.show));
   if (!item) return;
+  const off = b.hasAttribute('data-off');
+  const next = b.hasAttribute('data-next');
   if (b.dataset.edit) openForm(item);
-  else if (!b.dataset.on || item.allergens || confirm('Allergene fehlen noch. Der Gast liest dann „Bitte fragen Sie unser Personal“. Trotzdem anbieten?')) act({action: 'show', id: item.id, on: Boolean(b.dataset.on)}, b, `${title(item)} ${b.dataset.on ? 'steht jetzt auf der Karte' : 'ist von der Karte genommen'}.`);
+  else if (off || item.allergens || confirm('Allergene fehlen noch. Der Gast liest dann „Bitte fragen Sie unser Personal“. Trotzdem anbieten?')) act({action: 'show', id: item.id, on: !off, next}, b, `${title(item)} ${off ? 'ist von der Karte genommen' : !next ? 'steht jetzt auf der Karte'
+    : isActive(item, day) ? `läuft weiter bis ${dayMonth(monthEnd(nextMonth(day)))}` : `startet am ${dayMonth(nextMonth(day))} von selbst`}`.replace(/\.?$/, '.'));
 });
 app.addEventListener('input', (e) => {
   if (e.target.id !== 'search') return;
@@ -296,6 +321,11 @@ sheet.addEventListener('close', () => { editing = null; touched = false; form.in
 form.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b || busy) return;
+  if (b.dataset.from) {
+    touched = true;
+    form.elements.start.value = b.dataset.from;
+    form.elements.end.value = monthEnd(b.dataset.from);
+  }
   if (b.hasAttribute('data-close') && mayClose()) sheet.close();
   if (b.hasAttribute('data-adjust')) { touched = true; startPhoto(photoUrl(editing.item.original, 2400)); }
   if (b.hasAttribute('data-delete') && confirm(`„${title(editing.item)}“ mit Foto und Text für immer löschen?`)) {

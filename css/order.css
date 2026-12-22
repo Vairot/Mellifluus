@@ -188,6 +188,8 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-header .s-btn { color: #fff; border-color: rgba(255, 255, 255, .5); }
 .s-board { padding: 12px; }
 .s-summary { font-weight: 700; }
+.s-remind { margin: 0 0 12px; padding: 4px 14px; border-radius: 10px; background: #fff3d1; color: #5c4306; font-weight: 700; }
+.s-remind a { display: inline-block; padding: 10px 6px; color: inherit; }
 .s-totals { margin: 0 0 10px; font-size: 1.15rem; font-weight: 700; overflow-wrap: break-word; }
 .s-open, .s-done { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; align-items: start; }
 .s-ticket { display: flex; flex-direction: column; gap: 6px; padding: 10px; background: #fff; border-radius: 12px; border-top: 6px solid var(--gold); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }

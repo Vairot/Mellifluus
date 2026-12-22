@@ -1,10 +1,11 @@
 // Vercel Function für die Bildschirme von Küche, Bar und Service. Jede Anfrage braucht den Schlüssel aus dem privaten Link (x-staff-key).
-//   GET  /api/staff                      -> heute Offenes, noch nicht bar Bezahltes, in den letzten 15 min Serviertes/Kassiertes, Tische, Service-Rufe, Ausverkauft, pausiert
+//   GET  /api/staff                      -> heute Offenes, noch nicht bar Bezahltes, in den letzten 15 min Serviertes/Kassiertes, Tische, Service-Rufe, Ausverkauft, pausiert, Erinnerung ans Monatsspecial
 //   POST /api/staff {action, ...}        -> station {id, station, status} | served {id, station, served}
 //                                           | paid {ids, paid: true} | paid {ids, paid: false, at}
 //                                           | soldout {item, on} | pause {on} | call-done {table, t}
 //                                           | occupy {table} | free {table, t: Besuch} | free-undo {table, t: Besuch}
 
+import {specialReminder} from '../lib/karte/store.js';
 import {getItem} from '../lib/order/pricing.js';
 import {isTable} from '../lib/order/tables.js';
 import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, setCashPaid, shopState, openCalls, endCall, tableStates, occupyTable, freeTable, undoFree, UNDO_KEEP_MS} from '../lib/order/server.js';
@@ -32,7 +33,7 @@ export const GET = (request) => handle(request, async () => {
     const done = Math.max(o.times.served, o.payment.method === 'cash' ? o.payment.paidAt : 0);
     return recent(done) && !(o.previous && done <= visits.get(o.table));
   });
-  return json(200, {orders, calls, tables, ...(await shopState())});
+  return json(200, {orders, calls, tables, ...(await shopState()), special: await specialReminder()});
 });
 
 export const POST = (request) => handle(request, async () => {

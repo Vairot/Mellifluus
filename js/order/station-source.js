@@ -1,6 +1,7 @@
 // Bildschirme: station.html?s=kueche | ?s=bar | ?s=service, nur bezahlte Bestellungen.
 // Küche und Bar sehen nur ihre Positionen und enden bei „Fertig“; der Service sieht alles nach Tisch und serviert. Zugang über den privaten Link, ohne Anmeldung.
 
+import {gapText} from '../../lib/karte/item.js';
 import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {watchStaff, staffAction, offlineBadge} from './store.js';
 import {euro} from '../../lib/order/pricing.js';
@@ -98,7 +99,9 @@ function renderStation() {
   const doneAll = done.length;
   done.length = Math.min(done.length, DONE_SHOWN);
   showSummary(open);
+  const remind = station === 'kitchen' && state.special; // {day, gap}
   setHtml(board, `
+    ${remind ? `<p class="s-remind">${gapText(remind.gap, remind.day)} <a href="chef.html#special" target="_blank" rel="noopener">Jetzt planen</a></p>` : ''}
     ${open.length ? totals(open) : ''}
     <section class="s-open" aria-label="Offene Bons">
       ${open.length ? open.map((o) => ticket(o, false)).join('') : '<p class="s-empty">Keine offenen Bestellungen.</p>'}

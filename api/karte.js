@@ -4,7 +4,7 @@
 //   GET  /api/karte?alle=1             -> {day, items} ganze Sammlung            (Schlüssel)
 //   POST /api/karte?foto=1  <Bilddatei>           -> {photo}                     (Schlüssel)
 //   POST /api/karte {action, ...}                 -> {day, items}                (Schlüssel)
-//        save {item, show} | show {id, on} | delete {id}
+//        save {item, show} | show {id, on, next?} | delete {id}
 // Schlüssel: x-staff-key = CHEF_KEY aus dem privaten Link (chef.html#key=…), nicht der Schlüssel der Bildschirme.
 
 import {FILE_RE} from '../lib/karte/item.js';
@@ -50,10 +50,10 @@ export const POST = (request) => guard(async () => {
   }
   let body;
   try { body = await request.json(); } catch { body = null; }
-  const {action, item, show, id, on} = body || {};
+  const {action, item, show, id, on, next} = body || {};
   try {
     if (action === 'save') await saveItem(item, show === true);
-    else if (action === 'show' && typeof on === 'boolean') await showItem(id, on);
+    else if (action === 'show' && typeof on === 'boolean') await showItem(id, on, next === true);
     else if (action === 'delete') await deleteItem(id);
     else return json(400, {error: 'Ungültige Anfrage.'});
   } catch (err) {

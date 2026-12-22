@@ -11,7 +11,7 @@
 .c-card-text strong { font-size: 1.1rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .c-card-text .c-missing { color: var(--closed); font-weight: 700; }
 .c-card-actions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.c-card-actions .o-btn { flex: 1; min-height: 48px; }
+.c-card-actions .o-btn { flex: 1 1 140px; min-height: 48px; padding: 6px 12px; }
 .c-card-actions .o-link { min-height: 48px; }
 .c-input { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid #cdbf9f; border-radius: 10px; background: #fff; font: inherit; font-weight: 400; }
 .c-photo-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -30,3 +30,5 @@
 .c-form-foot .o-btn { flex: 1 1 100px; min-height: 52px; padding: 6px 14px; line-height: 1.2; }
 .c-form-foot .o-link { flex: 0 1 130px; min-height: 48px; line-height: 1.2; }
 .c-delete { display: block; margin: 12px auto 0; color: var(--closed); }
+.c-remind { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 12px 14px; border: 2px solid var(--gold); border-radius: 14px; background: #fff3d1; color: #5c4306; }
+.c-card-actions { flex-wrap: wrap; }
