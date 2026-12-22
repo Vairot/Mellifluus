@@ -4,7 +4,7 @@
 import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {watchStaff, staffAction, offlineBadge} from './store.js';
 import {euro} from '../../lib/order/pricing.js';
-import {PAY_TEXT, toPay} from '../../lib/order/pay.js';
+import {PAY_TEXT} from '../../lib/order/pay.js';
 import {STATION_NAMES, esc, setHtml} from './shared.js';
 
 const SLUGS = {kueche: 'kitchen', bar: 'bar'};
@@ -151,16 +151,14 @@ function byGuest(orders) {
   const groups = new Map();
   for (const o of orders) {
     const key = JSON.stringify([o.table, o.name.toLocaleLowerCase('de'), o.payment.paidAt]);
-    const g = groups.get(key) || groups.set(key, {table: o.table, name: o.name, at: o.payment.paidAt, ids: [], numbers: [], lines: [], total: 0, tip: 0}).get(key);
+    const g = groups.get(key) || groups.set(key, {table: o.table, name: o.name, at: o.payment.paidAt, ids: [], numbers: [], lines: [], total: 0}).get(key);
     g.lines.push(...o.lines);
     g.ids.push(o.id);
     g.numbers.push(o.number);
-    g.total += toPay(o);
-    g.tip += o.tip || 0;
+    g.total += o.total;
   }
   return [...groups.values()];
 }
-const tipNote = (g) => (g.tip ? `davon ${PAY_TEXT.tip} ${euro(g.tip)}` : '');
 
 function cashSection() {
   const due = byGuest(state.orders.filter((o) => o.payment.unpaid));
@@ -172,7 +170,7 @@ function cashSection() {
       <header><span class="s-table">Tisch ${esc(t)}</span><span class="s-meta">offen ${euro(guests.reduce((s, g) => s + g.total, 0))}</span></header>
       ${guests.map((g) => `
       <div class="s-cash-row">
-        <span class="s-cash-who"><strong>${esc(g.name)}</strong> <small>Nr. ${g.numbers.join(', ')}</small>${g.tip ? `<small class="s-cash-tip">${tipNote(g)}</small>` : ''}</span>
+        <span class="s-cash-who"><strong>${esc(g.name)}</strong> <small>Nr. ${g.numbers.join(', ')}</small></span>
         ${itemList(g.lines)}
         <strong>${euro(g.total)}</strong>
         <button type="button" class="s-btn s-btn-done" data-pay="${g.ids.join(',')}" aria-label="${esc(g.name)}, Tisch ${esc(t)}: ${euro(g.total)} bezahlt">${PAY_TEXT.paid}</button>
@@ -185,7 +183,7 @@ function cashSection() {
 function cashUndo() {
   const done = byGuest(state.orders.filter((o) => o.payment.method === 'cash' && Date.now() - o.payment.paidAt < UNDO_MIN * 60000))
     .sort((a, b) => b.at - a.at).slice(0, 5);
-  return done.length ? `<h2 class="s-done-title">${PAY_TEXT.staffDone}</h2>${done.map((g) => `<div class="s-undo"><span>Tisch ${esc(g.table)} · ${esc(g.name)} · ${euro(g.total)}${g.tip ? ` (${tipNote(g)})` : ''}</span><button type="button" class="s-btn" data-unpay="${g.ids.join(',')}" data-t="${g.at}">Zurücknehmen</button></div>`).join('')}` : '';
+  return done.length ? `<h2 class="s-done-title">${PAY_TEXT.staffDone}</h2>${done.map((g) => `<div class="s-undo"><span>Tisch ${esc(g.table)} · ${esc(g.name)} · ${euro(g.total)}</span><button type="button" class="s-btn" data-unpay="${g.ids.join(',')}" data-t="${g.at}">Zurücknehmen</button></div>`).join('')}` : '';
 }
 
 function renderService() {

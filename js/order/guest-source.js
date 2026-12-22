@@ -340,15 +340,7 @@ function reviewHtml() {
       <ul class="o-cart">${rows}</ul>
       ${priced && cart.length ? `
         <p class="o-vat">enthält ${priced.vat.map((v) => `${v.rate} % MwSt. ${euro(v.tax)}`).join(', ')}</p>
-        <fieldset class="o-fieldset"><legend>${PAY_TEXT.tip} <small>(freiwillig)</small></legend>
-          <div class="o-tips">${TIPS.map(([value, label]) => `
-            <label class="o-tip"><input type="radio" name="tip" value="${value}"><span>${label}</span></label>`).join('')}
-          </div>
-          <label class="o-note-label" id="tipOwn" hidden>${PAY_TEXT.tip} in Euro
-            <input type="text" name="tipAmount" inputmode="decimal" maxlength="7" placeholder="z. B. 1,50">
-          </label>
-        </fieldset>
-        <div class="o-total"><span>Gesamt</span><strong id="reviewTotal">${euro(priced.total)}</strong></div>
+        <div class="o-total"><span>Gesamt</span><strong>${euro(priced.total)}</strong></div>
         <div class="o-place">
           <span>Ihr Platz: <strong>${table ? `Tisch ${esc(table)}` : 'noch nicht gewählt'}</strong></span>
           <button type="button" class="o-link" data-pick-table>${table ? 'ändern' : 'Tisch wählen'}</button>
@@ -358,11 +350,31 @@ function reviewHtml() {
     </form>`;
 }
 
-// Trinkgeld nach dem Zeichnen einsetzen: sonst zeichnet jede Eingabe den Bildschirm neu.
-function fillReview() {
-  const form = app.querySelector('[data-form=review]');
+// Trinkgeld gibt es nur bei digitaler Zahlung; bar bekommt es der Service direkt in die Hand.
+function tipHtml() {
   const priced = price(basket().rows);
-  if (!form.elements.tipAmount || !priced) return;
+  if (!priced || !priced.lines.length || closed() || !state.payment) return payHtml();
+  return `${backHtml()}
+    <form class="o-screen" data-form="tip">
+      ${heading(`Möchten Sie ${PAY_TEXT.tip} geben?`)}
+      <fieldset class="o-fieldset"><legend>${PAY_TEXT.tip} <small>(freiwillig)</small></legend>
+        <div class="o-tips">${TIPS.map(([value, label]) => `
+          <label class="o-tip"><input type="radio" name="tip" value="${value}"><span>${label}</span></label>`).join('')}
+        </div>
+        <label class="o-note-label" id="tipOwn" hidden>${PAY_TEXT.tip} in Euro
+          <input type="text" name="tipAmount" inputmode="decimal" maxlength="7" placeholder="z. B. 1,50">
+        </label>
+      </fieldset>
+      <div class="o-total"><span>Gesamt</span><strong id="tipTotal">${euro(priced.total)}</strong></div>
+      <button type="button" class="o-btn o-btn-primary o-btn-block o-btn-big" data-pay="digital">Zahlungspflichtig bestellen</button>
+      <p class="o-fine">${esc(state.payment === 'test' ? PAY_TEXT.digitalTestHint : PAY_TEXT.digitalStripeHint)}</p>
+    </form>`;
+}
+
+// Trinkgeld nach dem Zeichnen einsetzen: sonst zeichnet jede Eingabe den Bildschirm neu.
+function fillTip() {
+  const form = app.querySelector('[data-form=tip]');
+  if (!form) return;
   form.elements.tip.value = basket().tip;
   form.elements.tipAmount.value = basket().own;
   updateTip();
@@ -370,7 +382,7 @@ function fillReview() {
 function updateTip() {
   document.getElementById('tipOwn').hidden = basket().tip !== 'own';
   const {total} = price(basket().rows);
-  document.getElementById('reviewTotal').textContent = euro(total + (tipCents(total) || 0));
+  document.getElementById('tipTotal').textContent = euro(total + (tipCents(total) || 0));
 }
 
 function changeCartQty(idx, delta) {
@@ -393,18 +405,17 @@ function payHtml() {
     const why = closed() || (!state.loaded ? 'Einen Moment …' : priced?.lines.length ? 'Keine Verbindung zum Server.' : 'Bitte prüfen Sie den Warenkorb.');
     return `${backHtml()}${heading('Bezahlen')}<p class="o-error">${why}</p>`;
   }
-  const sum = priced.total + (tipCents(priced.total) || 0);
   return `${backHtml()}
     <div class="o-screen">
       ${heading('Wie möchten Sie zahlen?')}
-      <p class="o-total"><span>${esc(guest)}${table ? ` · Tisch ${esc(table)}` : ''}</span><strong>${euro(sum)}</strong></p>
+      <p class="o-total"><span>${esc(guest)}${table ? ` · Tisch ${esc(table)}` : ''}</span><strong>${euro(priced.total)}</strong></p>
       ${[
     ['cash', PAY_TEXT.cashChoice, PAY_TEXT.cashHint],
     ['digital', PAY_TEXT.digitalChoice, state.payment === 'test' ? PAY_TEXT.digitalTestHint : PAY_TEXT.digitalStripeHint],
   ].map(([value, label, hint]) => `
-      <button type="button" class="o-paybtn" data-pay="${value}">
+      <button type="button" class="o-paybtn" ${value === 'cash' ? 'data-pay="cash"' : 'data-tip'}>
         <strong>${esc(label)}</strong>
-        <span>Zahlungspflichtig bestellen · ${euro(sum)}</span>
+        <span>${value === 'cash' ? `Zahlungspflichtig bestellen · ${euro(priced.total)}` : `Weiter zum ${PAY_TEXT.tip}`}</span>
         <small>${esc(hint)}</small>
       </button>`).join('')}
       <p class="o-fine">Es gelten die Preise laut Karte. Bei Problemen hilft unser Personal gern.
@@ -433,8 +444,9 @@ async function pay(method, btn) {
   const name = guest;
   const rows = basket().rows.map((r) => ({...r}));
   const priced = price(rows);
-  const tip = priced && tipCents(priced.total);
-  if (!rows.length || !priced || tip === null) { back(); return; }
+  const tip = priced && (method === 'cash' ? 0 : tipCents(priced.total));
+  if (!rows.length || !priced) { back(); return; }
+  if (tip === null) { invalid(app.querySelector('input[name=tipAmount]'), TIP_ERROR); return; }
   const at = table;
   const label = btn.innerHTML;
   const buttons = app.querySelectorAll('[data-pay]');
@@ -687,6 +699,7 @@ app.addEventListener('click', (e) => {
   if (!t || paying) return;
   if (t.dataset.pay) { if (Date.now() - stepAt >= TAP_LOCK_MS) pay(t.dataset.pay, t); return; }
   if (t.hasAttribute('data-back')) back();
+  if (t.hasAttribute('data-tip') && Date.now() - stepAt >= TAP_LOCK_MS) go('tip');
   if (t.hasAttribute('data-more')) toStart();
   if (t.hasAttribute('data-new-name')) go('name');
   if (t.dataset.name) chooseName(t.dataset.name);
@@ -723,8 +736,8 @@ app.addEventListener('submit', (e) => {
     if (!name) { invalid(form.elements.guest, NAME_ERROR); return; }
     // Gleicher Name in anderer Schreibweise ist dieselbe Person.
     chooseName(knownNames().find((n) => keyOf(n) === keyOf(name)) || name);
-  } else if (tipCents(price(basket().rows)?.total || 0) === null) {
-    invalid(form.elements.tipAmount, TIP_ERROR);
+  } else if (form.dataset.form !== 'review') {
+    return; // Enter im Trinkgeld-Feld bestellt nicht
   } else if (!table) {
     openTablePicker(true);
   } else {
@@ -755,11 +768,11 @@ addEventListener('pageshow', (e) => {
 
 // ---------------------------------------------------------------- Start
 function draw(force) {
-  if (!guest && ['menu', 'review', 'pay'].includes(step)) step = 'start';
+  if (!guest && ['menu', 'review', 'pay', 'tip'].includes(step)) step = 'start';
   if (force) setHtml(app, ''); // neuer Schritt: auch gleiches HTML frisch zeichnen (leere Felder, Knöpfe)
   const html = step === 'name' ? nameHtml() : step === 'menu' ? menuHtml() : step === 'review' ? reviewHtml()
-    : step === 'pay' ? payHtml() : step.startsWith('order:') ? orderHtml(step.slice(6)) : startHtml();
-  if (setHtml(app, html) && step === 'review') fillReview();
+    : step === 'pay' ? payHtml() : step === 'tip' ? tipHtml() : step.startsWith('order:') ? orderHtml(step.slice(6)) : startHtml();
+  if (setHtml(app, html) && step === 'tip') fillTip();
   renderCartBar();
 }
 

@@ -7,8 +7,8 @@ auch getrennt (Getränke schon fertig, Essen noch in Arbeit); der Service bringt
 ## Getrennt zahlen
 
 Alle an einem Tisch scannen denselben QR-Code, jede Person auf dem eigenen Handy oder reihum auf einem. Ein Schritt je
-Bildschirm, wie am Bestell-Terminal: Name (höchstens 20 Zeichen) → Karte → Prüfen mit Trinkgeld → zwei große Knöpfe
-**Bar bezahlen (beim Service)** / **Digital bezahlen** → Bestellnummer mit Stand „Bezahlt“ oder „Noch zu bezahlen“.
+Bildschirm, wie am Bestell-Terminal: Name (höchstens 20 Zeichen) → Karte → Prüfen → zwei große Knöpfe
+**Bar bezahlen (beim Service)** / **Digital bezahlen** (dann Trinkgeld) → Bestellnummer mit Stand „Bezahlt“ oder „Noch zu bezahlen“.
 „Mehr bestellen“ zeigt die Namen, die auf diesem Handy heute an diesem Tisch bestellt haben, plus „Neuer Name“. Jeder Name
 hat seinen eigenen Warenkorb. „Zurück“ und die Zurück-Taste gehen einen Schritt zurück, Neuladen bleibt auf dem Schritt.
 
@@ -18,8 +18,8 @@ hat seinen eigenen Warenkorb. „Zurück“ und die Zurück-Taste gehen einen Sc
   die angezeigten Bestellungen ab, „Zurücknehmen“ korrigiert einen Fehltipp (15 Minuten lang). Offenes bleibt auch nach dem
   Servieren stehen, allerdings nur **bis Mitternacht**: vor Ladenschluss prüfen, dass die Liste leer ist.
 - „Bezahlt“ auf dem Bildschirm ist **keine Kassenbuchung**: der Service muss jede Barzahlung zusätzlich in Kasse/TSE buchen.
-- **Trinkgeld** ist freiwillig und nicht vorausgewählt (Keins, 1 €, 2 €, 10 % oder eigener Betrag, höchstens 50 €). Es steht
-  getrennt von Positionen, Summe und MwSt.; bei Stripe als eigene Position, beim Kassieren als „davon Trinkgeld“.
+- **Trinkgeld** gibt es nur bei digitaler Zahlung (bar bekommt es der Service direkt). Es ist freiwillig und nicht vorausgewählt (Keins, 1 €, 2 €, 10 % oder eigener Betrag, höchstens 50 €). Es steht
+  getrennt von Positionen, Summe und MwSt.; bei Stripe als eigene Position.
 - Die Texte zur Zahlart stehen in `lib/order/pay.js`.
 
 ## Service rufen

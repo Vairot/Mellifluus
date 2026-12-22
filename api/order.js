@@ -86,7 +86,8 @@ export async function POST(request) {
   if (!mode) return json(503, {error: 'Online-Bestellung ist noch nicht freigeschaltet. Bitte bestellen Sie an der Theke.'});
   let body;
   try { body = await request.json(); } catch { return json(400, {error: 'Ungültige Anfrage.'}); }
-  const {table, cart, key, method, tip = 0, call: isCall} = body || {};
+  const {table, cart, key, method, call: isCall} = body || {};
+  const tip = method === 'cash' ? 0 : body?.tip === undefined ? 0 : body.tip; // bar geht das Trinkgeld direkt an den Service
   const id = `${today()}_${key}`;
   if (!isCall && !ID_RE.test(id)) return json(400, {error: 'Ungültige Anfrage.'});
   if (!isTable(table)) return json(400, {error: 'Dieser Tisch ist nicht bekannt.'});

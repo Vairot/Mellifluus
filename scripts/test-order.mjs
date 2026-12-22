@@ -113,7 +113,7 @@ await (await import('../lib/order/server.js')).db(['DEL', 'mf:limit:call:local']
 const gast = (n, name, method, extra) => buy(`split000000000000${n}`, {table: '9', name, method, ...extra});
 for (const bad of [undefined, '', '   ', '\u200b', '...', 'x'.repeat(21), 5]) assert.equal((await gast(0, bad, 'cash')).status, 400, `Name ${bad}`);
 for (const bad of [undefined, 'bar', 'stripe']) assert.equal((await gast(0, 'Anna', bad)).status, 400, `Zahlart ${bad}`);
-for (const bad of [-1, 1.5, 5001, '100', null]) assert.equal((await gast(0, 'Anna', 'cash', {tip: bad})).status, 400, `Trinkgeld ${bad}`);
+for (const bad of [-1, 1.5, 5001, '100', null]) assert.equal((await gast(0, 'Anna', 'digital', {tip: bad})).status, 400, `Trinkgeld ${bad}`);
 assert.deepEqual([parseTip('1,5'), parseTip('2 €'), parseTip('50'), parseTip('50,01'), parseTip('-1'), parseTip('a')], [150, 200, 5000, null, null, null]);
 const anna = (await gast(1, '  Anna \n  Lena ', 'cash')).order;
 const ben = (await gast(2, 'Ben', 'digital', {tip: 100})).order;
@@ -121,7 +121,8 @@ const cem = (await gast(3, 'Cem', 'cash', {tip: 200})).order;
 const dora = (await gast(4, '<b>Dora</b>', 'cash')).order;
 assert.deepEqual([anna.name, anna.tip, anna.payment.method, anna.payment.unpaid, anna.stations.bar], ['Anna Lena', 0, 'cash', true, 'neu']);
 assert.deepEqual([ben.payment.method, Boolean(ben.payment.unpaid), ben.tip, ben.total], ['test', false, 100, anna.total]);
-assert.deepEqual([cem.tip, cem.total, cem.vat, cem.lines.length], [200, anna.total, anna.vat, anna.lines.length], 'Trinkgeld steht getrennt');
+assert.equal(cem.tip, 0, 'bar nie mit Trinkgeld');
+assert.deepEqual([ben.total, ben.vat, ben.lines.length], [anna.total, anna.vat, anna.lines.length], 'Trinkgeld steht getrennt');
 assert.equal((await gast(1, 'Anna Lena', 'cash')).order.number, anna.number, 'Wiederholung bestellt nicht doppelt');
 const view = async () => (await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders;
 const due = async () => (await view()).filter((o) => o.table === '9' && o.payment.unpaid).map((o) => o.name);

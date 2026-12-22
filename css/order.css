@@ -327,7 +327,6 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-cash-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 1.2rem; }
 .s-cash-who { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
 .s-cash-who small { color: var(--text-muted); font-size: .85rem; }
-.s-cash-tip { display: block; }
 .s-undo span { min-width: 0; overflow-wrap: anywhere; }
 
 /* ------------------------------------------------------------ Ein Schritt je Bildschirm */
