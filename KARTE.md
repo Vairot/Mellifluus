@@ -5,7 +5,7 @@ eingeben; danach reicht ein Tippen auf **Heute anbieten**. Alles Gespeicherte bl
 
 - **Desserts** stehen nur am selben Tag auf der Karte und gehen um Mitternacht von selbst herunter. **Von der Karte nehmen** (z. B. ausverkauft) wirkt sofort.
 - **Monatsspecials** laufen von/bis; **Diesen Monat** setzt heute bis Monatsende, **Nächsten Monat** plant den ganzen nächsten Monat. Start und Ende passieren von selbst, ohne Neubau. Ein früheres Special (auch die alten Poster aus Sanity) kommt mit einem Tippen zurück.
-- Zu sehen auf der Website (über der Speisekarte bzw. im Bereich Monatsspecial).
+- Zu sehen auf der Website (Speisekarte, **Angebot nur heute** unter den Kategorien, bzw. im Bereich Monatsspecial).
   Die Website braucht bis zu einer Minute.
 - **Erinnerung:** Ist an einem der nächsten 14 Tage kein Special vorgesehen, steht das oben auf der Chef-Seite.
 - Der Chef braucht Sanity nicht. Wer dort trotzdem etwas einträgt: es ist dieselbe Sammlung, nichts erscheint doppelt.

@@ -91,7 +91,7 @@ const SPECIAL_TWO_PER_VIEW = '(max-width: 1023px)';
 
 // Was der Chef heute auf die Karte gesetzt hat (chef.html). Ist die Funktion nicht erreichbar,
 // zeigt das Monatsspecial den Stand vom letzten Build.
-const photoUrl = (file) => `/api/karte?foto=${file}&w=1100`;
+const photoUrl = (file, width = 1100) => `/api/karte?foto=${file}&w=${width}`;
 const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text || '' });
 const price = (cents) => (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const getJson = (url) => fetch(url, { cache: 'no-cache' }).then(res => (res.ok ? res.json() : Promise.reject(new Error('no data'))));
@@ -104,12 +104,14 @@ const initTodayDesserts = (karte) => {
     const desserts = items.filter(i => i.kind === 'dessert');
     box.querySelector('ul').replaceChildren(...desserts.map(d => {
       const li = el('li', 'today-card');
-      const img = Object.assign(el('img'), { src: photoUrl(d.photo), alt: '', loading: 'lazy', decoding: 'async' });
+      const img = Object.assign(el('img'), { src: photoUrl(d.photo, 400), alt: '', loading: 'lazy', decoding: 'async' });
       const head = el('p', 'today-head');
       head.append(el('strong', '', d.name), el('span', '', price(d.price)));
-      li.append(img, head);
-      if (d.desc) li.append(el('p', 'today-desc', d.desc));
-      li.append(el('p', 'today-allergens', allergenText(d.allergens)));
+      const text = el('div');
+      text.append(head);
+      if (d.desc) text.append(el('p', 'today-desc', d.desc));
+      text.append(el('p', 'today-allergens', allergenText(d.allergens)));
+      li.append(img, text);
       return li;
     }));
     box.hidden = desserts.length === 0;
