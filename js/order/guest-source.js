@@ -63,9 +63,7 @@ const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlin
 const store = watchGuest(polledIds, () => table, onState);
 let state = store.get();
 const findItem = (id) => getItem(id) || state.today.find((i) => i.id === id);
-// „Heute“ gibt es nur, solange ein Dessert oder Special auf der Karte steht.
-const categories = () => (state.today.length ? [{id: 'heute', name: 'Heute'}, ...CATEGORIES] : CATEGORIES);
-const activeCat = () => (categories().find((c) => c.id === chosenCat) || categories()[0]).id;
+const activeCat = () => chosenCat || CATEGORIES[0].id;
 const closed = () => state.closed || (state.loaded && (!state.payment || state.paused)
   ? 'Online-Bestellen ist gerade nicht möglich. Bitte bestellen Sie an der Theke.' : '');
 
@@ -227,25 +225,25 @@ function picksHtml(soldOut) {
   return items && `<section class="o-group o-picks"><h2>Unsere Empfehlung</h2><ul>${items}</ul></section>`;
 }
 
-// Desserts des Tages und Monatsspecial mit großem Foto.
+// Kleine Karten direkt unter den Kategorien, in jeder Kategorie gleich. „Nur heute“ gilt nur für Desserts,
+// das Monatsspecial trägt sein eigenes Schild. Allergene stehen im Fenster des Artikels.
 function todayHtml(soldOut) {
-  return [['special', 'Monatsspecial'], ['dessert', 'Desserts von heute']].map(([kind, title]) => {
-    const items = state.today.filter((i) => i.kind === kind);
-    const ends = [...new Set(items.map((i) => i.end))];
-    const [, month, date] = (ends[0] || '').split('-');
-    const hint = kind === 'dessert' ? 'wechseln täglich' : ends.length === 1 && date ? `bis ${date}.${month}.` : '';
-    return items.length ? `<section class="o-group o-today"><h2>${title}${hint ? ` <small>${hint}</small>` : ''}</h2><ul>${items.map((i) => itemHtml(i, soldOut.has(i.id), photoUrl(i.photo, 1100))).join('')}</ul></section>` : '';
+  const list = (kind) => state.today.filter((i) => i.kind === kind).map((i) => {
+    const [, month, date] = i.end.split('-');
+    const label = kind === 'special' ? `Monatsspecial${date ? ` bis ${date}.${month}.` : ''}` : '';
+    return itemHtml(label ? {...i, tags: [label]} : i, soldOut.has(i.id), photoUrl(i.photo, 400));
   }).join('');
+  const desserts = list('dessert');
+  const items = desserts + list('special');
+  return items && `<section class="o-group o-today" aria-label="Angebote">${desserts ? '<h2>Angebot nur heute</h2>' : ''}<ul>${items}</ul></section>`;
 }
 
 function menuHtml() {
   const soldOut = new Set(state.soldOut);
-  // Kommt „Heute“ erst dazu, während der Gast liest, bleibt er in seiner Kategorie.
-  if (state.loaded) chosenCat = activeCat();
   const cat = activeCat();
-  const tabs = categories().map((c) => `
+  const tabs = CATEGORIES.map((c) => `
     <button type="button" class="o-tab${c.id === cat ? ' active' : ''}" data-cat="${c.id}" aria-pressed="${c.id === cat}">${esc(c.name)}</button>`).join('');
-  const groups = cat === 'heute' ? todayHtml(soldOut) : GROUPS.filter((g) => g.category === cat).map((g) => {
+  const groups = GROUPS.filter((g) => g.category === cat).map((g) => {
     const items = ITEMS.filter((i) => i.group === g.id).map((i) => itemHtml(i, soldOut.has(i.id))).join('');
     return `<section class="o-group"><h2>${esc(g.name)}${g.subtitle ? ` <small>${esc(g.subtitle)}</small>` : ''}</h2><ul>${items}</ul></section>`;
   }).join('');
@@ -255,6 +253,7 @@ function menuHtml() {
     ${heading(`Hallo ${esc(guest)}, was darf es sein?`)}
     ${callHtml()}
     <nav class="o-tabs" aria-label="Kategorien">${tabs}</nav>
+    ${todayHtml(soldOut)}
     ${picksHtml(soldOut)}
     ${groups}
     <p class="o-footnote"><strong>Allergene &amp; Zusatzstoffe:</strong> Bitte fragen Sie unser Personal.
@@ -890,7 +889,7 @@ function showCategory(id) {
 function chooseName(name) {
   guest = name;
   tableClosed = false;
-  chosenCat = null; // jede Bestellung beginnt bei „Heute“
+  chosenCat = null; // jede Bestellung beginnt vorn
   sessionStorage.setItem(NAME_KEY, name);
   go('menu');
 }
