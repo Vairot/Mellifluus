@@ -176,9 +176,12 @@ function picksHtml(soldOut) {
 
 // Desserts des Tages und Monatsspecial mit großem Foto.
 function todayHtml(soldOut) {
-  return [['special', 'Monatsspecial'], ['dessert', 'Dessert des Tages']].map(([kind, title]) => {
+  return [['special', 'Monatsspecial'], ['dessert', 'Desserts von heute']].map(([kind, title]) => {
     const items = state.today.filter((i) => i.kind === kind);
-    return items.length ? `<section class="o-group o-today"><h2>${title}</h2><ul>${items.map((i) => itemHtml(i, soldOut.has(i.id), photoUrl(i.photo, 1100))).join('')}</ul></section>` : '';
+    const ends = [...new Set(items.map((i) => i.end))];
+    const [, month, date] = (ends[0] || '').split('-');
+    const hint = kind === 'dessert' ? 'wechseln täglich' : ends.length === 1 && date ? `bis ${date}.${month}.` : '';
+    return items.length ? `<section class="o-group o-today"><h2>${title}${hint ? ` <small>${hint}</small>` : ''}</h2><ul>${items.map((i) => itemHtml(i, soldOut.has(i.id), photoUrl(i.photo, 1100))).join('')}</ul></section>` : '';
   }).join('');
 }
 

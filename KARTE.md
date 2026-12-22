@@ -3,7 +3,7 @@
 `chef.html` ist die private Seite für den Chef (Handy oder Tablet). Einmal Foto, Name, kurzen Text, Preis und Allergene
 eingeben; danach reicht ein Tippen auf **Heute anbieten**. Alles Gespeicherte bleibt in der Sammlung.
 
-- **Desserts** stehen nur am selben Tag auf der Karte und gehen um Mitternacht von selbst herunter. **Ausverkauft** nimmt sie sofort herunter.
+- **Desserts** stehen nur am selben Tag auf der Karte und gehen um Mitternacht von selbst herunter. **Von der Karte nehmen** (z. B. ausverkauft) wirkt sofort.
 - **Monatsspecials** laufen von/bis; „Diesen Monat zeigen“ setzt heute bis Monatsende. Getränke gehen an die Bar (19 %), Speisen an die Küche (7 %).
 - Zu sehen auf der Website (über der Speisekarte bzw. im Bereich Monatsspecial) und beim Bestellen am Tisch unter **Heute**.
   Die Website braucht bis zu einer Minute, Bestellen ist sofort gesperrt oder möglich.

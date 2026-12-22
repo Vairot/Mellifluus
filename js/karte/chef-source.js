@@ -15,7 +15,7 @@ const toastEl = document.getElementById('toast');
 
 const KINDS = {
   dessert: {tab: 'Desserts', now: 'Heute auf der Karte', none: 'Heute steht noch kein Dessert auf der Karte.', add: 'Neues Dessert', edit: 'Dessert bearbeiten',
-    show: 'Heute anbieten', hide: 'Ausverkauft', ratio: 1, name: 'z. B. Brownie', desc: 'z. B. Außen knusprig, innen fast flüssig. Für alle, die es richtig schokoladig mögen.'},
+    show: 'Heute anbieten', hide: 'Von der Karte nehmen', ratio: 1, name: 'z. B. Brownie', desc: 'z. B. Cremig und nicht zu süß.'},
   special: {tab: 'Monatsspecial', now: 'Gerade auf der Karte', none: 'Gerade läuft kein Monatsspecial.', add: 'Neues Special', edit: 'Special bearbeiten',
     show: 'Diesen Monat zeigen', hide: 'Beenden', ratio: 3 / 4, name: 'z. B. Pumpkin Spice Latte', desc: 'z. B. Herbst im Glas: warm, würzig und ein bisschen süß.'},
 };
@@ -103,7 +103,7 @@ async function load() {
 const photoHtml = () => `
   <fieldset class="o-fieldset c-photo">
     <legend>Foto</legend>
-    <div id="photoBox">${editing.item ? `<img class="c-saved-photo" src="${esc(photoUrl(editing.item.photo, 1100))}" alt="Gespeichertes Foto">` : '<p class="o-hint">Tageslicht am Fenster ist am besten. Blitz aus, Teller in die Mitte.</p>'}</div>
+    <div id="photoBox">${editing.item ? `<img class="c-saved-photo" src="${esc(photoUrl(editing.item.photo, 1100))}" alt="Gespeichertes Foto">` : '<p class="o-hint">Am Fenster, Blitz aus. Von schräg oben und nah ran. Tellerrand vorher sauber wischen.</p>'}</div>
     <div class="c-photo-buttons">
       <label class="o-btn${editing.item ? '' : ' o-btn-primary'}">${editing.item ? 'Neues Foto' : 'Foto machen oder auswählen'}<input type="file" accept="image/*" id="file" class="c-file"></label>
       ${editing.item?.original ? '<button type="button" class="o-btn" data-adjust>Foto anpassen</button>' : ''}
@@ -120,7 +120,7 @@ const editorHtml = () => `
   <div id="adjust">
     <label class="c-range">Größer <input type="range" name="zoom" min="1" max="3" step="0.05" value="1"></label>
     <label class="c-range">Heller <input type="range" name="brightness" min="-1" max="1" step="0.1" value="0"></label>
-    <label class="o-check"><input type="checkbox" name="soft" checked> Rand weich machen, damit das Dessert im Mittelpunkt steht</label>
+    <label class="o-check"><input type="checkbox" name="soft" checked> Hintergrund weicher</label>
   </div>`;
 
 function openForm(item) {
@@ -135,7 +135,7 @@ function openForm(item) {
     </div>
     ${photoHtml()}
     <label class="o-note-label">Name <input type="text" name="name" maxlength="${NAME_MAX}" placeholder="${k.name}" value="${esc(v.name)}"></label>
-    <label class="o-note-label">Kurzer Text <small>(wie schmeckt es, für wen ist es?)</small>
+    <label class="o-note-label">Ein Satz für den Gast <small>(wie schmeckt es, für wen ist es? Keine Zutaten.)</small>
       <textarea name="desc" class="c-input" rows="3" maxlength="${DESC_MAX}" placeholder="${k.desc}">${esc(v.desc)}</textarea></label>
     <label class="o-note-label">Preis in Euro <input type="text" name="price" inputmode="decimal" maxlength="6" placeholder="4,50" value="${v.price ? (v.price / 100).toFixed(2).replace('.', ',') : ''}"></label>
     ${kind === 'special' ? `
@@ -279,7 +279,7 @@ app.addEventListener('click', (e) => {
   const item = items?.find((i) => i.id === (b.dataset.edit || b.dataset.show));
   if (!item) return;
   if (b.dataset.edit) openForm(item);
-  else act({action: 'show', id: item.id, on: Boolean(b.dataset.on)}, b, `${title(item)} ${b.dataset.on ? 'steht jetzt auf der Karte' : 'ist von der Karte genommen'}.`);
+  else if (!b.dataset.on || item.allergens || confirm('Allergene fehlen noch. Der Gast liest dann „Bitte fragen Sie unser Personal“. Trotzdem anbieten?')) act({action: 'show', id: item.id, on: Boolean(b.dataset.on)}, b, `${title(item)} ${b.dataset.on ? 'steht jetzt auf der Karte' : 'ist von der Karte genommen'}.`);
 });
 app.addEventListener('input', (e) => {
   if (e.target.id !== 'search') return;
