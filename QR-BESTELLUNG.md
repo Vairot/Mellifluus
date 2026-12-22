@@ -8,7 +8,7 @@ auch getrennt (Getränke schon fertig, Essen noch in Arbeit); der Service bringt
 
 Alle an einem Tisch scannen denselben QR-Code, jede Person auf dem eigenen Handy oder reihum auf einem. Ein Schritt je
 Bildschirm, wie am Bestell-Terminal: Name (höchstens 20 Zeichen) → Karte → Prüfen → zwei große Knöpfe
-**Bar bezahlen (beim Service)** / **Digital bezahlen** (dann Trinkgeld) → Bestellnummer mit Stand „Bezahlt“ oder „Noch zu bezahlen“.
+**Bar bezahlen (beim Service)** / **Digital bezahlen** (Fenster mit Trinkgeld; im Testmodus dazu Apple Pay, Google Pay, PayPal und Karte mit erfundenen Daten, auf der echten Seite wählt man bei Stripe) → Bestellnummer mit Stand „Bezahlt“ oder „Noch zu bezahlen“.
 „Mehr bestellen“ zeigt die Namen, die auf diesem Handy heute an diesem Tisch bestellt haben, plus „Neuer Name“. Jeder Name
 hat seinen eigenen Warenkorb. „Zurück“ und die Zurück-Taste gehen einen Schritt zurück, Neuladen bleibt auf dem Schritt.
 

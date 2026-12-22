@@ -338,10 +338,24 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .o-big-input { width: 100%; min-height: 64px; padding: 12px 16px; font-size: 1.6rem; text-align: center; border: 2px solid #cdbf9f; border-radius: 14px; background: #fff; }
 .o-btn-big { min-height: 64px; font-size: 1.3rem; overflow-wrap: anywhere; }
 .o-btn-big small { font-size: .9rem; font-weight: 400; }
-.o-paybtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 150px; margin-top: 14px; padding: 16px; border: 2px solid var(--green); border-radius: 18px; background: #fff; color: var(--green-dark); cursor: pointer; }
-.o-paybtn strong { font-family: var(--font-heading); font-size: 1.5rem; }
-.o-paybtn span { font-weight: 700; }
-.o-paybtn small { color: var(--text-muted); font-size: .9rem; }
+.o-paybtn { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 128px; margin-top: 14px; padding: 18px 16px; text-align: left; border: 2px solid var(--line); border-radius: 20px; background: #fff; color: var(--green-dark); box-shadow: 0 6px 18px rgba(31, 53, 41, .09); cursor: pointer; }
+.o-paybtn:hover, .o-paybtn:focus-visible { border-color: var(--gold); }
 .o-paybtn:disabled { opacity: .6; cursor: progress; }
+.o-payicon { flex: 0 0 60px; display: grid; place-items: center; height: 60px; border-radius: 50%; background: var(--green); color: var(--gold); }
+.o-payicon svg { width: 32px; height: 32px; }
+.o-paytext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.o-paytext strong { font-family: var(--font-heading); font-size: 1.3rem; line-height: 1.2; }
+.o-paytext span { font-weight: 700; }
+.o-paytext small { color: var(--text-muted); font-size: .85rem; }
+.o-paygo { font-size: 2rem; color: var(--gold-deep); }
+.o-window-wrap { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(20, 30, 24, .5); }
+.o-window { width: 100%; max-width: 480px; max-height: 94vh; max-height: 94dvh; overflow-y: auto; padding: 8px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--card); }
+@media (min-width: 640px) { .o-window-wrap { align-items: center; } .o-window { border-radius: 22px; } }
+.o-window-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.o-window .o-wallet { text-align: left; }
+.o-testcard { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; font-size: .9rem; }
+.o-testcard label:first-child { grid-column: 1 / -1; }
+.o-testcard input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--text-muted); }
+.o-testcard[hidden] { display: none; }
 .o-remove { grid-column: 1 / -1; justify-self: start; padding: 0 0 2px; min-height: 32px; font-size: .9rem; }
 .s-cash-row .s-items { flex-basis: 100%; font-size: 1.05rem; text-align: left; }

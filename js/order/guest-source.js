@@ -350,25 +350,57 @@ function reviewHtml() {
     </form>`;
 }
 
-// Trinkgeld gibt es nur bei digitaler Zahlung; bar bekommt es der Service direkt in die Hand.
+const icon = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const PAY_ICONS = {
+  cash: icon('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M5.5 9.5v5M18.5 9.5v5"/>'),
+  digital: icon('<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M10.5 18.5h3M9.5 9.5c1.5-1.5 3.5-1.5 5 0M11 11.5c.6-.6 1.4-.6 2 0"/>'),
+};
+// Nur Testmodus: Zahlarten mit erfundenen Daten. Auf der echten Seite wählt der Gast bei Stripe.
+const WALLETS = [
+  ['applepay', 'Apple Pay', 'Testkarte •••• 4242'],
+  ['googlepay', 'Google Pay', 'gast@example.com'],
+  ['paypal', 'PayPal', 'gast@example.com'],
+  ['karte', 'Kredit- oder Debitkarte', 'Visa, Mastercard'],
+];
+const walletsHtml = () => `
+  <fieldset class="o-fieldset"><legend>Zahlart <small>(Testdaten)</small></legend>${WALLETS.map(([id, name, detail]) => `
+    <label class="o-choice o-wallet"><input type="radio" name="wallet" value="${id}"><span>${name}<small>${detail}</small></span></label>`).join('')}
+    <div class="o-testcard" id="testCard" hidden>
+      <label>Kartennummer <input type="text" value="4242 4242 4242 4242" readonly></label>
+      <label>Gültig bis <input type="text" value="12/30" readonly></label>
+      <label>Prüfziffer <input type="text" value="123" readonly></label>
+    </div>
+  </fieldset>`;
+const tipFieldsHtml = () => `
+  <fieldset class="o-fieldset"><legend>${PAY_TEXT.tip} <small>(freiwillig)</small></legend>
+    <div class="o-tips">${TIPS.map(([value, label]) => `
+      <label class="o-tip"><input type="radio" name="tip" value="${value}"><span>${label}</span></label>`).join('')}
+    </div>
+    <label class="o-note-label" id="tipOwn" hidden>${PAY_TEXT.tip} in Euro
+      <input type="text" name="tipAmount" inputmode="decimal" maxlength="7" placeholder="z. B. 1,50">
+    </label>
+  </fieldset>`;
+
+// Fenster „Digital bezahlen“ über der Auswahl Bar/Digital. Trinkgeld gibt es nur hier; bar bekommt es der Service direkt.
 function tipHtml() {
   const priced = price(basket().rows);
   if (!priced || !priced.lines.length || closed() || !state.payment) return payHtml();
-  return `${backHtml()}
-    <form class="o-screen" data-form="tip">
-      ${heading(`Möchten Sie ${PAY_TEXT.tip} geben?`)}
-      <fieldset class="o-fieldset"><legend>${PAY_TEXT.tip} <small>(freiwillig)</small></legend>
-        <div class="o-tips">${TIPS.map(([value, label]) => `
-          <label class="o-tip"><input type="radio" name="tip" value="${value}"><span>${label}</span></label>`).join('')}
+  const test = state.payment === 'test';
+  return `
+    <div class="o-window-wrap">
+      <form class="o-window o-screen" data-form="tip">
+        <div class="o-window-head">
+          ${heading(PAY_TEXT.digitalChoice)}
+          <button type="button" class="o-close" data-back aria-label="Schließen">×</button>
         </div>
-        <label class="o-note-label" id="tipOwn" hidden>${PAY_TEXT.tip} in Euro
-          <input type="text" name="tipAmount" inputmode="decimal" maxlength="7" placeholder="z. B. 1,50">
-        </label>
-      </fieldset>
-      <div class="o-total"><span>Gesamt</span><strong id="tipTotal">${euro(priced.total)}</strong></div>
-      <button type="button" class="o-btn o-btn-primary o-btn-block o-btn-big" data-pay="digital">Zahlungspflichtig bestellen</button>
-      <p class="o-fine">${esc(state.payment === 'test' ? PAY_TEXT.digitalTestHint : PAY_TEXT.digitalStripeHint)}</p>
-    </form>`;
+        ${test ? walletsHtml() : ''}
+        ${tipFieldsHtml()}
+        <div class="o-total"><span>Gesamt</span><strong id="tipTotal">${euro(priced.total)}</strong></div>
+        <button type="button" class="o-btn o-btn-primary o-btn-block o-btn-big" data-pay="digital">Zahlungspflichtig bestellen</button>
+        <p class="o-fine">${esc(test ? PAY_TEXT.digitalTestHint : PAY_TEXT.digitalStripeHint)}</p>
+      </form>
+    </div>
+    <div inert>${payHtml()}</div>`;
 }
 
 // Trinkgeld nach dem Zeichnen einsetzen: sonst zeichnet jede Eingabe den Bildschirm neu.
@@ -376,10 +408,13 @@ function fillTip() {
   const form = app.querySelector('[data-form=tip]');
   if (!form) return;
   form.elements.tip.value = basket().tip;
+  if (form.elements.wallet) form.elements.wallet.value = basket().wallet || 'applepay';
   form.elements.tipAmount.value = basket().own;
   updateTip();
 }
 function updateTip() {
+  const card = document.getElementById('testCard');
+  if (card) card.hidden = basket().wallet !== 'karte';
   document.getElementById('tipOwn').hidden = basket().tip !== 'own';
   const {total} = price(basket().rows);
   document.getElementById('tipTotal').textContent = euro(total + (tipCents(total) || 0));
@@ -410,13 +445,13 @@ function payHtml() {
       ${heading('Wie möchten Sie zahlen?')}
       <p class="o-total"><span>${esc(guest)}${table ? ` · Tisch ${esc(table)}` : ''}</span><strong>${euro(priced.total)}</strong></p>
       ${[
-    ['cash', PAY_TEXT.cashChoice, PAY_TEXT.cashHint],
-    ['digital', PAY_TEXT.digitalChoice, state.payment === 'test' ? PAY_TEXT.digitalTestHint : PAY_TEXT.digitalStripeHint],
-  ].map(([value, label, hint]) => `
+    ['cash', PAY_TEXT.cashChoice, `Zahlungspflichtig bestellen · ${euro(priced.total)}`, PAY_TEXT.cashHint],
+    ['digital', PAY_TEXT.digitalChoice, state.payment === 'test' ? 'Apple Pay, Google Pay, PayPal, Karte' : 'Karte und weitere Zahlarten', state.payment === 'test' ? PAY_TEXT.digitalTestHint : PAY_TEXT.digitalStripeHint],
+  ].map(([value, label, line, hint]) => `
       <button type="button" class="o-paybtn" ${value === 'cash' ? 'data-pay="cash"' : 'data-tip'}>
-        <strong>${esc(label)}</strong>
-        <span>${value === 'cash' ? `Zahlungspflichtig bestellen · ${euro(priced.total)}` : `Weiter zum ${PAY_TEXT.tip}`}</span>
-        <small>${esc(hint)}</small>
+        <span class="o-payicon">${PAY_ICONS[value]}</span>
+        <span class="o-paytext"><strong>${esc(label)}</strong><span>${line}</span><small>${esc(hint)}</small></span>
+        <span class="o-paygo" aria-hidden="true">›</span>
       </button>`).join('')}
       <p class="o-fine">Es gelten die Preise laut Karte. Bei Problemen hilft unser Personal gern.
         <a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>
@@ -722,8 +757,8 @@ function chooseName(name) {
 app.addEventListener('input', (e) => {
   e.target.setCustomValidity?.('');
   const name = e.target.name;
-  if (name !== 'tip' && name !== 'tipAmount') return;
-  basket()[name === 'tip' ? 'tip' : 'own'] = e.target.value;
+  if (!['tip', 'tipAmount', 'wallet'].includes(name)) return;
+  basket()[name === 'tipAmount' ? 'own' : name] = e.target.value;
   saveCart();
   updateTip();
 });
