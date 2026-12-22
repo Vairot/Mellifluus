@@ -54,3 +54,12 @@ for (const item of ITEMS) {
 }
 
 console.log(`✓ Speisekarte ok (${ITEMS.length} Artikel)`);
+
+// Jedes Getränk hat einen Kurztext, und kein Text hängt an einer unbekannten ID.
+{
+  const {ITEMS} = await import('../lib/order/menu-data.js');
+  const {DRINK_TEXT} = await import('../lib/order/drink-text.js');
+  const drinks = ITEMS.filter((i) => i.station === 'bar').map((i) => i.id);
+  const missing = drinks.filter((id) => !DRINK_TEXT[id]), unknown = Object.keys(DRINK_TEXT).filter((id) => !drinks.includes(id));
+  if (missing.length || unknown.length) throw new Error(`Getränketexte: fehlen ${missing}, unbekannt ${unknown}`);
+}

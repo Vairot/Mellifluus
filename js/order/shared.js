@@ -3,7 +3,8 @@
 import {euro} from '../../lib/order/pricing.js';
 import {PAY_TEXT, PAY_NAMES, toPay} from '../../lib/order/pay.js';
 
-export const STATION_NAMES = {kitchen: 'Küche', bar: 'Bar'};
+export const STATION_NAMES = {kitchen: 'Küche', bar: 'Bar'}; // Personal
+export const GUEST_STATION_NAMES = {kitchen: 'Essen', bar: 'Getränke'};
 export const STATUS_TEXT = {neu: 'Eingegangen', 'in-arbeit': 'In Zubereitung', fertig: 'Fertig'};
 
 // Wie der Server (today): Bestell-IDs beginnen mit diesem Tag.

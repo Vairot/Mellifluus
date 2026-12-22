@@ -18,6 +18,7 @@ async function renderGrid() {
       <span class="t-qr">${svgs[i]}</span>
       <span class="t-steps-line">Scannen · Bestellen · Bezahlen</span>
       <span class="t-cta">Ohne Warteschlange. Wir bringen alles an Ihren Tisch.</span>
+      <span class="t-cta">Specialty Coffee · 100% Halal</span>
     </a>`).join('');
 }
 renderGrid();

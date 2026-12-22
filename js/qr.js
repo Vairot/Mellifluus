@@ -12,4 +12,5 @@ Minimum version required to store current data is: `+i+`.
       <span class="t-qr">${t[r]}</span>
       <span class="t-steps-line">Scannen \xB7 Bestellen \xB7 Bezahlen</span>
       <span class="t-cta">Ohne Warteschlange. Wir bringen alles an Ihren Tisch.</span>
+      <span class="t-cta">Specialty Coffee \xB7 100% Halal</span>
     </a>`).join("")}zn();if(location.hostname!=="www.mellifluus.de"){let n=document.getElementById("originNote");n.hidden=!1,n.textContent=`Achtung: Diese Codes f\xFChren zu ${location.host}. Zum Aufstellen im Caf\xE9 diese Seite auf www.mellifluus.de \xF6ffnen und dort drucken.`}})();

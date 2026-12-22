@@ -8,7 +8,9 @@ import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.
 import {watchGuest, placeOrder, findOrder, callService, offlineBadge} from './store.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
 import {PAY_TEXT, NAME_MAX, NAME_ERROR, TIP_ERROR, cleanName, parseTip, toPay} from '../../lib/order/pay.js';
-import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay} from './shared.js';
+import {receiptHtml, GUEST_STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay} from './shared.js';
+import {DRINK_TEXT} from '../../lib/order/drink-text.js';
+import {PICKS, SWEET_WITH_DRINKS, DRINKS_WITH_FOOD} from '../../lib/order/picks.js';
 
 const params = new URLSearchParams(location.search);
 
@@ -112,6 +114,7 @@ const closedHtml = () => (closed() ? `<p class="o-error">${closed()}</p>` : '');
 function nameHtml() {
   return `${backHtml()}${closedHtml()}
     <form class="o-screen" data-form="name">
+      <p class="o-claim">Specialty Coffee · 100% Halal</p>
       ${heading('Wie heißen Sie?')}
       <input type="text" class="o-big-input" name="guest" required maxlength="${NAME_MAX}" autocomplete="given-name" aria-label="Ihr Vorname" placeholder="Vorname">
       <button type="submit" class="o-btn o-btn-primary o-btn-block o-btn-big">Weiter</button>
@@ -136,27 +139,42 @@ function startHtml() {
     ${myOrdersHtml()}`;
 }
 
+const descOf = (item) => item.desc || DRINK_TEXT[item.id];
+
+function itemHtml(item, out, img) {
+  const tags = (item.tags || []).map((t) => `<span class="o-tag">${esc(t)}</span>`).join('');
+  const desc = descOf(item);
+  return `
+    <li>
+      <button type="button" class="o-item${img ? ' o-item-photo' : ''}" data-item="${item.id}" ${out ? 'disabled' : ''}>
+        ${img ? `<img src="${esc(img)}" alt="" width="64" height="64">` : ''}
+        <span class="o-item-text">
+          <span class="o-item-name">${esc(item.name)} ${tags}</span>
+          ${desc ? `<span class="o-item-desc">${esc(desc)}</span>` : ''}
+          ${out ? '<span class="o-soldout">Gerade ausverkauft</span>' : ''}
+        </span>
+        <span class="o-item-price">${euro(item.price)}${item.options.some((o) => o.id === 'size') ? '<small>ab</small>' : ''}</span>
+        <span class="o-item-add" aria-hidden="true">+</span>
+      </button>
+    </li>`;
+}
+
+// Nur in der ersten Kategorie, damit die anderen Listen direkt beginnen.
+function picksHtml(soldOut) {
+  if (activeCat !== CATEGORIES[0].id) return '';
+  const items = PICKS.filter((p) => !soldOut.has(p.id)).map((p) => {
+    const item = ITEMS.find((i) => i.id === p.id);
+    return item ? itemHtml(item, false, p.img) : '';
+  }).join('');
+  return items && `<section class="o-group o-picks"><h2>Unsere Empfehlung</h2><ul>${items}</ul></section>`;
+}
+
 function menuHtml() {
   const soldOut = new Set(state.soldOut);
   const tabs = CATEGORIES.map((c) => `
     <button type="button" class="o-tab${c.id === activeCat ? ' active' : ''}" data-cat="${c.id}" aria-pressed="${c.id === activeCat}">${esc(c.name)}</button>`).join('');
   const groups = GROUPS.filter((g) => g.category === activeCat).map((g) => {
-    const items = ITEMS.filter((i) => i.group === g.id).map((i) => {
-      const out = soldOut.has(i.id);
-      const tags = (i.tags || []).map((t) => `<span class="o-tag">${esc(t)}</span>`).join('');
-      return `
-        <li>
-          <button type="button" class="o-item" data-item="${i.id}" ${out ? 'disabled' : ''}>
-            <span class="o-item-text">
-              <span class="o-item-name">${esc(i.name)} ${tags}</span>
-              ${i.desc ? `<span class="o-item-desc">${esc(i.desc)}</span>` : ''}
-              ${out ? '<span class="o-soldout">Gerade ausverkauft</span>' : ''}
-            </span>
-            <span class="o-item-price">${euro(i.price)}${i.options.some((o) => o.id === 'size') ? '<small>ab</small>' : ''}</span>
-            <span class="o-item-add" aria-hidden="true">+</span>
-          </button>
-        </li>`;
-    }).join('');
+    const items = ITEMS.filter((i) => i.group === g.id).map((i) => itemHtml(i, soldOut.has(i.id))).join('');
     return `<section class="o-group"><h2>${esc(g.name)}${g.subtitle ? ` <small>${esc(g.subtitle)}</small>` : ''}</h2><ul>${items}</ul></section>`;
   }).join('');
 
@@ -165,6 +183,7 @@ function menuHtml() {
     ${heading(`Hallo ${esc(guest)}, was darf es sein?`)}
     ${callHtml()}
     <nav class="o-tabs" aria-label="Kategorien">${tabs}</nav>
+    ${picksHtml(soldOut)}
     ${groups}
     <p class="o-footnote"><strong>Allergene &amp; Zusatzstoffe:</strong> Bitte fragen Sie unser Personal.
     Alle Preise in Euro inkl. MwSt.</p>`;
@@ -210,7 +229,7 @@ const payLine = (o) => `<span class="o-pay${o.payment.unpaid ? ' o-pay-due' : ''
 
 function stationSummary(o) {
   return Object.entries(o.stations)
-    .map(([st, s]) => `${STATION_NAMES[st]}: <span class="o-status o-status-${s}">${STATUS_TEXT[s]}</span>`)
+    .map(([st, s]) => `${GUEST_STATION_NAMES[st]}: <span class="o-status o-status-${s}">${STATUS_TEXT[s]}</span>`)
     .join(' · ');
 }
 
@@ -244,10 +263,10 @@ function openItem(id) {
       <h2 id="sheetTitle">${esc(item.name)}</h2>
       <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
     </div>
-    ${item.desc ? `<p class="o-sheet-desc">${esc(item.desc)}</p>` : ''}
+    ${descOf(item) ? `<p class="o-sheet-desc">${esc(descOf(item))}</p>` : ''}
     ${item.allergens?.length ? `<p class="o-sheet-desc">Allergene: ${esc(item.allergens.join(', '))}</p>` : ''}
     ${opts}
-    <label class="o-note-label">Hinweis für ${STATION_NAMES[item.station] === 'Küche' ? 'die Küche' : 'die Bar'} <small>(optional)</small>
+    <label class="o-note-label">Hinweis zum ${item.station === 'kitchen' ? 'Essen' : 'Getränk'} <small>(optional)</small>
       <input type="text" name="note" maxlength="140" placeholder="${item.station === 'kitchen' ? 'z. B. ohne Zwiebeln' : 'z. B. extra heiß, wenig Eis'}">
     </label>
     <div class="o-sheet-foot">
@@ -308,6 +327,28 @@ function tipCents(total) {
   return own.trim() ? parseTip(own) : 0;
 }
 
+// Nur Getränke im Korb: etwas Süßes; nur Essen: ein Getränk. Legt nie selbst etwas hinein.
+function suggestHtml(cart) {
+  const stations = new Set(cart.map((r) => ITEMS.find((i) => i.id === r.id)?.station));
+  if (stations.has('bar') === stations.has('kitchen')) return '';
+  const rows = (stations.has('bar') ? SWEET_WITH_DRINKS : DRINKS_WITH_FOOD)
+    .filter((id) => !state.soldOut.includes(id))
+    .map((id) => ITEMS.find((i) => i.id === id)).filter(Boolean).slice(0, 2)
+    .map((i) => `
+      <li><span>${esc(i.name)}</span><span>${euro(i.price)}</span>
+        <button type="button" class="o-item-add" data-suggest="${i.id}" aria-label="${esc(i.name)} hinzufügen">+</button></li>`).join('');
+  return rows && `<div class="o-suggest"><p>Dazu passt:</p><ul>${rows}</ul></div>`;
+}
+
+// Mit Auswahl (Milch, Sorte …) öffnet sich der normale Dialog.
+function addSuggestion(id) {
+  const item = ITEMS.find((i) => i.id === id);
+  if (item.options.length) { openItem(id); return; }
+  addToCart({item, sel: {}, qty: 1, note: ''});
+  draw();
+  app.querySelector('h1').focus({preventScroll: true});
+}
+
 function reviewHtml() {
   const cart = basket().rows;
   const priced = price(cart);
@@ -341,6 +382,7 @@ function reviewHtml() {
       ${priced && cart.length ? `
         <p class="o-vat">enthält ${priced.vat.map((v) => `${v.rate} % MwSt. ${euro(v.tax)}`).join(', ')}</p>
         <div class="o-total"><span>Gesamt</span><strong>${euro(priced.total)}</strong></div>
+        ${closed() ? '' : suggestHtml(cart)}
         <div class="o-place">
           <span>Ihr Platz: <strong>${table ? `Tisch ${esc(table)}` : 'noch nicht gewählt'}</strong></span>
           <button type="button" class="o-link" data-pick-table>${table ? 'ändern' : 'Tisch wählen'}</button>
@@ -591,7 +633,7 @@ function orderHtml(id) {
   const ready = isReady(o);
   const steps = Object.entries(o.stations).map(([st, s]) => `
     <li class="o-step o-step-${s}">
-      <span class="o-step-name">${STATION_NAMES[st]}</span>
+      <span class="o-step-name">${GUEST_STATION_NAMES[st]}</span>
       <span class="o-step-items">${esc(o.lines.filter((l) => l.station === st).map((l) => `${l.qty}× ${l.name}`).join(', '))}</span>
       <span class="o-status o-status-${s}">${o.stationServed?.[st] ? 'Serviert' : STATUS_TEXT[s]}</span>
     </li>`).join('');
@@ -696,7 +738,7 @@ function closeSheet() {
 }
 
 // Nach dem Schließen neu zeichnen (z. B. ausverkauft-Status, der währenddessen kam).
-sheet.addEventListener('close', () => { draw(); if (opener?.isConnected) opener.focus?.(); });
+sheet.addEventListener('close', () => { draw(); (opener?.isConnected ? opener : app.querySelector('h1'))?.focus?.({preventScroll: true}); });
 
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet(); // Klick neben das Blatt
@@ -741,6 +783,7 @@ app.addEventListener('click', (e) => {
   if (t.hasAttribute('data-call')) ringService(t);
   if (t.dataset.cat) showCategory(t.dataset.cat);
   if (t.dataset.item) openItem(t.dataset.item);
+  if (t.dataset.suggest) addSuggestion(t.dataset.suggest);
   if (t.dataset.cartQty) changeCartQty(Number(t.dataset.cartQty), Number(t.dataset.delta));
   if (t.dataset.remove) changeCartQty(Number(t.dataset.remove), -MAX_QTY);
   if (t.hasAttribute('data-pick-table')) openTablePicker();

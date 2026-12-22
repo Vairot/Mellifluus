@@ -70,6 +70,15 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
   width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
   background: var(--green); color: #fff; font-size: 1.3rem; font-weight: 700;
 }
+.o-item-photo { grid-template-columns: 64px 1fr auto 36px; }
+.o-item-photo img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
+.o-picks .o-item { border-color: var(--gold); background: #fff; }
+.o-suggest { margin-top: 14px; text-align: left; }
+.o-suggest p { margin: 0; color: var(--text-muted); font-weight: 700; font-size: .9rem; }
+.o-suggest ul { list-style: none; margin: 0; padding: 0; }
+.o-suggest li { display: grid; grid-template-columns: 1fr auto 36px; align-items: center; gap: 12px; padding: 4px 0; font-size: .95rem; }
+.o-suggest .o-item-add { border: 0; padding: 0; cursor: pointer; }
+.o-claim { margin: 8px 0 0; color: var(--gold-deep); font-weight: 700; letter-spacing: .04em; }
 .o-tag { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #e3efe3; color: var(--ok); vertical-align: 2px; }
 .o-soldout { color: var(--closed); font-weight: 700; font-size: .85rem; }
 .o-footnote { color: var(--text-muted); font-size: .85rem; margin-top: 24px; }
@@ -144,7 +153,7 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .o-confirm { text-align: center; padding: 24px 0; }
 .o-confirm-kicker { margin: 0; color: var(--ok); font-weight: 700; }
 .o-steps { margin: 20px 0; text-align: left; }
-.o-step { display: grid; grid-template-columns: 70px 1fr auto; gap: 10px; align-items: center; padding: 14px; margin-bottom: 8px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
+.o-step { display: grid; grid-template-columns: 5.5em 1fr auto; gap: 10px; align-items: center; padding: 14px; margin-bottom: 8px; background: #fff; border: 1px solid var(--line); border-radius: 12px; }
 .o-step-name { font-weight: 700; }
 .o-step-items { color: var(--text-muted); font-size: .88rem; overflow-wrap: anywhere; }
 .o-step-fertig { border-color: var(--ok); }
