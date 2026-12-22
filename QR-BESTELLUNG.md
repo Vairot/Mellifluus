@@ -29,6 +29,16 @@ der Tisch mit Wartezeit und Ton, der Service tippt „Erledigt“; bis dahin ste
 es nur einen offenen Ruf, er verfällt nach 4 Stunden. Rufen geht auch bei pausiertem Bestellen, aber nicht außerhalb der
 Öffnungszeiten und nur, wenn die Bestellung freigeschaltet ist (siehe „Einrichten“).
 
+## Tisch frei
+
+Der Service-Bildschirm zeigt unter „Tische“, wie viele frei sind. Ein Tisch wird mit der ersten Bestellung (oder einem Ruf)
+besetzt, ohne Handy mit „Besetzen“. Gehen die Gäste: „Tisch frei“ (mit Nachfrage, wenn noch etwas offen ist). Die Handys
+dieser Gäste vergessen Namen, Warenkorb und Bestellungen. Unbezahltes und nicht Serviertes bleibt als „vorherige Gäste“
+stehen (wie alles Offene nur bis Mitternacht). 15 Minuten lang „Zurücknehmen“, solange niemand Neues da ist. Gelöscht wird nichts.
+
+Grenze: Wer früher dort saß und die Adresse behält, kann den Tisch neu öffnen und bestellen; der gedruckte QR-Code ist
+immer derselbe und kann das nicht verhindern.
+
 ## Seiten
 
 | Seite | Wofür |

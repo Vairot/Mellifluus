@@ -368,3 +368,8 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .o-testcard[hidden] { display: none; }
 .o-remove { grid-column: 1 / -1; justify-self: start; padding: 0 0 2px; min-height: 32px; font-size: .9rem; }
 .s-cash-row .s-items { flex-basis: 100%; font-size: 1.05rem; text-align: left; }
+.s-tables { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.s-tile { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; border: 2px dashed var(--line); text-align: center; }
+.s-tile-busy { border: 2px solid var(--gold); background: #fff; }
+.s-tile .s-btn:first-of-type { margin-top: auto; }
+.s-prev { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--closed); color: #fff; font-size: .85rem; font-weight: 700; }
