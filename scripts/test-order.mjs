@@ -10,6 +10,7 @@ const staff = await import('../api/staff.js');
 const webhook = await import('../api/stripe-webhook.js');
 const {paymentMode} = await import('../lib/order/server.js');
 const {ITEMS} = await import('../lib/order/menu-data.js');
+const {parseTip} = await import('../lib/order/pay.js');
 const {closedMessage, CLOSURE} = await import('../lib/order/hours.js');
 
 const drink = ITEMS.find((i) => i.station === 'bar').id;
@@ -22,7 +23,8 @@ const call = async (fn, path, {body, key: staffKey} = {}) => {
   }));
   return {status: res.status, ...(await res.json())};
 };
-const buy = (key, extra = {}) => call(guest.POST, '/api/order', {body: {table: '5', key, cart: [{id: drink, qty: 1, price: 1}, {id: food, qty: 2}]}, ...extra});
+const buy = (key, extra = {}) => call(guest.POST, '/api/order', {body: {table: '5', key, name: 'Test', method: 'digital', cart: [{id: drink, qty: 1, price: 1}, {id: food, qty: 2}], ...extra}});
+const seen2 = async (id) => (await call(guest.GET, `/api/order?ids=${id}`)).orders[0];
 const act = (body) => call(staff.POST, '/api/staff', {body, key: 'geheim-geheim-geheim'});
 
 // Bestellen: Server rechnet, nummeriert, und dieselbe Bestellung entsteht nie doppelt
@@ -107,14 +109,69 @@ for (let i = 0; i < 300; i++) await ring('8');
 assert.equal((await ring('8')).status, 429);
 await (await import('../lib/order/server.js')).db(['DEL', 'mf:limit:call:local']);
 
+// Getrennt zahlen: vier Personen an Tisch 9, bar und digital gemischt
+const gast = (n, name, method, extra) => buy(`split000000000000${n}`, {table: '9', name, method, ...extra});
+for (const bad of [undefined, '', '   ', '\u200b', '...', 'x'.repeat(21), 5]) assert.equal((await gast(0, bad, 'cash')).status, 400, `Name ${bad}`);
+for (const bad of [undefined, 'bar', 'stripe']) assert.equal((await gast(0, 'Anna', bad)).status, 400, `Zahlart ${bad}`);
+for (const bad of [-1, 1.5, 5001, '100', null]) assert.equal((await gast(0, 'Anna', 'cash', {tip: bad})).status, 400, `Trinkgeld ${bad}`);
+assert.deepEqual([parseTip('1,5'), parseTip('2 €'), parseTip('50'), parseTip('50,01'), parseTip('-1'), parseTip('a')], [150, 200, 5000, null, null, null]);
+const anna = (await gast(1, '  Anna \n  Lena ', 'cash')).order;
+const ben = (await gast(2, 'Ben', 'digital', {tip: 100})).order;
+const cem = (await gast(3, 'Cem', 'cash', {tip: 200})).order;
+const dora = (await gast(4, '<b>Dora</b>', 'cash')).order;
+assert.deepEqual([anna.name, anna.tip, anna.payment.method, anna.payment.unpaid, anna.stations.bar], ['Anna Lena', 0, 'cash', true, 'neu']);
+assert.deepEqual([ben.payment.method, Boolean(ben.payment.unpaid), ben.tip, ben.total], ['test', false, 100, anna.total]);
+assert.deepEqual([cem.tip, cem.total, cem.vat, cem.lines.length], [200, anna.total, anna.vat, anna.lines.length], 'Trinkgeld steht getrennt');
+assert.equal((await gast(1, 'Anna Lena', 'cash')).order.number, anna.number, 'Wiederholung bestellt nicht doppelt');
+const view = async () => (await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders;
+const due = async () => (await view()).filter((o) => o.table === '9' && o.payment.unpaid).map((o) => o.name);
+const cash = (ids, paid = true, at) => act({action: 'paid', ids, paid, at});
+assert.deepEqual(await due(), ['Anna Lena', 'Cem', '<b>Dora</b>']);
+assert.equal((await call(staff.POST, '/api/staff', {body: {action: 'paid', ids: [cem.id], paid: true}, key: 'falsch'})).status, 401);
+for (const ids of [[], 'x', [ben.id], [cem.id, ben.id], [cem.id, 'quatsch'], [`${cem.id.slice(0, 11)}unbekannt0000000`]]) assert.equal((await cash(ids)).status, 400, String(ids));
+assert.equal((await act({action: 'paid', ids: [cem.id]})).status, 400);
+assert.equal((await due()).length, 3, 'abgelehnt ändert nichts');
+
+// Kassiert werden nur die gezeigten Bestellungen; eine neue derselben Person bleibt offen
+const later = (await gast(5, 'Anna Lena', 'cash')).order;
+await cash([anna.id]);
+const paidAt = (await seen2(anna.id)).payment.paidAt;
+assert.ok(paidAt);
+await cash([anna.id]);
+assert.equal((await seen2(anna.id)).payment.paidAt, paidAt, 'zweimal tippen ändert nichts');
+assert.deepEqual(await due(), ['Cem', '<b>Dora</b>', 'Anna Lena']);
+assert.equal((await seen2(later.id)).payment.unpaid, true);
+await cash([anna.id], false, paidAt - 1);
+assert.equal((await seen2(anna.id)).payment.unpaid, false, 'veraltetes Zurücknehmen wirkt nicht');
+await cash([anna.id], false, paidAt);
+assert.equal((await seen2(anna.id)).payment.unpaid, true);
+
+// Serviert, aber unbezahlt: bleibt stehen; serviert und bezahlt: nach 15 min weg
+for (const o of [ben, cem, dora]) for (const station of ['bar', 'kitchen']) {
+  await act({action: 'station', id: o.id, station, status: 'fertig'});
+  await act({action: 'served', id: o.id, station, served: true});
+}
+await cash([dora.id]);
+const t0 = Date.now;
+Date.now = () => t0() + 16 * 60000;
+const names = (await view()).filter((o) => o.table === '9').map((o) => o.name);
+assert.ok(names.includes('Cem') && !names.includes('Ben') && !names.includes('<b>Dora</b>'), String(names));
+await cash([cem.id]);
+assert.ok((await view()).some((o) => o.id === cem.id), 'spät kassiert: noch zurücknehmbar');
+Date.now = () => t0() + 32 * 60000;
+assert.ok(!(await view()).some((o) => o.id === cem.id));
+Date.now = t0;
+
 // Auf Vercel ohne Datenbank: geschlossen. Live-Schlüssel werden nie benutzt.
 process.env.VERCEL = '1';
 assert.equal(paymentMode(), null);
 assert.equal((await buy('ffffffffffffffff')).status, 503);
+assert.equal((await buy('ffffffffffffffff', {method: 'cash'})).status, 503, 'auch bar gesperrt');
 Object.assign(process.env, {KV_REST_API_URL: 'x', KV_REST_API_TOKEN: 'x', ORDER_TEST_PAYMENT: '1', VERCEL_ENV: 'preview'});
 assert.equal(paymentMode(), 'test');
 process.env.VERCEL_ENV = 'production';
 assert.equal(paymentMode(), null, 'Testzahlung nie auf der echten Seite');
+assert.equal((await buy('ffffffffffffffff', {method: 'cash'})).status, 503, 'bar auch auf der echten Seite gesperrt');
 for (const k of ['VERCEL', 'VERCEL_ENV', 'KV_REST_API_URL', 'KV_REST_API_TOKEN', 'ORDER_TEST_PAYMENT']) delete process.env[k];
 process.env.STRIPE_SECRET_KEY = 'sk_live_x';
 assert.equal(paymentMode(), 'test');
@@ -165,11 +222,24 @@ const seen = async (orderId) => (await call(guest.GET, `/api/order?ids=${orderId
 const count = async () => (await call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'})).orders.length;
 
 // Anlegen; Wiederholung ist dieselbe Stripe-Anfrage
-const s = await buy('9999999999999999');
+const emil = {name: 'Emil', tip: 150};
+const s = await buy('9999999999999999', emil);
 assert.equal(s.url, 'https://stripe.example/pay/1');
-assert.equal((await buy('9999999999999999')).url, s.url);
+assert.equal((await buy('9999999999999999', emil)).url, s.url);
+assert.equal(lastForm.get('line_items[2][price_data][product_data][name]'), 'Trinkgeld');
+assert.equal(lastForm.get('line_items[2][price_data][unit_amount]'), '150');
+assert.equal([...sessions.keys()][0].split(':')[2], '150', 'Trinkgeld im Idempotency-Key');
 assert.equal(lastForm.get('excluded_payment_method_types[0]'), 'sepa_debit');
 assert.equal(await seen(s.id), undefined, 'unbezahlt: keine Bestellung');
+
+assert.equal((await buy('4444444444444444', {method: 'cash'})).order.payment.unpaid, true, 'bar geht auch mit Stripe ohne Bezahlseite');
+// Betrag ohne Trinkgeld bezahlt: weder Webhook noch Nachfrage nehmen an
+const short = await buy('3333333333333333', {tip: 100});
+pay(short.id);
+sessionOf(short.id).amount_total -= 100;
+console.error = ((orig) => (...args) => (String(args[0]).startsWith('Betrag') ? null : orig(...args)))(console.error);
+assert.equal((await hook(short.id)).status, 500);
+assert.equal(await seen(short.id), undefined);
 
 // Bezahlt per Webhook, doppelt zugestellt
 const before = await count();
@@ -178,6 +248,7 @@ assert.equal((await hook(s.id)).status, 200);
 assert.equal((await hook(s.id)).status, 200);
 assert.equal(await count(), before + 1);
 assert.equal((await seen(s.id)).payment.method, 'stripe');
+assert.deepEqual([(await seen(s.id)).name, (await seen(s.id)).tip], ['Emil', 150], 'Name und Trinkgeld kommen über den Webhook mit');
 assert.equal((await buy('9999999999999999')).order.number, (await seen(s.id)).number);
 
 // Bezahlt, Webhook fehlt: Rückkehr des Gastes fragt bei Stripe nach; der späte Webhook ändert nichts

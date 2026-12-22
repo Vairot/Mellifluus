@@ -3,7 +3,8 @@
 // checkout.session.async_payment_succeeded) und das Geheimnis als STRIPE_WEBHOOK_SECRET in Vercel hinterlegen.
 
 import {createHmac, timingSafeEqual} from 'node:crypto';
-import {json, db, markPaid, getOrder, ID_RE} from '../lib/order/server.js';
+import {toPay} from '../lib/order/pay.js';
+import {json, db, acceptOrder, getOrder, ID_RE} from '../lib/order/server.js';
 
 export function validSignature(payload, header, secret, now = Date.now()) {
   const parts = (header || '').split(',').map((p) => p.split('='));
@@ -31,10 +32,10 @@ export async function POST(request) {
     return json(500, {error: 'Bestellung unbekannt.'});
   }
   const {order} = JSON.parse(raw);
-  if (s.amount_total !== order.total) {
+  if (s.amount_total !== toPay(order)) {
     console.error(`Betrag passt nicht: ${id} ${s.payment_intent}`);
     return json(500, {error: 'Betrag passt nicht.'});
   }
-  await markPaid(order, {method: 'stripe', ref: s.payment_intent || s.id, test: !event.livemode});
+  await acceptOrder(order, {method: 'stripe', ref: s.payment_intent || s.id, test: !event.livemode});
   return json(200, {ok: true});
 }

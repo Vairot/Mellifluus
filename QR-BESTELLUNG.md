@@ -1,8 +1,24 @@
 # Bestellen am Tisch (QR)
 
-Jeder Tisch hat einen eigenen QR-Code (`bestellen.html?t=5`). Der Gast bestellt und bezahlt am Handy. Die Küche sieht nur
+Jeder Tisch hat einen eigenen QR-Code (`bestellen.html?t=5`). Der Gast bestellt am Handy und bezahlt digital oder bar. Die Küche sieht nur
 Speisen, die Bar nur Getränke; beide tippen „Starten“ und „Fertig“. Der Service-Bildschirm zeigt je Tisch, was bereit ist,
 auch getrennt (Getränke schon fertig, Essen noch in Arbeit); der Service bringt es hin und tippt „serviert“.
+
+## Getrennt zahlen
+
+Alle an einem Tisch scannen denselben QR-Code, jede Person auf dem eigenen Handy. Vor dem Bestellen gibt sie ihren Namen ein
+(höchstens 20 Zeichen, nur für diesen Besuch gemerkt) und wählt **Bar bezahlen (beim Service)** oder **Digital bezahlen**.
+Jede Person sieht und bezahlt nur die eigenen Bestellungen, mit Stand „Bezahlt“ oder „Noch zu bezahlen“.
+
+- Der Name steht auf den Bons von Küche, Bar und Service, damit alles an die richtige Person geht.
+- Barzahlung geht **sofort** in Küche und Bar, also wird gekocht, bevor kassiert ist. Wer geht, ohne zu zahlen, hat schon gegessen.
+- Der Service-Bildschirm listet unter „Kassieren (Bar)“ je Tisch und Name, was offen ist, mit Tischsumme. „Bezahlt“ hakt genau
+  die angezeigten Bestellungen ab, „Zurücknehmen“ korrigiert einen Fehltipp (15 Minuten lang). Offenes bleibt auch nach dem
+  Servieren stehen, allerdings nur **bis Mitternacht**: vor Ladenschluss prüfen, dass die Liste leer ist.
+- „Bezahlt“ auf dem Bildschirm ist **keine Kassenbuchung**: der Service muss jede Barzahlung zusätzlich in Kasse/TSE buchen.
+- **Trinkgeld** ist freiwillig und nicht vorausgewählt (Keins, 1 €, 2 €, 10 % oder eigener Betrag, höchstens 50 €). Es steht
+  getrennt von Positionen, Summe und MwSt.; bei Stripe als eigene Position, beim Kassieren als „davon Trinkgeld“.
+- Die Texte zur Zahlart stehen in `lib/order/pay.js`.
 
 ## Service rufen
 
@@ -69,7 +85,8 @@ npm test        # Regeln des Bestell-Servers
 | Vercel-Tarif: der Gratis-Tarif „Hobby“ ist nur für nicht-kommerzielle Nutzung, fürs Café braucht es „Pro“ | Inhaber |
 | Upstash-Datenbank und Stripe-Konto auf den Namen des Cafés | Inhaber |
 | Kasse/TSE: wie die Online-Verkäufe in die Kasse bzw. TSE kommen (z. B. fiskaly), Belegpflicht, DSFinV-K | Inhaber + Steuerberater + Kassenanbieter |
-| Datenschutzerklärung um Bestellung, Stripe und Upstash ergänzen; AGB/Widerruf prüfen | Inhaber + Rechtsberatung |
+| Datenschutzerklärung um Bestellung (inkl. Name des Gasts, mit der Bestellung 30 Tage gespeichert), Stripe und Upstash ergänzen; AGB/Widerruf prüfen | Inhaber + Rechtsberatung |
+| Trinkgeld getrennt erfassen: Kasse und steuerliche Behandlung, vor allem digitales Trinkgeld, das an das Personal weitergegeben wird | Inhaber + Steuerberater |
 | Allergene und Zusatzstoffe je Artikel (`allergens: [...]` in `lib/order/menu-data.js`) | Küche |
 | Anzahl und Namen der Tische | Café |
 
@@ -78,7 +95,7 @@ kleine Code-Änderung in `lib/order/server.js`, sobald TSE und Steuerberater gek
 
 ## Noch nicht enthalten
 
-Storno und Rückerstattung (derzeit über das Stripe-Dashboard), Barzahlung oder Zahlen an der Theke, Beleg per E-Mail.
+Storno und Rückerstattung (derzeit über das Stripe-Dashboard), Beleg per E-Mail.
 
 ## Öffnungszeiten
 

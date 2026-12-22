@@ -7,6 +7,7 @@ import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
 import {watchGuest, placeOrder, findOrder, callService, offlineBadge} from './store.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
+import {PAY_TEXT, NAME_MAX, NAME_ERROR, TIP_ERROR, cleanName, parseTip, toPay} from '../../lib/order/pay.js';
 import {receiptHtml, STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay} from './shared.js';
 
 const params = new URLSearchParams(location.search);
@@ -22,6 +23,9 @@ const MINE_KEY = 'mellifluus-mine';
 const AWAIT_KEY = 'mellifluus-awaiting'; // Stripe-Bestellung, deren Zahlung noch bestätigt wird
 const KEY_KEY = 'mellifluus-order-key';
 const TABLE_KEY = 'mellifluus-table';
+// Name und Zahlart gelten nur für diesen Besuch (Tab).
+const NAME_KEY = 'mellifluus-name';
+const METHOD_KEY = 'mellifluus-method';
 const ORDER_ID = /^\d{4}-\d{2}-\d{2}_[a-z0-9]{16,32}$/; // wie ID_RE auf dem Server
 
 // Warenkorb nur für diesen Tab; "meine Bestellungen" bleiben auch nach Neuladen/Schließen erhalten.
@@ -125,17 +129,22 @@ async function ringService(button) {
 }
 
 function myOrdersHtml() {
-  const orders = state.orders.filter((o) => mine.includes(o.id) && !o.served);
-  const served = state.orders.filter((o) => mine.includes(o.id) && o.served).slice(-5).reverse();
+  // Serviert, aber noch nicht bezahlt, bleibt oben stehen.
+  const isOpen = (o) => !o.served || o.payment.unpaid;
+  const orders = state.orders.filter((o) => mine.includes(o.id) && isOpen(o));
+  const served = state.orders.filter((o) => mine.includes(o.id) && !isOpen(o)).slice(-5).reverse();
   const receipts = served.length ? `<p class="o-receipts">Belege: ${served.map((o) => `<button type="button" class="o-link" data-receipt="${o.id}">Nr. ${o.number}</button>`).join('')}</p>` : '';
   if (!orders.length) return receipts ? `<section class="o-mine">${receipts}</section>` : '';
   const rows = orders.slice().reverse().map((o) => `
     <li><button type="button" class="o-mine-row" data-show-order="${o.id}">
-      <span>Nr. <strong>${o.number}</strong>${o.table ? ` · Tisch ${esc(o.table)}` : ''}</span>
-      <span>${isReady(o) ? `<span class="o-status o-status-fertig">${'Kommt gleich'}</span>` : stationSummary(o)}</span>
+      <span>Nr. <strong>${o.number}</strong>${o.table ? ` · Tisch ${esc(o.table)}` : ''}${o.name ? ` · ${esc(o.name)}` : ''}</span>
+      <span>${o.served ? 'Serviert' : isReady(o) ? '<span class="o-status o-status-fertig">Kommt gleich</span>' : stationSummary(o)}</span>
+      ${payLine(o)}
     </button></li>`).join('');
   return `<section class="o-mine"><h2>Ihre Bestellungen</h2><ul>${rows}</ul>${receipts}</section>`;
 }
+
+const payLine = (o) => `<span class="o-pay${o.payment.unpaid ? ' o-pay-due' : ''}">${esc(o.payment.unpaid ? PAY_TEXT.due : PAY_TEXT.paid)} · ${euro(toPay(o))}${o.tip ? ` (inkl. ${euro(o.tip)} ${PAY_TEXT.tip})` : ''}</span>`;
 
 function stationSummary(o) {
   return Object.entries(o.stations)
@@ -267,7 +276,7 @@ function openCart() {
         <span>Ihr Platz: <strong>${table ? `Tisch ${esc(table)}` : 'noch nicht gewählt'}</strong></span>
         <button type="button" class="o-link" data-pick-table>${table ? 'ändern' : 'Tisch wählen'}</button>
       </div>
-      <p class="o-hint">Nach dem Bezahlen bekommen Sie Ihre Bestellnummer. Wir bringen alles an Ihren Tisch.</p>
+      <p class="o-hint">Jede Person bestellt und bezahlt selbst. Wir bringen alles an Ihren Tisch.</p>
       ${closed() ? `<p class="o-error">${closed()}</p>` : '<button type="button" class="o-btn o-btn-primary o-btn-block" data-go-pay>Weiter zur Zahlung</button>'}`
     : `<p class="o-error">${esc(sheetForm.dataset.error || 'Bitte prüfen Sie den Warenkorb.')}</p>`}
   `;
@@ -299,17 +308,56 @@ function openPay() {
       <h2 id="sheetTitle">Bezahlen</h2>
       <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
     </div>
-    ${state.payment === 'test' ? '<p class="o-demo-note">Testmodus: Es wird kein Geld abgebucht.</p>' : '<p class="o-hint">Sie werden zur sicheren Bezahlseite von Stripe weitergeleitet.</p>'}
-    <div class="o-total"><span>Tisch ${esc(table)}</span><strong>${euro(priced.total)}</strong></div>
+    <label class="o-note-label">Ihr Name <small>(damit alles richtig ankommt)</small>
+      <input type="text" name="guest" required maxlength="${NAME_MAX}" autocomplete="given-name" value="${esc(sessionStorage.getItem(NAME_KEY))}">
+    </label>
+    <fieldset class="o-fieldset"><legend>Zahlart</legend>${[
+    ['cash', PAY_TEXT.cashChoice, PAY_TEXT.cashHint],
+    ['digital', PAY_TEXT.digitalChoice, state.payment === 'test' ? PAY_TEXT.digitalTestHint : PAY_TEXT.digitalStripeHint],
+  ].map(([value, label, hint]) => `
+      <label class="o-choice">
+        <input type="radio" name="method" value="${value}" required ${sessionStorage.getItem(METHOD_KEY) === value ? 'checked' : ''}>
+        <span>${esc(label)}<small>${esc(hint)}</small></span>
+      </label>`).join('')}
+    </fieldset>
+    <fieldset class="o-fieldset"><legend>${PAY_TEXT.tip} <small>(freiwillig)</small></legend>
+      <div class="o-tips">${[['0', 'Keins'], ['100', euro(100)], ['200', euro(200)], [String(Math.round(priced.total / 10)), '10 %'], ['own', 'Betrag']].map(([value, label], i) => `
+        <label class="o-tip"><input type="radio" name="tip" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`).join('')}
+      </div>
+      <label class="o-note-label" id="tipOwn" hidden>${PAY_TEXT.tip} in Euro
+        <input type="text" name="tipAmount" inputmode="decimal" maxlength="7" placeholder="z. B. 1,50">
+      </label>
+    </fieldset>
+    <div class="o-total"><span>Tisch ${esc(table)}</span><strong id="payTotal">${euro(priced.total)}</strong></div>
     <button type="submit" class="o-btn o-btn-primary o-btn-block" id="payBtn">Zahlungspflichtig bestellen · ${euro(priced.total)}</button>
     <p class="o-fine">Es gelten die Preise laut Karte. Bei Problemen hilft unser Personal gern.
       <a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>`;
+  sheetForm.dataset.total = priced.total;
   openSheet();
 }
 
-// Gleicher Warenkorb und Tisch = gleicher Schlüssel, damit Wiederholen nie doppelt bestellt.
-function orderKey() {
-  const signature = JSON.stringify([table, cart]);
+// Gewähltes Trinkgeld in Cent; null = eigene Eingabe ungültig.
+function readTip() {
+  const fd = new FormData(sheetForm);
+  if (fd.get('tip') !== 'own') return Number(fd.get('tip'));
+  return fd.get('tipAmount').trim() ? parseTip(fd.get('tipAmount')) : 0;
+}
+
+function updatePayTotal() {
+  document.getElementById('tipOwn').hidden = new FormData(sheetForm).get('tip') !== 'own';
+  const sum = euro(Number(sheetForm.dataset.total) + (readTip() || 0));
+  document.getElementById('payTotal').textContent = sum;
+  document.getElementById('payBtn').textContent = `Zahlungspflichtig bestellen · ${sum}`;
+}
+
+function invalid(input, message) { // Meldung des Browsers: ein Toast läge hinter dem Dialog
+  input.setCustomValidity(message);
+  input.reportValidity();
+}
+
+// Gleicher Warenkorb, Tisch, Name, Zahlart und Trinkgeld = gleicher Schlüssel, damit Wiederholen nie doppelt bestellt.
+function orderKey(name, method, tip) {
+  const signature = JSON.stringify([table, cart, name, method, tip]);
   const saved = loadJSON(sessionStorage, KEY_KEY, null);
   if (saved?.signature === signature) return saved.key;
   const key = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -319,10 +367,16 @@ function orderKey() {
 
 async function pay() {
   if (!table) { openTablePicker(true); return; }
+  const fields = sheetForm.elements;
+  const name = cleanName(fields.guest.value);
+  const method = new FormData(sheetForm).get('method');
+  const tip = readTip();
+  if (!name) { invalid(fields.guest, NAME_ERROR); return; }
+  if (tip === null) { invalid(fields.tipAmount, TIP_ERROR); return; }
   const btn = document.getElementById('payBtn');
   const label = btn.textContent;
   btn.disabled = true;
-  btn.textContent = 'Zahlung läuft …';
+  btn.textContent = 'Wird gesendet …';
   paying = true;
   let sent = false;
   try {
@@ -337,12 +391,12 @@ async function pay() {
       }
       setAwaiting(null);
     }
-    const key = orderKey();
+    const key = orderKey(name, method, tip);
     const rows = cart.map((r) => ({...r}));
     // ID schon vor dem Senden merken: geht die Antwort verloren, findet die Abfrage die Bestellung trotzdem.
     setAwaiting(`${berlinDay()}_${key}`, rows);
     sent = true;
-    const result = await placeOrder({table, cart, key});
+    const result = await placeOrder({table, cart, key, name, method, tip});
     if (result.url) {
       setAwaiting(result.id, rows);
       location.href = result.url;
@@ -429,12 +483,13 @@ function renderOrder(id) {
     : ready
       ? `Alles ist fertig und kommt gleich an Tisch ${esc(o.table)}.`
       : `Wir bringen Ihre Bestellung an Tisch ${esc(o.table)}. Diese Seite aktualisiert sich von selbst.`;
-  const kicker = ready ? 'Fertig · kommt gleich' : `Bezahlt · Bestellung Nr. ${o.number}`;
+  const kicker = ready ? 'Fertig · kommt gleich' : `${o.payment.unpaid ? 'Bestellt' : PAY_TEXT.paid} · Bestellung Nr. ${o.number}`;
   setHtml(app, `
     <section class="o-confirm${ready ? ' o-confirm-ready' : ''}">
       <p class="o-confirm-kicker">${kicker}</p>
       <p class="o-pickup">Tisch ${esc(o.table)}</p>
-      <p>${lead}</p>
+      <p>${o.name ? `<strong>${esc(o.name)}</strong> · ` : ''}${lead}</p>
+      <p>${payLine(o)}</p>
       <ul class="o-steps">${steps}</ul>
       ${callHtml()}
       <div class="o-confirm-actions">
@@ -553,8 +608,16 @@ sheetForm.addEventListener('click', (e) => {
   if (t.dataset.print) printReceipt(t.dataset.print);
 });
 
-sheetForm.addEventListener('change', () => {
+sheetForm.addEventListener('change', (e) => {
   if (sheetForm.dataset.mode === 'item') updateItemPrice();
+  if (e.target.name === 'method') sessionStorage.setItem(METHOD_KEY, e.target.value);
+});
+
+sheetForm.addEventListener('input', (e) => {
+  if (sheetForm.dataset.mode !== 'pay') return;
+  e.target.setCustomValidity('');
+  if (e.target.name === 'guest') sessionStorage.setItem(NAME_KEY, e.target.value);
+  updatePayTotal();
 });
 
 sheetForm.addEventListener('submit', (e) => {

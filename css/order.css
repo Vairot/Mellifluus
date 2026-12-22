@@ -311,3 +311,21 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-calls { margin-bottom: 20px; }
 .s-call-title { margin-top: 0; }
 .o-confirm .o-call { margin: 0 0 10px; }
+
+/* ------------------------------------------------------------ Getrennt zahlen */
+.o-choice small { display: block; color: var(--text-muted); font-size: .82rem; }
+.o-tips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.o-tip { position: relative; flex: 1 0 56px; cursor: pointer; }
+.o-tip input { position: absolute; opacity: 0; }
+.o-tip span { display: grid; place-items: center; min-height: 44px; padding: 4px 8px; white-space: nowrap; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; font-weight: 700; }
+.o-tip input:checked + span { background: var(--green); border-color: var(--green); color: #fff; }
+.o-tip input:focus-visible + span { outline: 3px solid var(--gold); }
+.o-note-label[hidden] { display: none; }
+.o-pay { flex-basis: 100%; font-weight: 700; color: var(--ok); }
+.o-pay-due { color: var(--closed); }
+.s-guest { flex-basis: 100%; font-size: 1.3rem; font-weight: 800; overflow-wrap: anywhere; }
+.s-cash-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 1.2rem; }
+.s-cash-who { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
+.s-cash-who small { color: var(--text-muted); font-size: .85rem; }
+.s-cash-tip { display: block; }
+.s-undo span { min-width: 0; overflow-wrap: anywhere; }

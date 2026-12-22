@@ -3,6 +3,8 @@
 
 import {GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {watchStaff, staffAction, offlineBadge} from './store.js';
+import {euro} from '../../lib/order/pricing.js';
+import {PAY_TEXT, toPay} from '../../lib/order/pay.js';
 import {STATION_NAMES, esc, setHtml} from './shared.js';
 
 const SLUGS = {kueche: 'kitchen', bar: 'bar'};
@@ -39,6 +41,7 @@ const itemList = (lines) => `<ul class="s-items">${lines.map((l) => `
       ${l.note ? `<span class="s-note">„${esc(l.note)}“</span>` : ''}</li>`).join('')}</ul>`;
 
 const tableTitle = (o) => (o.table ? `Tisch ${esc(o.table)}` : `Nr. ${o.number}`);
+const guestName = (o) => (o.name ? `<span class="s-guest">${esc(o.name)}</span>` : '');
 
 function showSummary(open, calls = 0) {
   const el = document.getElementById('summary');
@@ -74,6 +77,7 @@ function ticket(o, done) {
       <header>
         <span class="s-table">${tableTitle(o)}</span>
         <span class="s-meta">Nr. ${o.number} · ${done ? `seit ${minutesSince(o.times[`${station}-fertig`] || o.paidAt)} min fertig` : `${mins} min`}</span>
+        ${guestName(o)}
       </header>
       ${itemList(o.lines.filter((l) => l.station === station))}
       ${other}
@@ -123,6 +127,7 @@ function serviceTicket(o) {
       <header>
         <span class="s-table">${tableTitle(o)}</span>
         <span class="s-meta">Nr. ${o.number} · ${ready.length ? `bereit seit ${waiting} min` : `${waiting} min`}</span>
+        ${guestName(o)}
       </header>
       ${parts}
       ${button}
@@ -141,6 +146,46 @@ function callTicket(c) {
     </article>`;
 }
 
+// Barzahlungen je Person (gleicher Name am selben Tisch = eine Zeile).
+function byGuest(orders) {
+  const groups = new Map();
+  for (const o of orders) {
+    const key = JSON.stringify([o.table, o.name.toLocaleLowerCase('de'), o.payment.paidAt]);
+    const g = groups.get(key) || groups.set(key, {table: o.table, name: o.name, at: o.payment.paidAt, ids: [], numbers: [], total: 0, tip: 0}).get(key);
+    g.ids.push(o.id);
+    g.numbers.push(o.number);
+    g.total += toPay(o);
+    g.tip += o.tip || 0;
+  }
+  return [...groups.values()];
+}
+const tipNote = (g) => (g.tip ? `davon ${PAY_TEXT.tip} ${euro(g.tip)}` : '');
+
+function cashSection() {
+  const due = byGuest(state.orders.filter((o) => o.payment.unpaid));
+  const tables = [...new Set(due.map((g) => g.table))].sort((a, b) => a.localeCompare(b, 'de', {numeric: true}));
+  const cards = tables.map((t) => {
+    const guests = due.filter((g) => g.table === t).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    return `
+    <article class="s-ticket">
+      <header><span class="s-table">Tisch ${esc(t)}</span><span class="s-meta">offen ${euro(guests.reduce((s, g) => s + g.total, 0))}</span></header>
+      ${guests.map((g) => `
+      <div class="s-cash-row">
+        <span class="s-cash-who"><strong>${esc(g.name)}</strong> <small>Nr. ${g.numbers.join(', ')}</small>${g.tip ? `<small class="s-cash-tip">${tipNote(g)}</small>` : ''}</span>
+        <strong>${euro(g.total)}</strong>
+        <button type="button" class="s-btn s-btn-done" data-pay="${g.ids.join(',')}" aria-label="${esc(g.name)}, Tisch ${esc(t)}: ${euro(g.total)} bezahlt">${PAY_TEXT.paid}</button>
+      </div>`).join('')}
+    </article>`;
+  }).join('');
+  return cards ? `<h2 class="s-done-title">${PAY_TEXT.staffTitle}</h2><section class="s-open">${cards}</section>` : '';
+}
+
+function cashUndo() {
+  const done = byGuest(state.orders.filter((o) => o.payment.method === 'cash' && Date.now() - o.payment.paidAt < UNDO_MIN * 60000))
+    .sort((a, b) => b.at - a.at).slice(0, 5);
+  return done.length ? `<h2 class="s-done-title">${PAY_TEXT.staffDone}</h2>${done.map((g) => `<div class="s-undo"><span>Tisch ${esc(g.table)} · ${esc(g.name)} · ${euro(g.total)}${g.tip ? ` (${tipNote(g)})` : ''}</span><button type="button" class="s-btn" data-unpay="${g.ids.join(',')}" data-t="${g.at}">Zurücknehmen</button></div>`).join('')}` : '';
+}
+
 function renderService() {
   const open = state.orders.filter((o) => !o.served);
   const ready = open.filter((o) => readyParts(o).length).sort((a, b) => readySince(a) - readySince(b));
@@ -155,8 +200,10 @@ function renderService() {
     <section class="s-open" aria-label="Jetzt bringen">
       ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
     </section>
+    ${cashSection()}
     ${cooking.length ? `<h2 class="s-done-title">In Zubereitung</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
-    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}`);
+    ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)}${o.name ? ` · ${esc(o.name)}` : ''} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}
+    ${cashUndo()}`);
   return ready.length + state.calls.length;
 }
 
@@ -279,13 +326,15 @@ if (!station && !isService) {
   store.refresh();
 
   board.addEventListener('click', async (e) => {
-    const button = e.target.closest('button[data-set], button[data-served], button[data-unserve], button[data-call-done]');
+    const button = e.target.closest('button[data-set], button[data-served], button[data-unserve], button[data-call-done], button[data-pay], button[data-unpay]');
     if (!button || Date.now() < lockUntil) return;
     lockUntil = Date.now() + TAP_LOCK_MS;
     button.disabled = true;
-    const {set, id, served, unserve, parts, callDone, t} = button.dataset;
+    const {set, id, served, unserve, parts, callDone, t, pay, unpay} = button.dataset;
     await Promise.all(callDone
       ? [send({action: 'call-done', table: callDone, t: Number(t)})]
+      : pay || unpay
+      ? [send({action: 'paid', ids: (pay || unpay).split(','), paid: Boolean(pay), at: Number(t)})]
       : set
       ? [send({action: 'station', id, station, status: set})]
       : parts.split(',').map((part) => send({action: 'served', id: served || unserve, station: part, served: Boolean(served)})));
