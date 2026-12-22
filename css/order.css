@@ -329,3 +329,20 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-cash-who small { color: var(--text-muted); font-size: .85rem; }
 .s-cash-tip { display: block; }
 .s-undo span { min-width: 0; overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------ Ein Schritt je Bildschirm */
+.o-main h1 { font-size: 1.6rem; margin: 12px 0; color: var(--green-dark); overflow-wrap: anywhere; }
+.o-main h1:focus { outline: none; }
+.o-screen { text-align: center; }
+.o-screen .o-cart, .o-screen .o-fieldset, .o-screen .o-note-label { text-align: left; }
+.o-back { display: inline-flex; align-items: center; min-height: 44px; }
+.o-big-input { width: 100%; min-height: 64px; padding: 12px 16px; font-size: 1.6rem; text-align: center; border: 2px solid #cdbf9f; border-radius: 14px; background: #fff; }
+.o-btn-big { min-height: 64px; font-size: 1.3rem; overflow-wrap: anywhere; }
+.o-btn-big small { font-size: .9rem; font-weight: 400; }
+.o-paybtn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 150px; margin-top: 14px; padding: 16px; border: 2px solid var(--green); border-radius: 18px; background: #fff; color: var(--green-dark); cursor: pointer; }
+.o-paybtn strong { font-family: var(--font-heading); font-size: 1.5rem; }
+.o-paybtn span { font-weight: 700; }
+.o-paybtn small { color: var(--text-muted); font-size: .9rem; }
+.o-paybtn:disabled { opacity: .6; cursor: progress; }
+.o-remove { grid-column: 1 / -1; justify-self: start; padding: 0 0 2px; min-height: 32px; font-size: .9rem; }
+.s-cash-row .s-items { flex-basis: 100%; font-size: 1.05rem; text-align: left; }

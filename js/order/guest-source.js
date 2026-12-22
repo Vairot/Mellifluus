@@ -1,5 +1,5 @@
-// Bestellseite für Gäste. Ablauf: Karte -> Warenkorb -> Zahlung -> Bestellnummer -> Küche/Bar ->
-// Live-Status + Beleg auf dem Handy.
+// Bestellseite für Gäste, wie am Bestell-Terminal: ein Schritt je Bildschirm.
+// Name -> Karte -> Prüfen (+ Trinkgeld) -> Zahlart -> Bestellnummer mit Live-Status und Beleg.
 // Jeder Tisch hat einen eigenen QR-Code (bestellen.html?t=5); das Personal bringt an den Tisch.
 // Ohne Tisch im Link wählt der Gast ihn vor dem Bezahlen selbst.
 
@@ -18,18 +18,18 @@ const sheetForm = document.getElementById('sheetForm');
 const cartBar = document.getElementById('cartBar');
 const toastEl = document.getElementById('toast');
 
-const CART_KEY = 'mellifluus-cart';
+const CARTS_KEY = 'mellifluus-carts'; // je Name: {name, rows, tip, own}
+const NAMES_KEY = 'mellifluus-names'; // wer auf diesem Handy heute bestellt hat
 const MINE_KEY = 'mellifluus-mine';
 const AWAIT_KEY = 'mellifluus-awaiting'; // Stripe-Bestellung, deren Zahlung noch bestätigt wird
 const KEY_KEY = 'mellifluus-order-key';
 const TABLE_KEY = 'mellifluus-table';
-// Name und Zahlart gelten nur für diesen Besuch (Tab).
-const NAME_KEY = 'mellifluus-name';
-const METHOD_KEY = 'mellifluus-method';
+const NAME_KEY = 'mellifluus-name'; // wer in diesem Tab gerade bestellt
 const ORDER_ID = /^\d{4}-\d{2}-\d{2}_[a-z0-9]{16,32}$/; // wie ID_RE auf dem Server
 
-// Warenkorb nur für diesen Tab; "meine Bestellungen" bleiben auch nach Neuladen/Schließen erhalten.
-let cart = loadJSON(sessionStorage, CART_KEY, []);
+// Warenkörbe nur für diesen Tab; "meine Bestellungen" bleiben auch nach Neuladen/Schließen erhalten.
+const carts = loadJSON(sessionStorage, CARTS_KEY, {});
+let guest = sessionStorage.getItem(NAME_KEY) || '';
 let mine = loadJSON(localStorage, MINE_KEY, []);
 const announced = new Set(); // Bestellungen, für die "fertig" schon gemeldet wurde
 
@@ -45,8 +45,13 @@ if (!isTable(table)) table = null;
 if (table) sessionStorage.setItem(TABLE_KEY, table);
 const badTable = params.has('t') && !isTable(params.get('t'));
 let activeCat = CATEGORIES[0].id;
-let view = 'menu';
-let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen}
+let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen, name}
+// Der Schritt steckt im Verlauf: Zurück-Taste = ein Schritt zurück, Neuladen bleibt stehen.
+let step = history.state?.step || 'start';
+let depth = history.state?.depth || 0;
+let pending = null; // Bestellstatus, der nach dem Zurückspulen gezeigt wird
+let stepAt = 0;
+const TAP_LOCK_MS = 700; // Doppeltipp auf „Weiter“ darf nicht gleich eine Zahlart treffen
 // Gemerkte Bestellungen früherer Tage nicht mehr abfragen.
 const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlinDay())), awaiting?.id].filter(Boolean))];
 const store = watchGuest(polledIds, () => table, onState);
@@ -57,7 +62,19 @@ const closed = () => state.closed || (state.loaded && (!state.payment || state.p
 function loadJSON(store, key, fallback) {
   try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; }
 }
-const saveCart = () => sessionStorage.setItem(CART_KEY, JSON.stringify(cart));
+const keyOf = (name) => name.toLocaleLowerCase('de');
+const basket = (name = guest) => (carts[keyOf(name)] ||= {name, rows: [], tip: '0', own: ''});
+const saveCart = () => sessionStorage.setItem(CARTS_KEY, JSON.stringify(carts));
+function knownNames() {
+  const stored = loadJSON(localStorage, NAMES_KEY, []).filter((n) => n.day === berlinDay() && (!table || n.table === table));
+  const open = Object.values(carts).filter((c) => c.rows.length);
+  return [...new Map([...stored, ...open].map((c) => [keyOf(c.name), c.name])).values()];
+}
+function rememberName({name, table: at}) {
+  if (!name) return;
+  const rest = loadJSON(localStorage, NAMES_KEY, []).filter((n) => n.day === berlinDay() && !(n.table === at && keyOf(n.name) === keyOf(name)));
+  localStorage.setItem(NAMES_KEY, JSON.stringify([...rest, {day: berlinDay(), table: at, name}]));
+}
 const saveMine = () => {
   // Andere Tabs desselben Browsers können inzwischen Bestellungen ergänzt haben: nicht überschreiben.
   const stored = loadJSON(localStorage, MINE_KEY, []);
@@ -72,8 +89,54 @@ function toast(text) {
   toast.t = setTimeout(() => toastEl.classList.remove('show'), 2200);
 }
 
-// ---------------------------------------------------------------- Karte
-function renderMenu() {
+// ---------------------------------------------------------------- Schritte
+function go(next) {
+  history.pushState({step: next, depth: ++depth}, '');
+  enter(next);
+}
+const back = () => history.back();
+const toStart = () => { if (depth) history.go(-depth); else enter('start'); };
+function enter(next) {
+  step = next;
+  stepAt = Date.now();
+  toastEl.classList.remove('show'); // sonst verdeckt eine Meldung die Knöpfe
+  draw(true);
+  window.scrollTo(0, 0);
+  app.querySelector('h1')?.focus({preventScroll: true});
+}
+
+const heading = (text) => `<h1 tabindex="-1">${text}</h1>`;
+const backHtml = () => (depth ? '<button type="button" class="o-link o-back" data-back>‹ Zurück</button>' : '');
+const closedHtml = () => (closed() ? `<p class="o-error">${closed()}</p>` : '');
+
+function nameHtml() {
+  return `${backHtml()}${closedHtml()}
+    <form class="o-screen" data-form="name">
+      ${heading('Wie heißen Sie?')}
+      <input type="text" class="o-big-input" name="guest" required maxlength="${NAME_MAX}" autocomplete="given-name" aria-label="Ihr Vorname" placeholder="Vorname">
+      <button type="submit" class="o-btn o-btn-primary o-btn-block o-btn-big">Weiter</button>
+    </form>
+    ${callHtml()}`;
+}
+
+function startHtml() {
+  const names = knownNames();
+  if (!names.length) return nameHtml() + myOrdersHtml();
+  const buttons = names.map((n) => {
+    const count = (carts[keyOf(n)]?.rows || []).reduce((s, r) => s + r.qty, 0);
+    return `<button type="button" class="o-btn o-btn-block o-btn-big" data-name="${esc(n)}">${esc(n)}${count ? ` <small>· ${count} im Warenkorb</small>` : ''}</button>`;
+  }).join('');
+  return `${closedHtml()}
+    <div class="o-screen">
+      ${heading('Wer bestellt?')}
+      ${buttons}
+      <button type="button" class="o-btn o-btn-primary o-btn-block o-btn-big" data-new-name>Neuer Name</button>
+    </div>
+    ${callHtml()}
+    ${myOrdersHtml()}`;
+}
+
+function menuHtml() {
   const soldOut = new Set(state.soldOut);
   const tabs = CATEGORIES.map((c) => `
     <button type="button" class="o-tab${c.id === activeCat ? ' active' : ''}" data-cat="${c.id}" aria-pressed="${c.id === activeCat}">${esc(c.name)}</button>`).join('');
@@ -97,15 +160,14 @@ function renderMenu() {
     return `<section class="o-group"><h2>${esc(g.name)}${g.subtitle ? ` <small>${esc(g.subtitle)}</small>` : ''}</h2><ul>${items}</ul></section>`;
   }).join('');
 
-  setHtml(app, `
-    ${closed() ? `<p class="o-error">${closed()}</p>` : ''}
+  return `
+    ${backHtml()}${closedHtml()}
+    ${heading(`Hallo ${esc(guest)}, was darf es sein?`)}
     ${callHtml()}
-    ${myOrdersHtml()}
     <nav class="o-tabs" aria-label="Kategorien">${tabs}</nav>
     ${groups}
     <p class="o-footnote"><strong>Allergene &amp; Zusatzstoffe:</strong> Bitte fragen Sie unser Personal.
-    Alle Preise in Euro inkl. MwSt.</p>`);
-  renderCartBar();
+    Alle Preise in Euro inkl. MwSt.</p>`;
 }
 
 // Bedienung an den Tisch holen (zahlen, fragen). Geht auch bei pausiertem Bestellen.
@@ -153,8 +215,9 @@ function stationSummary(o) {
 }
 
 function renderCartBar() {
+  const cart = basket().rows;
   const count = cart.reduce((s, r) => s + r.qty, 0);
-  cartBar.hidden = count === 0 || view !== 'menu';
+  cartBar.hidden = count === 0 || step !== 'menu';
   if (!count) return;
   let total = 0;
   const off = new Set(state.soldOut);
@@ -220,6 +283,7 @@ const rowKey = (r) => JSON.stringify([r.id, r.sel, r.note]);
 
 function addToCart({item, sel, qty, note}) {
   if (state.soldOut.includes(item.id)) { toast(`${item.name} ist gerade ausverkauft.`); return; }
+  const cart = basket().rows;
   const key = rowKey({id: item.id, sel, note});
   const existing = cart.find((r) => rowKey(r) === key);
   if (existing) existing.qty = Math.min(MAX_QTY, existing.qty + qty);
@@ -230,21 +294,28 @@ function addToCart({item, sel, qty, note}) {
   toast(inCart === qty ? `${qty}× ${item.name} im Warenkorb` : `${item.name}: jetzt ${inCart}× im Warenkorb${inCart === MAX_QTY ? ' (Maximum)' : ''}`);
 }
 
-// ---------------------------------------------------------------- Warenkorb
-function openCart() {
-  let priced;
-  delete sheetForm.dataset.error;
-  try {
-    priced = priceCart(cart, {soldOut: state.soldOut});
-  } catch (err) {
-    // Etwas ist ausverkauft oder nicht mehr auf der Karte: betroffene Positionen markieren.
-    priced = null;
-    sheetForm.dataset.error = err.message;
-  }
+// ---------------------------------------------------------------- Prüfen
+// null = etwas ist ausverkauft oder nicht mehr auf der Karte.
+function price(rows) {
+  try { return priceCart(rows, {soldOut: state.soldOut}); } catch { return null; }
+}
+const TIPS = [['0', 'Keins'], ['100', euro(100)], ['200', euro(200)], ['10%', '10 %'], ['own', 'Betrag']];
+// Gewähltes Trinkgeld in Cent; null = eigene Eingabe ungültig.
+function tipCents(total) {
+  const {tip, own} = basket();
+  if (tip === '10%') return Math.round(total / 10);
+  if (tip !== 'own') return Number(tip);
+  return own.trim() ? parseTip(own) : 0;
+}
+
+function reviewHtml() {
+  const cart = basket().rows;
+  const priced = price(cart);
+  let problem = '';
+  try { priceCart(cart, {soldOut: state.soldOut}); } catch (err) { problem = err.message; }
   const rows = cart.map((r, idx) => {
     const item = ITEMS.find((i) => i.id === r.id);
-    let line;
-    try { line = priceCart([r], {soldOut: state.soldOut}).lines[0]; } catch (err) { line = null; }
+    const line = price([r])?.lines[0];
     const name = item ? item.name : 'Nicht mehr verfügbar';
     return `
       <li class="o-cart-row${line ? '' : ' o-cart-row-bad'}">
@@ -260,104 +331,95 @@ function openCart() {
           <button type="button" data-cart-qty="${idx}" data-delta="1" aria-label="Mehr">+</button>
         </div>
         <span class="o-cart-price">${line ? euro(line.total) : ''}</span>
+        <button type="button" class="o-link o-remove" data-remove="${idx}" aria-label="${esc(name)} entfernen">Entfernen</button>
       </li>`;
   }).join('');
-  sheetForm.dataset.mode = 'cart';
-  sheetForm.innerHTML = `
-    <div class="o-sheet-head">
-      <h2 id="sheetTitle">Warenkorb</h2>
-      <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
-    </div>
-    <ul class="o-cart">${rows}</ul>
-    ${priced ? `
-      <div class="o-total"><span>Gesamt</span><strong>${euro(priced.total)}</strong></div>
-      <p class="o-vat">enthält ${priced.vat.map((v) => `${v.rate} % MwSt. ${euro(v.tax)}`).join(', ')}</p>
-      <div class="o-place">
-        <span>Ihr Platz: <strong>${table ? `Tisch ${esc(table)}` : 'noch nicht gewählt'}</strong></span>
-        <button type="button" class="o-link" data-pick-table>${table ? 'ändern' : 'Tisch wählen'}</button>
-      </div>
-      <p class="o-hint">Jede Person bestellt und bezahlt selbst. Wir bringen alles an Ihren Tisch.</p>
-      ${closed() ? `<p class="o-error">${closed()}</p>` : '<button type="button" class="o-btn o-btn-primary o-btn-block" data-go-pay>Weiter zur Zahlung</button>'}`
-    : `<p class="o-error">${esc(sheetForm.dataset.error || 'Bitte prüfen Sie den Warenkorb.')}</p>`}
-  `;
-  openSheet();
+  return `${backHtml()}
+    <form class="o-screen" data-form="review">
+      ${heading(`${esc(guest)}, passt alles?`)}
+      <ul class="o-cart">${rows}</ul>
+      ${priced && cart.length ? `
+        <p class="o-vat">enthält ${priced.vat.map((v) => `${v.rate} % MwSt. ${euro(v.tax)}`).join(', ')}</p>
+        <fieldset class="o-fieldset"><legend>${PAY_TEXT.tip} <small>(freiwillig)</small></legend>
+          <div class="o-tips">${TIPS.map(([value, label]) => `
+            <label class="o-tip"><input type="radio" name="tip" value="${value}"><span>${label}</span></label>`).join('')}
+          </div>
+          <label class="o-note-label" id="tipOwn" hidden>${PAY_TEXT.tip} in Euro
+            <input type="text" name="tipAmount" inputmode="decimal" maxlength="7" placeholder="z. B. 1,50">
+          </label>
+        </fieldset>
+        <div class="o-total"><span>Gesamt</span><strong id="reviewTotal">${euro(priced.total)}</strong></div>
+        <div class="o-place">
+          <span>Ihr Platz: <strong>${table ? `Tisch ${esc(table)}` : 'noch nicht gewählt'}</strong></span>
+          <button type="button" class="o-link" data-pick-table>${table ? 'ändern' : 'Tisch wählen'}</button>
+        </div>
+        ${closed() ? closedHtml() : '<button type="submit" class="o-btn o-btn-primary o-btn-block o-btn-big">Weiter</button>'}`
+      : `<p class="o-error">${cart.length ? esc(problem) : 'Ihr Warenkorb ist leer.'}</p>`}
+    </form>`;
+}
+
+// Trinkgeld nach dem Zeichnen einsetzen: sonst zeichnet jede Eingabe den Bildschirm neu.
+function fillReview() {
+  const form = app.querySelector('[data-form=review]');
+  const priced = price(basket().rows);
+  if (!form.elements.tipAmount || !priced) return;
+  form.elements.tip.value = basket().tip;
+  form.elements.tipAmount.value = basket().own;
+  updateTip();
+}
+function updateTip() {
+  document.getElementById('tipOwn').hidden = basket().tip !== 'own';
+  const {total} = price(basket().rows);
+  document.getElementById('reviewTotal').textContent = euro(total + (tipCents(total) || 0));
 }
 
 function changeCartQty(idx, delta) {
+  const cart = basket().rows;
   const row = cart[idx];
   if (!row) return;
   row.qty += delta;
   if (row.qty < 1) cart.splice(idx, 1);
   else row.qty = Math.min(MAX_QTY, row.qty);
   saveCart();
-  renderCartBar();
-  if (cart.length) {
-    openCart();
-    if (cart[idx] === row) sheetForm.querySelector(`[data-cart-qty="${idx}"][data-delta="${delta}"]`).focus();
-  } else closeSheet();
+  if (!cart.length) { back(); return; }
+  draw();
+  (app.querySelector(`[data-cart-qty="${idx}"][data-delta="${delta}"]`) || app.querySelector('h1')).focus();
 }
 
 // ---------------------------------------------------------------- Zahlung
-function openPay() {
-  if (closed() || !state.payment) { toast(closed() || 'Keine Verbindung zum Server.'); return; }
-  let priced;
-  try { priced = priceCart(cart, {soldOut: state.soldOut}); } catch { openCart(); return; } // etwas ist inzwischen ausverkauft: Warenkorb zeigt es
-  sheetForm.dataset.mode = 'pay';
-  sheetForm.innerHTML = `
-    <div class="o-sheet-head">
-      <h2 id="sheetTitle">Bezahlen</h2>
-      <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
-    </div>
-    <label class="o-note-label">Ihr Name <small>(damit alles richtig ankommt)</small>
-      <input type="text" name="guest" required maxlength="${NAME_MAX}" autocomplete="given-name" value="${esc(sessionStorage.getItem(NAME_KEY))}">
-    </label>
-    <fieldset class="o-fieldset"><legend>Zahlart</legend>${[
+function payHtml() {
+  const priced = price(basket().rows);
+  if (!priced || !priced.lines.length || closed() || !state.payment) {
+    const why = closed() || (!state.loaded ? 'Einen Moment …' : priced?.lines.length ? 'Keine Verbindung zum Server.' : 'Bitte prüfen Sie den Warenkorb.');
+    return `${backHtml()}${heading('Bezahlen')}<p class="o-error">${why}</p>`;
+  }
+  const sum = priced.total + (tipCents(priced.total) || 0);
+  return `${backHtml()}
+    <div class="o-screen">
+      ${heading('Wie möchten Sie zahlen?')}
+      <p class="o-total"><span>${esc(guest)}${table ? ` · Tisch ${esc(table)}` : ''}</span><strong>${euro(sum)}</strong></p>
+      ${[
     ['cash', PAY_TEXT.cashChoice, PAY_TEXT.cashHint],
     ['digital', PAY_TEXT.digitalChoice, state.payment === 'test' ? PAY_TEXT.digitalTestHint : PAY_TEXT.digitalStripeHint],
   ].map(([value, label, hint]) => `
-      <label class="o-choice">
-        <input type="radio" name="method" value="${value}" required ${sessionStorage.getItem(METHOD_KEY) === value ? 'checked' : ''}>
-        <span>${esc(label)}<small>${esc(hint)}</small></span>
-      </label>`).join('')}
-    </fieldset>
-    <fieldset class="o-fieldset"><legend>${PAY_TEXT.tip} <small>(freiwillig)</small></legend>
-      <div class="o-tips">${[['0', 'Keins'], ['100', euro(100)], ['200', euro(200)], [String(Math.round(priced.total / 10)), '10 %'], ['own', 'Betrag']].map(([value, label], i) => `
-        <label class="o-tip"><input type="radio" name="tip" value="${value}" ${i ? '' : 'checked'}><span>${label}</span></label>`).join('')}
-      </div>
-      <label class="o-note-label" id="tipOwn" hidden>${PAY_TEXT.tip} in Euro
-        <input type="text" name="tipAmount" inputmode="decimal" maxlength="7" placeholder="z. B. 1,50">
-      </label>
-    </fieldset>
-    <div class="o-total"><span>Tisch ${esc(table)}</span><strong id="payTotal">${euro(priced.total)}</strong></div>
-    <button type="submit" class="o-btn o-btn-primary o-btn-block" id="payBtn">Zahlungspflichtig bestellen · ${euro(priced.total)}</button>
-    <p class="o-fine">Es gelten die Preise laut Karte. Bei Problemen hilft unser Personal gern.
-      <a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>`;
-  sheetForm.dataset.total = priced.total;
-  openSheet();
+      <button type="button" class="o-paybtn" data-pay="${value}">
+        <strong>${esc(label)}</strong>
+        <span>Zahlungspflichtig bestellen · ${euro(sum)}</span>
+        <small>${esc(hint)}</small>
+      </button>`).join('')}
+      <p class="o-fine">Es gelten die Preise laut Karte. Bei Problemen hilft unser Personal gern.
+        <a href="datenschutz.html">Datenschutz</a> · <a href="impressum.html">Impressum</a></p>
+    </div>`;
 }
 
-// Gewähltes Trinkgeld in Cent; null = eigene Eingabe ungültig.
-function readTip() {
-  const fd = new FormData(sheetForm);
-  if (fd.get('tip') !== 'own') return Number(fd.get('tip'));
-  return fd.get('tipAmount').trim() ? parseTip(fd.get('tipAmount')) : 0;
-}
-
-function updatePayTotal() {
-  document.getElementById('tipOwn').hidden = new FormData(sheetForm).get('tip') !== 'own';
-  const sum = euro(Number(sheetForm.dataset.total) + (readTip() || 0));
-  document.getElementById('payTotal').textContent = sum;
-  document.getElementById('payBtn').textContent = `Zahlungspflichtig bestellen · ${sum}`;
-}
-
-function invalid(input, message) { // Meldung des Browsers: ein Toast läge hinter dem Dialog
+function invalid(input, message) {
   input.setCustomValidity(message);
   input.reportValidity();
 }
 
 // Gleicher Warenkorb, Tisch, Name, Zahlart und Trinkgeld = gleicher Schlüssel, damit Wiederholen nie doppelt bestellt.
-function orderKey(name, method, tip) {
-  const signature = JSON.stringify([table, cart, name, method, tip]);
+function orderKey(rows, name, method, tip) {
+  const signature = JSON.stringify([table, rows, name, method, tip]);
   const saved = loadJSON(sessionStorage, KEY_KEY, null);
   if (saved?.signature === signature) return saved.key;
   const key = [...crypto.getRandomValues(new Uint8Array(12))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -365,17 +427,18 @@ function orderKey(name, method, tip) {
   return key;
 }
 
-async function pay() {
-  if (!table) { openTablePicker(true); return; }
-  const fields = sheetForm.elements;
-  const name = cleanName(fields.guest.value);
-  const method = new FormData(sheetForm).get('method');
-  const tip = readTip();
-  if (!name) { invalid(fields.guest, NAME_ERROR); return; }
-  if (tip === null) { invalid(fields.tipAmount, TIP_ERROR); return; }
-  const btn = document.getElementById('payBtn');
-  const label = btn.textContent;
-  btn.disabled = true;
+async function pay(method, btn) {
+  if (paying) return;
+  if (!table) { openTablePicker(); return; }
+  const name = guest;
+  const rows = basket().rows.map((r) => ({...r}));
+  const priced = price(rows);
+  const tip = priced && tipCents(priced.total);
+  if (!rows.length || !priced || tip === null) { back(); return; }
+  const at = table;
+  const label = btn.innerHTML;
+  const buttons = app.querySelectorAll('[data-pay]');
+  buttons.forEach((b) => { b.disabled = true; });
   btn.textContent = 'Wird gesendet …';
   paying = true;
   let sent = false;
@@ -391,44 +454,47 @@ async function pay() {
       }
       setAwaiting(null);
     }
-    const key = orderKey(name, method, tip);
-    const rows = cart.map((r) => ({...r}));
+    const key = orderKey(rows, name, method, tip);
     // ID schon vor dem Senden merken: geht die Antwort verloren, findet die Abfrage die Bestellung trotzdem.
-    setAwaiting(`${berlinDay()}_${key}`, rows);
+    setAwaiting(`${berlinDay()}_${key}`, rows, name);
     sent = true;
-    const result = await placeOrder({table, cart, key, name, method, tip});
+    const result = await placeOrder({table: at, cart: rows, key, name, method, tip});
     if (result.url) {
-      setAwaiting(result.id, rows);
+      setAwaiting(result.id, rows, name);
       location.href = result.url;
       return;
     }
     paying = false;
-    finishOrder(result.order, rows);
+    finishOrder(result.order, rows, name);
   } catch (err) {
     if (sent && (err.status < 500 || err.status === 503)) setAwaiting(null); // sicher abgelehnt
     toast(sent ? err.message : 'Keine Verbindung zum Server.');
-    btn.disabled = false;
-    btn.textContent = label;
+    buttons.forEach((b) => { b.disabled = false; });
+    btn.innerHTML = label;
     store.refresh();
   } finally {
     paying = false;
   }
 }
 
-function setAwaiting(id, rows = []) {
-  awaiting = id ? {id, rows} : null;
+function setAwaiting(id, rows = [], name = '') {
+  awaiting = id ? {id, rows, name} : null;
   if (id) sessionStorage.setItem(AWAIT_KEY, JSON.stringify(awaiting));
   else sessionStorage.removeItem(AWAIT_KEY);
 }
 
 // Nur die bestellten Mengen aus dem Warenkorb nehmen; später Hinzugefügtes bleibt.
-function finishOrder(order, rows = awaiting?.id === order.id ? awaiting.rows : []) {
+function finishOrder(order, rows = awaiting?.id === order.id ? awaiting.rows : [], name = awaiting?.name || order.name || '') {
   mine.push(order.id);
   saveMine();
+  rememberName(order);
+  const owner = carts[keyOf(name)];
+  const cart = owner?.rows || [];
   for (const done of rows) {
     const i = cart.findIndex((r) => rowKey(r) === rowKey(done));
     if (i >= 0 && (cart[i].qty -= done.qty) < 1) cart.splice(i, 1);
   }
+  if (owner && !cart.length) delete carts[keyOf(name)];
   saveCart();
   sessionStorage.removeItem(KEY_KEY);
   setAwaiting(null);
@@ -443,21 +509,25 @@ function handleStripeReturn() {
   if (params.get('abgebrochen')) {
     setAwaiting(null);
     toast('Zahlung abgebrochen. Ihr Warenkorb ist noch da.');
+    if (guest && carts[keyOf(guest)]?.rows.length) { // Verlauf nachbauen, damit Zurück Schritt für Schritt geht
+      history.replaceState({step: 'start', depth: 0}, '');
+      depth = 0;
+      for (const next of ['menu', 'review']) history.pushState({step: next, depth: ++depth}, '');
+      step = 'review';
+    }
   } else if (ORDER_ID.test(params.get('order'))) {
     // Anderer Tab/Browser: ohne gemerkte Positionen trotzdem abfragen, der Warenkorb bleibt unberührt.
     if (params.get('order') !== awaiting?.id) setAwaiting(params.get('order'));
     toast('Zahlung wird bestätigt …');
   }
-  if (params.has('order') || params.has('abgebrochen')) history.replaceState(null, '', `${location.pathname}${table ? `?t=${table}` : ''}`);
+  if (params.has('order') || params.has('abgebrochen')) history.replaceState(history.state, '', `${location.pathname}${table ? `?t=${table}` : ''}`);
 }
 
 // ---------------------------------------------------------------- Status nach der Bestellung
 function showOrder(id) {
-  if (view === 'menu') history.pushState({order: id}, '');
-  view = `order:${id}`;
-  toastEl.classList.remove('show'); // sonst verdeckt die Warenkorb-Meldung die Knöpfe
-  render();
-  window.scrollTo(0, 0);
+  if (!depth) { go(`order:${id}`); return; }
+  pending = `order:${id}`; // erst zum Anfang zurück, damit Zurück nicht in die bezahlte Bestellung führt
+  history.go(-depth);
 }
 
 function updateLabel() {
@@ -468,9 +538,9 @@ function updateLabel() {
 
 const isReady = (o) => !o.served && Object.values(o.stations).every((st) => st === 'fertig');
 
-function renderOrder(id) {
+function orderHtml(id) {
   const o = state.orders.find((x) => x.id === id);
-  if (!o) { view = 'menu'; renderMenu(); return; }
+  if (!o) return `${backHtml()}${heading('Ihre Bestellung')}<p>${state.loaded ? 'Diese Bestellung wird gerade nicht gefunden.' : 'Einen Moment …'}</p>`;
   const ready = isReady(o);
   const steps = Object.entries(o.stations).map(([st, s]) => `
     <li class="o-step o-step-${s}">
@@ -484,24 +554,25 @@ function renderOrder(id) {
       ? `Alles ist fertig und kommt gleich an Tisch ${esc(o.table)}.`
       : `Wir bringen Ihre Bestellung an Tisch ${esc(o.table)}. Diese Seite aktualisiert sich von selbst.`;
   const kicker = ready ? 'Fertig · kommt gleich' : `${o.payment.unpaid ? 'Bestellt' : PAY_TEXT.paid} · Bestellung Nr. ${o.number}`;
-  setHtml(app, `
+  return `${backHtml()}
     <section class="o-confirm${ready ? ' o-confirm-ready' : ''}">
+      ${heading(o.name ? `Danke, ${esc(o.name)}!` : 'Danke!')}
       <p class="o-confirm-kicker">${kicker}</p>
       <p class="o-pickup">Tisch ${esc(o.table)}</p>
-      <p>${o.name ? `<strong>${esc(o.name)}</strong> · ` : ''}${lead}</p>
+      <p>${lead}</p>
       <p>${payLine(o)}</p>
       <ul class="o-steps">${steps}</ul>
       ${callHtml()}
       <div class="o-confirm-actions">
         <button type="button" class="o-btn" data-receipt="${o.id}">Beleg anzeigen</button>
-        <button type="button" class="o-btn o-btn-primary" data-back>Noch etwas bestellen</button>
+        <button type="button" class="o-btn o-btn-primary" data-more>Mehr bestellen</button>
       </div>
-    </section>`);
-  cartBar.hidden = true;
+    </section>`;
 }
 
 // Tischwahl, wenn der QR-Code keinen Tisch mitbringt oder der Gast umgezogen ist.
 function openTablePicker(thenPay, thenCall) {
+  if (paying) return;
   sheetForm.dataset.mode = 'table';
   sheetForm.dataset.thenPay = thenPay ? '1' : '';
   sheetForm.dataset.thenCall = thenCall ? '1' : '';
@@ -538,7 +609,7 @@ function announceReady() {
       osc.stop(ctx.currentTime + 0.2);
     } catch { /* Ton ist ohne vorheriges Tippen evtl. blockiert */ }
     toast(`Nr. ${o.number} ist fertig und kommt gleich an Ihren Tisch.`);
-    if (view === 'menu' && !sheet.open && mine.filter((id) => state.orders.some((x) => x.id === id && !x.served)).length === 1) showOrder(o.id); // nur wenn der Gast nichts anderes tut
+    if (step === 'start' && !sheet.open && !app.querySelector('input[name=guest]')?.value && mine.filter((id) => state.orders.some((x) => x.id === id && !x.served)).length === 1) showOrder(o.id); // nur wenn der Gast nichts anderes tut
   }
 }
 
@@ -568,21 +639,17 @@ function printReceipt(id) {
 
 // ---------------------------------------------------------------- Dialog
 let opener = null;
-let paying = false; // während der Zahlung lässt sich das Blatt nicht schließen
+let paying = false; // währenddessen bleibt der Bildschirm stehen
 function openSheet() {
   if (!sheet.open) { opener = document.activeElement; sheet.showModal(); }
   sheetForm.scrollTop = 0;
 }
 function closeSheet() {
-  if (paying) return;
   if (sheet.open) sheet.close();
 }
 
 // Nach dem Schließen neu zeichnen (z. B. ausverkauft-Status, der währenddessen kam).
-sheet.addEventListener('close', () => {
-  if (paying) { sheet.showModal(); return; } // Chromium lässt ein zweites Escape durch: Blatt bleibt während der Zahlung offen
-  render(); if (opener?.isConnected) opener.focus?.(); });
-sheet.addEventListener('cancel', (e) => { if (paying) e.preventDefault(); }); // Escape während der Zahlung
+sheet.addEventListener('close', () => { draw(); if (opener?.isConnected) opener.focus?.(); });
 
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet(); // Klick neben das Blatt
@@ -597,68 +664,103 @@ sheetForm.addEventListener('click', (e) => {
     out.value = Math.max(1, Math.min(MAX_QTY, Number(out.value) + Number(t.dataset.qty)));
     updateItemPrice();
   }
-  if (t.dataset.cartQty) changeCartQty(Number(t.dataset.cartQty), Number(t.dataset.delta));
-  if (t.hasAttribute('data-go-pay')) { if (table) openPay(); else openTablePicker(true); }
-  if (t.hasAttribute('data-pick-table')) openTablePicker(false);
   if (t.dataset.table) {
     setTable(t.dataset.table);
     store.refresh(); // Service-Ruf gilt je Tisch
-    if (sheetForm.dataset.thenCall) { closeSheet(); ringService(); } else if (sheetForm.dataset.thenPay) openPay(); else if (cart.length) openCart(); else closeSheet();
+    closeSheet();
+    if (sheetForm.dataset.thenCall) ringService(); else if (sheetForm.dataset.thenPay) go('pay');
   }
   if (t.dataset.print) printReceipt(t.dataset.print);
 });
 
-sheetForm.addEventListener('change', (e) => {
-  if (sheetForm.dataset.mode === 'item') updateItemPrice();
-  if (e.target.name === 'method') sessionStorage.setItem(METHOD_KEY, e.target.value);
-});
-
-sheetForm.addEventListener('input', (e) => {
-  if (sheetForm.dataset.mode !== 'pay') return;
-  e.target.setCustomValidity('');
-  if (e.target.name === 'guest') sessionStorage.setItem(NAME_KEY, e.target.value);
-  updatePayTotal();
-});
+sheetForm.addEventListener('change', () => { if (sheetForm.dataset.mode === 'item') updateItemPrice(); });
 
 sheetForm.addEventListener('submit', (e) => {
   e.preventDefault();
-  if (sheetForm.dataset.mode === 'item') {
-    addToCart(readItemForm());
-    closeSheet();
-  } else if (sheetForm.dataset.mode === 'pay') {
-    pay();
-  }
+  if (sheetForm.dataset.mode !== 'item') return;
+  addToCart(readItemForm());
+  closeSheet();
 });
 
 app.addEventListener('click', (e) => {
   const t = e.target.closest('button');
-  if (!t) return;
+  if (!t || paying) return;
+  if (t.dataset.pay) { if (Date.now() - stepAt >= TAP_LOCK_MS) pay(t.dataset.pay, t); return; }
+  if (t.hasAttribute('data-back')) back();
+  if (t.hasAttribute('data-more')) toStart();
+  if (t.hasAttribute('data-new-name')) go('name');
+  if (t.dataset.name) chooseName(t.dataset.name);
   if (t.hasAttribute('data-call')) ringService(t);
-  if (t.dataset.cat) { activeCat = t.dataset.cat; renderMenu(); }
+  if (t.dataset.cat) { activeCat = t.dataset.cat; draw(); }
   if (t.dataset.item) openItem(t.dataset.item);
+  if (t.dataset.cartQty) changeCartQty(Number(t.dataset.cartQty), Number(t.dataset.delta));
+  if (t.dataset.remove) changeCartQty(Number(t.dataset.remove), -MAX_QTY);
+  if (t.hasAttribute('data-pick-table')) openTablePicker();
   if (t.dataset.showOrder) showOrder(t.dataset.showOrder);
   if (t.dataset.receipt) openReceipt(t.dataset.receipt);
-  if (t.hasAttribute('data-back')) {
-    if (history.state?.order) history.back(); // popstate zeichnet die Karte
-    else { view = 'menu'; render(); window.scrollTo(0, 0); }
+});
+
+function chooseName(name) {
+  guest = name;
+  sessionStorage.setItem(NAME_KEY, name);
+  go('menu');
+}
+
+app.addEventListener('input', (e) => {
+  e.target.setCustomValidity?.('');
+  const name = e.target.name;
+  if (name !== 'tip' && name !== 'tipAmount') return;
+  basket()[name === 'tip' ? 'tip' : 'own'] = e.target.value;
+  saveCart();
+  updateTip();
+});
+
+app.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const form = e.target;
+  if (form.dataset.form === 'name') {
+    const name = cleanName(form.elements.guest.value);
+    if (!name) { invalid(form.elements.guest, NAME_ERROR); return; }
+    // Gleicher Name in anderer Schreibweise ist dieselbe Person.
+    chooseName(knownNames().find((n) => keyOf(n) === keyOf(name)) || name);
+  } else if (tipCents(price(basket().rows)?.total || 0) === null) {
+    invalid(form.elements.tipAmount, TIP_ERROR);
+  } else if (!table) {
+    openTablePicker(true);
+  } else {
+    go('pay');
   }
 });
 
-document.getElementById('cartOpenBtn').addEventListener('click', openCart);
-addEventListener('popstate', () => { view = 'menu'; render(); window.scrollTo(0, 0); }); // Zurück-Taste: von der Bestellung zur Karte
+document.getElementById('cartOpenBtn').addEventListener('click', () => go('review'));
+addEventListener('popstate', (e) => {
+  // Während der Zahlung bleibt der Bildschirm stehen.
+  if (paying) { history.pushState({step, depth}, ''); return; }
+  depth = e.state?.depth || 0;
+  if (sheet.open) sheet.close();
+  if (pending) {
+    const next = pending;
+    pending = null;
+    go(next);
+  } else enter(e.state?.step || 'start');
+});
 
-// Zurück von Stripe aus dem Seiten-Cache: der Bezahlknopf stünde sonst weiter auf „Zahlung läuft“.
+// Zurück von Stripe aus dem Seiten-Cache: die Bezahlknöpfe stünden sonst weiter auf „wird gesendet“.
 addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
   paying = false;
-  if (sheet.open && sheetForm.dataset.mode === 'pay') { if (closed()) closeSheet(); else openPay(); }
+  draw(true);
   store.refresh();
 });
 
 // ---------------------------------------------------------------- Start
-function render() {
-  if (view.startsWith('order:')) renderOrder(view.slice(6));
-  else renderMenu();
+function draw(force) {
+  if (!guest && ['menu', 'review', 'pay'].includes(step)) step = 'start';
+  if (force) setHtml(app, ''); // neuer Schritt: auch gleiches HTML frisch zeichnen (leere Felder, Knöpfe)
+  const html = step === 'name' ? nameHtml() : step === 'menu' ? menuHtml() : step === 'review' ? reviewHtml()
+    : step === 'pay' ? payHtml() : step.startsWith('order:') ? orderHtml(step.slice(6)) : startHtml();
+  if (setHtml(app, html) && step === 'review') fillReview();
+  renderCartBar();
 }
 
 function onState(s) {
@@ -667,8 +769,9 @@ function onState(s) {
   document.querySelector('.o-demo-bar').hidden = s.payment !== 'test';
   const paid = s.orders.find((o) => o.id === awaiting?.id);
   if (paid && !paying) { finishOrder(paid); return; } // während des Bezahlens übernimmt pay()
-  // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt (sonst springt die Auswahl).
-  if (!sheet.open) render();
+  // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt oder die Zahlung läuft.
+  // Auch nicht, solange er seinen Namen tippt.
+  if (!sheet.open && !paying && !app.querySelector('input[name=guest]')?.value) draw();
   // Schon fertige Bestellungen beim Öffnen nicht erneut melden.
   if (!s.loaded) return;
   if (!onState.started) {
@@ -681,7 +784,8 @@ function onState(s) {
 
 updateLabel();
 document.getElementById('tableLabel').addEventListener('click', () => openTablePicker(false));
+history.replaceState({step, depth}, '');
 handleStripeReturn();
-render();
+draw();
 store.refresh();
 if (badTable) toast('Dieser Tisch ist nicht bekannt. Bitte Tisch wählen.');

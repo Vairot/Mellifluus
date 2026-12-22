@@ -151,7 +151,8 @@ function byGuest(orders) {
   const groups = new Map();
   for (const o of orders) {
     const key = JSON.stringify([o.table, o.name.toLocaleLowerCase('de'), o.payment.paidAt]);
-    const g = groups.get(key) || groups.set(key, {table: o.table, name: o.name, at: o.payment.paidAt, ids: [], numbers: [], total: 0, tip: 0}).get(key);
+    const g = groups.get(key) || groups.set(key, {table: o.table, name: o.name, at: o.payment.paidAt, ids: [], numbers: [], lines: [], total: 0, tip: 0}).get(key);
+    g.lines.push(...o.lines);
     g.ids.push(o.id);
     g.numbers.push(o.number);
     g.total += toPay(o);
@@ -172,6 +173,7 @@ function cashSection() {
       ${guests.map((g) => `
       <div class="s-cash-row">
         <span class="s-cash-who"><strong>${esc(g.name)}</strong> <small>Nr. ${g.numbers.join(', ')}</small>${g.tip ? `<small class="s-cash-tip">${tipNote(g)}</small>` : ''}</span>
+        ${itemList(g.lines)}
         <strong>${euro(g.total)}</strong>
         <button type="button" class="s-btn s-btn-done" data-pay="${g.ids.join(',')}" aria-label="${esc(g.name)}, Tisch ${esc(t)}: ${euro(g.total)} bezahlt">${PAY_TEXT.paid}</button>
       </div>`).join('')}

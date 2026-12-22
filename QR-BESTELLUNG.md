@@ -6,13 +6,15 @@ auch getrennt (Getränke schon fertig, Essen noch in Arbeit); der Service bringt
 
 ## Getrennt zahlen
 
-Alle an einem Tisch scannen denselben QR-Code, jede Person auf dem eigenen Handy. Vor dem Bestellen gibt sie ihren Namen ein
-(höchstens 20 Zeichen, nur für diesen Besuch gemerkt) und wählt **Bar bezahlen (beim Service)** oder **Digital bezahlen**.
-Jede Person sieht und bezahlt nur die eigenen Bestellungen, mit Stand „Bezahlt“ oder „Noch zu bezahlen“.
+Alle an einem Tisch scannen denselben QR-Code, jede Person auf dem eigenen Handy oder reihum auf einem. Ein Schritt je
+Bildschirm, wie am Bestell-Terminal: Name (höchstens 20 Zeichen) → Karte → Prüfen mit Trinkgeld → zwei große Knöpfe
+**Bar bezahlen (beim Service)** / **Digital bezahlen** → Bestellnummer mit Stand „Bezahlt“ oder „Noch zu bezahlen“.
+„Mehr bestellen“ zeigt die Namen, die auf diesem Handy heute an diesem Tisch bestellt haben, plus „Neuer Name“. Jeder Name
+hat seinen eigenen Warenkorb. „Zurück“ und die Zurück-Taste gehen einen Schritt zurück, Neuladen bleibt auf dem Schritt.
 
 - Der Name steht auf den Bons von Küche, Bar und Service, damit alles an die richtige Person geht.
 - Barzahlung geht **sofort** in Küche und Bar, also wird gekocht, bevor kassiert ist. Wer geht, ohne zu zahlen, hat schon gegessen.
-- Der Service-Bildschirm listet unter „Kassieren (Bar)“ je Tisch und Name, was offen ist, mit Tischsumme. „Bezahlt“ hakt genau
+- Der Service-Bildschirm listet unter „Kassieren (Bar)“ je Tisch und Name, was offen ist (alle Positionen aus allen Bestellungen, eine Summe), mit Tischsumme. „Bezahlt“ hakt genau
   die angezeigten Bestellungen ab, „Zurücknehmen“ korrigiert einen Fehltipp (15 Minuten lang). Offenes bleibt auch nach dem
   Servieren stehen, allerdings nur **bis Mitternacht**: vor Ladenschluss prüfen, dass die Liste leer ist.
 - „Bezahlt“ auf dem Bildschirm ist **keine Kassenbuchung**: der Service muss jede Barzahlung zusätzlich in Kasse/TSE buchen.
@@ -31,7 +33,7 @@ es nur einen offenen Ruf, er verfällt nach 4 Stunden. Rufen geht auch bei pausi
 
 | Seite | Wofür |
 | --- | --- |
-| `bestellen.html?t=5` | Gast: Karte, Warenkorb, Bezahlen, Live-Status, Bestellübersicht |
+| `bestellen.html?t=5` | Gast: Name, Karte, Prüfen, Bezahlen, Live-Status, Bestellübersicht |
 | `station.html?s=kueche` / `?s=bar` | Küche / Bar: Starten / Fertig, Ausverkauft, Bestellungen pausieren, Ton, Summe der offenen Positionen |
 | `station.html?s=service` | Service: Tisch groß, Essen und Getränke mit Stand, „serviert“, Service-Rufe, Bestellungen pausieren, Ton |
 | `qr.html` | Tisch-Aufsteller drucken (auf www.mellifluus.de öffnen, damit die Codes stimmen) |

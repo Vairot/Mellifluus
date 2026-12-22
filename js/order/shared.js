@@ -12,9 +12,10 @@ export const berlinDay = () => new Date().toLocaleDateString('sv-SE', {timeZone:
 // Nur neu zeichnen, wenn sich etwas ändert: sonst geht bei jeder Abfrage ein gerade laufendes Tippen verloren.
 const shown = new WeakMap();
 export function setHtml(el, html) {
-  if (shown.get(el) === html) return;
+  if (shown.get(el) === html) return false;
   shown.set(el, html);
   el.innerHTML = html;
+  return true;
 }
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
