@@ -96,6 +96,8 @@
 </header>
 
 <main id="main">
+<!-- Die Lichtlinie: wie die Leuchtleiste an der Café-Wand, wird beim Scrollen gezeichnet (js/script-source.js) -->
+<svg class="light-line" id="lightLine" aria-hidden="true" focusable="false"><defs><linearGradient id="lightLineTint" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1"></linearGradient></defs><path class="light-line-halo"></path><path class="light-line-glow"></path><path class="light-line-core"></path><circle class="light-line-spark" r="5"></circle></svg>
 <section class="hero" id="top">
   <video class="hero-video" autoplay muted loop playsinline poster="assets/images/hero/hero-poster.jpg" aria-hidden="true">
     <source src="assets/video/hero-background.mp4" type="video/mp4">
@@ -469,6 +471,23 @@
       </div>
 
     </div>
+  </div>
+</section>
+
+<section id="einblicke" class="section gallery-section" aria-labelledby="galleryTitle">
+  <div class="container">
+    <div class="section-head">
+      <h2 class="section-title" id="galleryTitle">Einblicke</h2>
+      <p class="section-lede">Kampstraße 7, mitten in der Mindener Altstadt</p>
+    </div>
+    <ul class="gallery" role="list">
+      <li class="gallery-item gallery-item--wide"><img src="assets/images/cafe/ceiling-640.webp" srcset="assets/images/cafe/ceiling-640.webp 640w, assets/images/cafe/ceiling-1200.webp 1200w" sizes="(min-width: 900px) 58vw, 84vw" alt="Gastraum mit Lichtleiste an der Wand und Hängelampen" width="1200" height="675" loading="lazy" decoding="async"></li>
+      <li class="gallery-item"><img src="assets/images/cafe/espresso-640.webp" srcset="assets/images/cafe/espresso-640.webp 640w, assets/images/cafe/espresso-1200.webp 1200w" sizes="(min-width: 900px) 34vw, 84vw" alt="Doppelter Espresso läuft aus der Siebträgermaschine" width="1200" height="675" loading="lazy" decoding="async"></li>
+      <li class="gallery-item"><img src="assets/images/cafe/latte-640.webp" srcset="assets/images/cafe/latte-640.webp 640w, assets/images/cafe/latte-1200.webp 1200w" sizes="(min-width: 900px) 34vw, 84vw" alt="Latte mit Milchschaum-Herz im Edelstahlbecher" width="1200" height="675" loading="lazy" decoding="async"></li>
+      <li class="gallery-item gallery-item--wide"><img src="assets/images/cafe/lounge-640.webp" srcset="assets/images/cafe/lounge-640.webp 640w, assets/images/cafe/lounge-1200.webp 1200w" sizes="(min-width: 900px) 58vw, 84vw" alt="Sitzecke mit Sofa, Olivenbaum und Mellifluus-Bildern" width="1200" height="675" loading="lazy" decoding="async"></li>
+      <li class="gallery-item"><img src="assets/images/cafe/lamp-640.webp" srcset="assets/images/cafe/lamp-640.webp 640w, assets/images/cafe/lamp-1200.webp 1200w" sizes="(min-width: 900px) 34vw, 84vw" alt="Große Glühbirne vor dem leuchtenden Café-Mellifluus-Schriftzug" width="1200" height="675" loading="lazy" decoding="async"></li>
+      <li class="gallery-item gallery-item--wide"><img src="assets/images/cafe/milk-640.webp" srcset="assets/images/cafe/milk-640.webp 640w, assets/images/cafe/milk-1200.webp 1200w" sizes="(min-width: 900px) 58vw, 84vw" alt="Milch wird an der Kaffeemaschine aufgeschäumt" width="1200" height="675" loading="lazy" decoding="async"></li>
+    </ul>
   </div>
 </section>
 

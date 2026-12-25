@@ -1,4 +1,5 @@
 import { injectSpeedInsights } from '@vercel/speed-insights';
+import { initMotion } from './motion.js';
 
 // Cookie consent: Google Maps and Vercel Analytics/Speed Insights are only
 // loaded once the visitor accepts them via the cookie banner (or clicks the
@@ -253,6 +254,7 @@ const initMonatsspecial = () => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+  initMotion();
   initMonatsspecial();
 
   // Mobile nav toggle (not present on danke.html)
