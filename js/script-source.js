@@ -464,8 +464,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const reservationForm = document.getElementById('reservationForm');
   const formStatus = document.getElementById('formStatus');
 
-  // Reservation date & time: block Tuesdays, past dates, and same-day times
-  // less than two hours from now (the kitchen needs at least that much notice).
+  // Reservation date & time: block Tuesdays, past dates, same-day times less than
+  // two hours from now (the kitchen needs at least that much notice), and times
+  // later than LAST_BOOKING_BEFORE_CLOSING minutes before that day's closing time.
   const dateInput = document.getElementById('date');
   const timeInput = document.getElementById('time');
   const pad = (n) => String(n).padStart(2, '0');
@@ -529,11 +530,51 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const minTimeForDate = (dateStr) => {
-    if (dateStr !== todayStr()) return '09:00';
-    const min = new Date(Date.now() + 2 * 60 * 60 * 1000);
-    const hhmm = `${pad(min.getHours())}:${pad(min.getMinutes())}`;
-    return hhmm > '09:00' ? hhmm : '09:00';
+  // Opening hours for reservations. Keep in sync with the hours shown in index.html.
+  const LAST_BOOKING_BEFORE_CLOSING = 60; // minutes
+  const OPENING_TIME = '09:00';
+  const CLOSING_TIMES = ['19:00', '18:00', null, '18:00', '18:00', '19:00', '19:00']; // Sunday first, null = Ruhetag
+  const HOLIDAY_CLOSING_TIME = '16:00';
+
+  const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+  const toTime = (minutes) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+
+  // Easter Sunday (Gregorian calendar, anonymous algorithm)
+  const easterSunday = (year) => {
+    const a = year % 19;
+    const b = Math.floor(year / 100);
+    const c = year % 100;
+    const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const n = h + l - 7 * m + 114;
+    return new Date(year, Math.floor(n / 31) - 1, (n % 31) + 1);
+  };
+  // Public holidays in Nordrhein-Westfalen
+  const FIXED_HOLIDAYS = ['01-01', '05-01', '10-03', '11-01', '12-25', '12-26'];
+  // Days after Easter Sunday: Karfreitag, Ostermontag, Christi Himmelfahrt, Pfingstmontag, Fronleichnam
+  const EASTER_HOLIDAYS = [-2, 1, 39, 50, 60];
+  const isHoliday = (dateStr) => {
+    if (FIXED_HOLIDAYS.includes(dateStr.slice(5))) return true;
+    const easter = easterSunday(Number(dateStr.slice(0, 4)));
+    return EASTER_HOLIDAYS.some((offset) => {
+      const d = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + offset);
+      return dateStr.slice(5) === `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    });
+  };
+  // Closing time of a day, null on the Ruhetag. No date chosen yet -> the latest one of the week.
+  const closingTimeForDate = (dateStr) => {
+    if (!dateStr) return CLOSING_TIMES.filter(Boolean).sort().pop();
+    const regular = CLOSING_TIMES[localDate(dateStr).getDay()];
+    return regular && isHoliday(dateStr) ? HOLIDAY_CLOSING_TIME : regular;
+  };
+  const lastBookingMinutes = (closingTime) => toMinutes(closingTime) - LAST_BOOKING_BEFORE_CLOSING;
+  // In minutes, so late in the evening it goes past 24:00 instead of wrapping to the morning
+  const minMinutesForDate = (dateStr) => {
+    const opening = toMinutes(OPENING_TIME);
+    if (dateStr !== todayStr()) return opening;
+    const now = new Date();
+    return Math.max(opening, now.getHours() * 60 + now.getMinutes() + 2 * 60);
   };
   const validateDate = () => {
     if (!dateInput) return;
@@ -549,24 +590,37 @@ document.addEventListener('DOMContentLoaded', () => {
       dateInput.setCustomValidity(`${range[0].toUpperCase() + range.slice(1)} sind wir im Betriebsurlaub. Bitte wählen Sie einen anderen Tag.`);
       return;
     }
-    const day = new Date(dateInput.value + 'T00:00:00').getDay();
-    if (day === 2) {
+    const closingTime = closingTimeForDate(dateInput.value);
+    if (!closingTime) {
       dateInput.setCustomValidity('Dienstags ist Ruhetag. Bitte wählen Sie einen anderen Tag.');
+    } else if (minMinutesForDate(dateInput.value) > lastBookingMinutes(closingTime)) {
+      dateInput.setCustomValidity('Für heute sind leider keine Reservierungen mehr möglich. Bitte wählen Sie einen anderen Tag.');
     } else {
       dateInput.setCustomValidity('');
     }
   };
   const validateTime = () => {
     if (!dateInput || !timeInput) return;
-    const minTime = minTimeForDate(dateInput.value);
+    const closingTime = closingTimeForDate(dateInput.value);
+    const minMinutes = minMinutesForDate(dateInput.value);
+    // Ruhetag, or too late for today: validateDate already refuses the day itself
+    if (!closingTime || minMinutes > lastBookingMinutes(closingTime)) {
+      timeInput.setCustomValidity('');
+      return;
+    }
+    const minTime = toTime(minMinutes);
+    const maxTime = toTime(lastBookingMinutes(closingTime));
     timeInput.setAttribute('min', minTime);
+    timeInput.setAttribute('max', maxTime);
     if (!timeInput.value) { timeInput.setCustomValidity(''); return; }
     if (timeInput.value < minTime) {
       timeInput.setCustomValidity(dateInput.value === todayStr()
         ? 'Bitte wählen Sie eine Uhrzeit mindestens zwei Stunden im Voraus.'
-        : 'Bitte wählen Sie eine Uhrzeit ab 09:00 Uhr.');
-    } else if (timeInput.value > '19:00') {
-      timeInput.setCustomValidity('Bitte wählen Sie eine Uhrzeit bis 19:00 Uhr.');
+        : `Bitte wählen Sie eine Uhrzeit ab ${OPENING_TIME} Uhr.`);
+    } else if (timeInput.value > maxTime) {
+      timeInput.setCustomValidity(dateInput.value
+        ? `An diesem Tag schließen wir um ${closingTime} Uhr. Reservierungen sind bis ${maxTime} Uhr möglich.`
+        : `Bitte wählen Sie eine Uhrzeit bis ${maxTime} Uhr.`);
     } else {
       timeInput.setCustomValidity('');
     }

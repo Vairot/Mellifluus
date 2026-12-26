@@ -78,6 +78,11 @@ Notes:
   to `danke.html`. Instead the form shows a `mailto:` link to the address in the
   form's `data-mailto` attribute, with the reservation details pre-filled, so no
   booking is lost.
+- **Booking times:** guests can book from opening until one hour before that day's
+  closing time, with the shorter hours on public holidays in NRW. To change the hour,
+  edit `LAST_BOOKING_BEFORE_CLOSING` (minutes) in `js/script-source.js`. If the opening
+  hours change, edit `CLOSING_TIMES` / `HOLIDAY_CLOSING_TIME` there as well as the hours
+  in `index.html`. Then run `npm run build`.
 - The script formats the reservation email (free plan: content only, not the
   layout): the subject shows the booking at a glance
   (`Reservierung: Fr, 30.10. · 12:30 Uhr · 2 Personen · Name`), the date gets its
