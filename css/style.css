@@ -527,6 +527,22 @@ input, textarea { caret-color: var(--green); }
   .special-card { flex: 0 0 100%; }
 }
 
+/* Angebot nur heute: kleine Karten unter den Karten-Reitern. .today-head, -desc und -allergens auch im Monatsspecial */
+.today-desserts { margin: 14px 0 18px; }
+.today-title { font-size: 1.15rem; color: var(--green-dark); }
+.today-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; margin: 8px 0 0; padding: 0; list-style: none; }
+.today-card { display: grid; grid-template-columns: 72px 1fr; column-gap: 12px; align-items: center; padding: 8px; background: var(--card); border: 1px solid var(--gold); border-radius: 6px; }
+.today-card img { width: 72px; height: 72px; object-fit: cover; border-radius: 4px; background: var(--sand); }
+.today-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 700; color: var(--green-dark); }
+.special-card .today-head { padding-top: 12px; }
+.today-head strong { font-family: var(--font-heading); font-size: 1.15rem; overflow-wrap: anywhere; }
+.today-card .today-head strong { font-size: 1rem; }
+.today-head span { white-space: nowrap; }
+.today-desc { margin-top: 4px; }
+.today-card .today-desc { margin-top: 0; font-size: 14px; line-height: 1.35; }
+.today-allergens { margin-top: 6px; font-size: 13px; color: var(--text-muted); }
+.today-card .today-allergens { margin-top: 2px; font-size: 12px; line-height: 1.35; }
+
 /* Speisekarte */
 .menu-section { padding-bottom: clamp(52px, 9vw, 88px); }
 

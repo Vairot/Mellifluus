@@ -50,7 +50,8 @@ npm run dev
 ```
 
 This bundles `js/script-source.js` (with Speed Insights) into `js/script.js` via
-`npm run build`, then serves the folder on `http://localhost:3000`.
+`npm run build`, then serves the site and `api/karte` on `http://localhost:3000`.
+The chef page (see `KARTE.md`) saves to the local folder `data/karte` there, never to Sanity.
 
 To just rebuild the bundle without serving (e.g. before committing), run
 `npm run build` on its own.
