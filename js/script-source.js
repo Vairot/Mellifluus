@@ -531,7 +531,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Opening hours for reservations. Keep in sync with the hours shown in index.html.
-  const LAST_BOOKING_BEFORE_CLOSING = 60; // minutes
+  const LAST_BOOKING_BEFORE_CLOSING = 30; // minutes
   const OPENING_TIME = '09:00';
   const CLOSING_TIMES = ['19:00', '18:00', null, '18:00', '18:00', '19:00', '19:00']; // Sunday first, null = Ruhetag
   const HOLIDAY_CLOSING_TIME = '16:00';
