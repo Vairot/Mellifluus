@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Station – Mellifluus</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f3529">
+<link rel="icon" href="assets/images/logo/mellifluus-logo.jpg">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/order.css">
+</head>
+<body class="station-body">
+
+<header class="s-header">
+  <h1 id="stationTitle">Station</h1>
+  <span class="s-summary" id="summary" aria-live="polite"></span>
+  <span class="s-clock" id="clock"></span>
+  <div class="s-actions" id="stationActions" hidden>
+    <button type="button" class="s-btn" id="soundBtn">Ton aus</button>
+    <button type="button" class="s-btn" id="pauseBtn">Bestellungen pausieren</button>
+    <button type="button" class="s-btn" id="soldOutBtn">Ausverkauft …</button>
+    <a class="s-btn" id="otherStation" href="#"></a>
+  </div>
+</header>
+
+<main id="board" class="s-board"></main>
+
+<button type="button" class="s-sound-hint" id="soundHint" hidden>Für den Ton einmal tippen</button>
+
+<dialog class="o-sheet s-sheet" id="soldOutSheet" aria-labelledby="soldOutTitle">
+  <div class="o-sheet-inner">
+    <div class="o-sheet-head">
+      <h2 id="soldOutTitle">Ausverkauft</h2>
+      <button type="button" class="o-close" id="soldOutClose" aria-label="Schließen">×</button>
+    </div>
+    <p class="o-sheet-desc">Ausgeschaltete Artikel sind sofort auf der Bestellseite grau und nicht mehr bestellbar.</p>
+    <div id="soldOutList"></div>
+  </div>
+</dialog>
+
+<script src="js/station.js"></script>
+</body>
+</html>

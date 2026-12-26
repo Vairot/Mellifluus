@@ -14,6 +14,21 @@ await build({
   target: ['es2020'],
 }).catch(() => process.exit(1));
 
+// --- 1b. QR-Bestellung (Prototyp): Bestellseite, Küchen-/Bar-Tablet, QR-Aufsteller je Tisch --------
+await build({
+  entryPoints: {
+    bestellen: 'js/order/guest-source.js',
+    station: 'js/order/station-source.js',
+    qr: 'js/order/qr-source.js',
+  },
+  bundle: true,
+  minify: true,
+  format: 'iife',
+  outdir: 'js',
+  platform: 'browser',
+  target: ['es2020'],
+}).catch(() => process.exit(1));
+
 // --- 2. Pull the Monatsspecial posters from Sanity ---------------------------
 // Runs on every build (locally via `npm run dev`, and on every Vercel deploy).
 // The posters are DOWNLOADED into the site (assets/images/specials/) so they are
