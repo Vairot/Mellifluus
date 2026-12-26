@@ -2,3 +2,7 @@
 # not part of the website build on Vercel.
 studio/
 materiarls/
+# Notes for developers, not part of the website.
+CLAUDE.md
+README.md
+MONATSSPECIAL-SETUP.md

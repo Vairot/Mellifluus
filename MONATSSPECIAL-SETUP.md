@@ -1,6 +1,6 @@
 # Monatsspecial — Setup (Sanity CMS)
 
-Gets the Monatsspecial section on mellifluus.com editable by non-technical staff.
+Gets the Monatsspecial section on www.mellifluus.de editable by non-technical staff.
 **→ YOU** = you run it. **→ Claude** = happens in the chat.
 
 - **Sanity project:** `Cafe Mellifluus` — Project ID `nzfdq0wm`, dataset `production` (public)

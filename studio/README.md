@@ -1,6 +1,6 @@
 # Mellifluus Studio — Monatsspecial-Editor
 
-Sanity Studio zum Pflegen der **Monatsspecials** auf mellifluus.com (die
+Sanity Studio zum Pflegen der **Monatsspecials** auf www.mellifluus.de (die
 Poster-Karten direkt unter dem Hero-Bereich).
 
 Läuft **getrennt von der Website** und liegt öffentlich unter
