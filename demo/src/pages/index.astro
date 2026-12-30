@@ -58,7 +58,7 @@ const rooms = [
   </section>
 
   <section class="block" id="special">
-    <h2><span>Die letzten</span> Monatsspecials</h2>
+    <h2>Die letzten Monatsspecials</h2>
     <p class="lede">Jeden Monat eine neue Kreation – nur für kurze Zeit bei uns.</p>
     <ul class="specials">
       {specials.map((s) => (
@@ -74,7 +74,7 @@ const rooms = [
   </section>
 
   <section class="block" id="raum">
-    <h2><span>Bei uns</span> in der Altstadt</h2>
+    <h2>Bei uns in der Altstadt</h2>
     <ul class="rooms" tabindex="0" aria-label="Fotos aus dem Café">
       {rooms.map((r) => <li><img src={`/img/${r.img}.webp`} alt={r.alt} width="864" height="1080" loading="lazy" /></li>)}
     </ul>
@@ -84,7 +84,7 @@ const rooms = [
     <div class="visit">
       <img src="/img/street-wide.webp" alt="Schaufenster mit dem Schriftzug Coffee an der Kampstraße" width="1600" height="900" loading="lazy" />
       <div class="visit-body">
-        <h2><span>Lage &amp;</span> Öffnungszeiten</h2>
+        <h2>Lage &amp; Öffnungszeiten</h2>
         <address>{b.street}<br />{b.zip} {b.city} (Altstadt)</address>
         <Hours />
         <p class="visit-links">
@@ -97,7 +97,7 @@ const rooms = [
 
   <section class="block" id="reservieren">
     <div class="book-head">
-      <h2><span>Tisch</span> reservieren</h2>
+      <h2>Tisch reservieren</h2>
       <p class="lead">Füllen Sie einfach das Formular aus – mit dem Absenden ist Ihr Tisch direkt reserviert. Nur falls wir Rückfragen haben, melden wir uns noch bei Ihnen. Wir freuen uns auf Ihren Besuch!</p>
       <p class="demo">Demo: Dieses Formular sendet noch nichts.</p>
     </div>
