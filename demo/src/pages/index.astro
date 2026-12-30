@@ -44,7 +44,8 @@ const rooms = [
       </div>
     </div>
     <div class="fact">
-      <p class="now" data-now hidden></p>
+      <p class="now" data-today hidden></p>
+      <noscript><a href="#zeiten">Öffnungszeiten ansehen</a></noscript>
       <p>{b.street}, {b.zip} {b.city}</p>
     </div>
   </section>
@@ -103,6 +104,31 @@ const rooms = [
 </Site>
 
 <script>
+  import { business } from "../data/business.ts";
+  import { addDays, berlin, longDate, spansOn } from "../lib/hours.ts";
+
+  // ---------- open or closed, short: the full sentence stands with the opening hours ----------
+  function openNow(now: Date): string {
+    const { date, time } = berlin(now);
+    const spans = spansOn(business, date);
+    const running = spans.find(([from, to]) => time >= from && time < to);
+    if (running) return `Geöffnet bis ${running[1]} Uhr`;
+    const later = spans.find(([from]) => from > time);
+    if (later) return `Geschlossen · heute ab ${later[0]} Uhr`;
+    for (let i = 1; i <= 366; i++) {
+      const day = addDays(date, i);
+      const [next] = spansOn(business, day);
+      if (next) return `Geschlossen · ${i === 1 ? "morgen" : i < 7 ? longDate(day).split(",")[0] : longDate(day)} ab ${next[0]} Uhr`;
+    }
+    return "";
+  }
+  function showOpen() {
+    const text = openNow(new Date());
+    document.querySelectorAll<HTMLElement>("[data-today]").forEach((p) => { p.hidden = !text; p.textContent = text; });
+  }
+  showOpen();
+  setInterval(showOpen, 60000);
+
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // ---------- the glass on the hero: swipe or tap the arrows ----------
   document.querySelector<HTMLElement>("[data-turns]")!.hidden = false; // without JavaScript there are no dead arrows

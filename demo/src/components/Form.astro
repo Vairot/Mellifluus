@@ -11,7 +11,6 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
 <p data-instead>Das Formular braucht JavaScript. {b.phone && <>Bitte rufen Sie an: <a href={tel(b.phone)}>{b.phone}</a>, oder schreiben</>}{!b.phone && "Bitte schreiben"} Sie an <a href={`mailto:${b.email}`}>{b.email}</a>.</p>
 <form class="form" method="post" novalidate data-form hidden>
   {f.kind === "booking" && <>
-    <p class="wide note" data-rules>{/* an open question is not printed on the page the client sees */}{ruleText({ ...f, maxDaysAhead: typeof f.maxDaysAhead === "string" ? ("" as Todo) : f.maxDaysAhead })}</p>
     <fieldset class="wide" id="f-date" data-empty="Bitte einen Tag wählen.">
       <legend>Tag</legend>
       <p><button type="button" data-next></button></p>
@@ -27,6 +26,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
       <p class="note" data-hint></p>
       <div class="times" data-times></div>
     </fieldset>
+    <p class="wide note" data-rules>{/* an open question is not printed on the page the client sees */}{ruleText({ ...f, maxDaysAhead: typeof f.maxDaysAhead === "string" ? ("" as Todo) : f.maxDaysAhead })}</p>
     {f.people && <>
       <p class="field"><label for="f-people">Personen</label><select id="f-people" name="people">{Array.from({ length: f.people.max }, (_, i) => <option value={i + 1}>{i + 1}</option>)}</select></p>
       {f.people.more && <p class="wide note">{f.people.more}</p>}
@@ -82,7 +82,10 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
     get<HTMLButtonElement>("[data-turn='-1']").disabled = month <= today.slice(0, 7);
     get<HTMLButtonElement>("[data-turn='1']").disabled = month >= lastDate(b.form, now).slice(0, 7);
     const list = [];
-    for (let d = `${month}-01`; d.startsWith(month); d = addDays(d, 1)) {
+    // In the running month the weeks that are over are left out: no rows of grey days.
+    const monday = addDays(today, -DAYS.indexOf(dayOf(today)));
+    const start = monday > `${month}-01` && month === today.slice(0, 7) ? monday : `${month}-01`;
+    for (let d = start; d.startsWith(month); d = addDays(d, 1)) {
       const day = document.createElement("button");
       day.type = "button";
       day.dataset.day = d;
@@ -93,7 +96,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
       if (d === today) day.setAttribute("aria-current", "date");
       list.push(day);
     }
-    list[0].style.gridColumnStart = String(DAYS.indexOf(dayOf(`${month}-01`)) + 1);
+    list[0].style.gridColumnStart = String(DAYS.indexOf(dayOf(start)) + 1);
     days.replaceChildren(...list);
     get("[data-notes]").replaceChildren(...monthNotes(b, month, today).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
   }

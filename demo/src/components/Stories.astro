@@ -41,7 +41,7 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
         {p.video ? <video src={p.video} poster={p.img} muted loop playsinline preload="none" aria-label={p.alt}></video>
           : <img src={p.cut ?? p.img} alt={p.alt} width="608" height="1080" loading="lazy" />}
         <div class="slide-words">
-          {p.now ? <p class="slide-title now-title" data-now></p> : <p class="slide-title">{p.title}</p>}
+          {p.now ? <p class="slide-title now-title" data-today></p> : <p class="slide-title">{p.title}</p>}
           <p>{p.text}</p>
           <a class="btn btn-lime" href={p.go.href} data-go data-tab={p.go.tab} {...(p.go.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{p.go.label}</a>
         </div>
