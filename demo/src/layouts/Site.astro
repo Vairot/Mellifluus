@@ -8,25 +8,25 @@ const to = (hash: string) => (home ? hash : `/${hash}`);
 ---
 <Base {...Astro.props}>
   <Fragment slot="head">
-    <meta name="theme-color" content="#eef0df" />
+    <meta name="theme-color" content="#1f3529" />
     <link rel="icon" href="/img/logo.webp" />
     <link rel="apple-touch-icon" href="/img/icon.png" />
-    <link rel="preload" href="/fonts/geologica-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="/fonts/golos-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/playfair-display-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/karla-normal-latin.woff2" as="font" type="font/woff2" crossorigin />
   </Fragment>
   <header slot="top" class="top">
-    <a class="brand" href="/"><img src="/img/logo.webp" alt="" width="320" height="320" />Mellifluus</a>
+    <a class="brand" href="/"><img src="/img/logo.webp" alt="" width="320" height="320" /><span class="brand-name">Mellifluus<small>Specialty Coffee · 100 % halal</small></span></a>
     <nav class="top-nav" aria-label="Seite">
       <a href={to("#karte")}>Karte</a><a href={to("#special")}>Specials</a><a href={to("#raum")}>Raum</a><a href={to("#zeiten")}>Öffnungszeiten</a>
       <a class="btn" href={to("#reservieren")}>Tisch reservieren</a>
     </nav>
-    <span class="halal">100 % halal</span>
   </header>
   <slot />
   <Fragment slot="footer">
     <footer class="foot">
       <img src="/img/logo.webp" alt="" width="320" height="320" />
-      <p>{b.name} · {b.street}, {b.zip} {b.city}</p>
+      <p class="foot-name">{b.name}</p>
+      <p>{b.street}, {b.zip} {b.city}</p>
       <p class="foot-links">{b.links.map((l) => <a href={l.url} rel="noopener" target="_blank">{l.label}</a>)}<a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a></p>
       <p class="draft">Demo-Entwurf, nicht veröffentlicht.</p>
     </footer>

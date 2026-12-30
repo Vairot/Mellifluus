@@ -43,7 +43,7 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
         <div class="slide-words">
           {p.now ? <p class="slide-title now-title" data-today></p> : <p class="slide-title">{p.title}</p>}
           <p>{p.text}</p>
-          <a class="btn btn-lime" href={p.go.href} data-go data-tab={p.go.tab} {...(p.go.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{p.go.label}</a>
+          <a class="btn" href={p.go.href} data-go data-tab={p.go.tab} {...(p.go.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{p.go.label}</a>
         </div>
       </article>
     )))}
