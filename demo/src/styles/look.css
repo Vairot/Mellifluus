@@ -6,7 +6,7 @@
 
 :root {
   --ground: #eef0df; --ink: #14291d; --soft: #47594b; --leaf: #2f5a3a; --lime: #d3ea6e; --paper: #fbfcf4; --sage: #dbe3b8;
-  --accent: #14291d; --on-accent: #fbfcf4; --error: #9b2c0c; --radius: 14px;
+  --accent: #14291d; --on-accent: #fbfcf4; --error: #9b2c0c; --radius: 14px; --card: 26px; /* two corners only: cards, and small things; buttons are pills */
   --ease: cubic-bezier(.2, .8, .2, 1);
   --pad: clamp(16px, 4vw, 40px);
 }
@@ -84,7 +84,7 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .hero h1 { font: 800 clamp(2.2rem, 10.6vw, 3.4rem)/.98 Geologica; letter-spacing: -.055em; padding: 6px var(--pad) 0; }
 .hero h1 span { font-weight: 200; }
 .sub { padding: 8px var(--pad) 12px; color: var(--soft); }
-.stage { position: relative; isolation: isolate; margin: 0 10px; height: clamp(300px, calc(100svh - 478px), 560px); border-radius: 30px; overflow: hidden; background: linear-gradient(#d9e2b4 0 77%, #b9c58c 77% 100%); }
+.stage { position: relative; isolation: isolate; margin: 0 10px; height: clamp(300px, calc(100svh - 478px), 560px); border-radius: var(--card); overflow: hidden; background: linear-gradient(#d9e2b4 0 77%, #b9c58c 77% 100%); }
 .light { position: absolute; inset: -30% -40%; z-index: -1; background: linear-gradient(116deg, transparent 33%, rgb(255 252 225 / .88) 33.6% 43%, transparent 43.6% 46%, rgb(255 252 225 / .88) 46.6% 57%, transparent 57.6%); filter: blur(5px); translate: var(--sun, 0) 0; }
 .shade { position: absolute; z-index: -1; left: 50%; bottom: 7%; width: 46%; max-width: 260px; height: 5%; border-radius: 50%; background: rgb(30 45 15 / .45); filter: blur(9px); translate: calc(-42% - var(--sun, 0px) * .5) 0; }
 .glasses { position: absolute; inset: 70px 0 8% 0; cursor: grab; touch-action: pan-y; }
@@ -93,12 +93,13 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .glass.on { opacity: 1; transform: none; }
 .glass.jump, .drag .glass.on { transition: none; }
 .glasses .glass.on:first-child { animation: land .8s .1s var(--ease) backwards; }
-.drink-tag { position: absolute; left: 14px; top: 14px; max-width: calc(100% - 134px); padding: 9px 13px; border-radius: 16px; background: var(--paper); font-size: .8125rem; line-height: 1.3; }
+.drink-tag { position: absolute; left: 14px; top: 14px; max-width: calc(100% - 134px); padding: 9px 13px; border-radius: var(--radius); background: var(--paper); font-size: .8125rem; line-height: 1.3; }
 .drink-tag strong { display: block; font: 700 .9375rem/1.2 Geologica; letter-spacing: -.02em; }
 .turn { position: absolute; right: 12px; top: 14px; display: flex; gap: 6px; }
+.turn[hidden] { display: none; }
 .turn button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--ink); color: var(--paper); transition: transform .16s var(--ease); }
 .turn button:active { transform: scale(.92); }
-.fact { position: relative; margin: -30px 18px 0; padding: 12px 16px; border-radius: 24px; background: var(--lime); line-height: 1.35; font-size: .9375rem; }
+.fact { position: relative; margin: -30px 18px 0; padding: 12px 16px; border-radius: var(--card); background: var(--lime); line-height: 1.35; font-size: .9375rem; }
 .fact .now { font-weight: 700; font-size: 1rem; }
 
 /* ---------- sections ---------- */
@@ -116,7 +117,7 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .panel { scroll-margin-top: 64px; padding-top: 10px; }
 .tabbed .panel.on { animation: settle .35s var(--ease); }
 @keyframes settle { from { transform: translateY(14px); opacity: 0; } }
-.panel-head { position: relative; display: flex; align-items: flex-end; min-height: 170px; margin-bottom: 10px; padding: 20px 18px; border-radius: 26px; background: var(--sage); isolation: isolate; }
+.panel-head { position: relative; display: flex; align-items: flex-end; min-height: 170px; margin-bottom: 10px; padding: 20px 18px; border-radius: var(--card); background: var(--sage); isolation: isolate; }
 .panel-head h3 { font: 800 clamp(1.7rem, 8vw, 2.4rem)/1.02 Geologica; letter-spacing: -.045em; max-width: 60%; hyphens: manual; }
 .panel-head h3 span.from { font-size: .75rem; }
 .panel-head h3 span { color: var(--ink); display: block; margin-top: 6px; font: 400 .9375rem/1.35 Golos, sans-serif; letter-spacing: 0; }
@@ -127,7 +128,7 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .panel-head.photo::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 20%, rgb(10 22 14 / .85)); }
 .panel-head.photo h3 span { color: var(--paper); }
 .groups { display: grid; gap: 10px; }
-.group { padding: 18px 18px 6px; border-radius: 24px; background: var(--paper); }
+.group { padding: 18px 18px 6px; border-radius: var(--card); background: var(--paper); }
 .group h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font: 700 1.25rem/1.2 Geologica; letter-spacing: -.03em; }
 .group h4 span { font: 400 .875rem Golos, sans-serif; color: var(--soft); letter-spacing: 0; }
 .group > ul > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; padding: 13px 0; border-top: 1px solid #e3e7d0; }
@@ -145,8 +146,8 @@ em.tag { position: static; display: inline-block; margin-left: 8px; padding: 1px
 .milk { padding: 12px 6px 0; }
 
 .specials { display: grid; gap: 56px 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); margin-top: 68px; }
-.specials li { display: flex; flex-direction: column; align-items: center; padding: 0 18px 22px; border-radius: 30px; background: var(--sage); text-align: center; }
-.specials img { height: 230px; width: auto; margin-top: -44px; filter: drop-shadow(14px 16px 12px rgb(30 45 15 / .3)); }
+.specials li { display: flex; flex-direction: column; align-items: flex-start; padding: 0 18px 22px; border-radius: var(--card); background: var(--sage); }
+.specials img { align-self: center; height: 230px; width: auto; margin-top: -44px; filter: drop-shadow(14px 16px 12px rgb(30 45 15 / .3)); }
 .specials .month { margin-top: 18px; font-size: .875rem; font-weight: 600; color: var(--leaf); }
 .specials h3 { font: 700 1.25rem/1.15 Geologica; letter-spacing: -.03em; }
 .specials .with { margin-top: 6px; font-size: .875rem; }
@@ -155,9 +156,9 @@ em.tag { position: static; display: inline-block; margin-left: 8px; padding: 1px
 .rooms { display: flex; gap: 10px; margin: 24px calc(var(--pad) * -1) 0; padding: 0 var(--pad); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); scrollbar-width: none; }
 .rooms::-webkit-scrollbar { display: none; }
 .rooms li { flex: none; width: min(76%, 340px); scroll-snap-align: start; }
-.rooms img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 28px; }
+.rooms img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--card); }
 
-.visit { border-radius: 32px; overflow: hidden; background: var(--ink); color: var(--paper); }
+.visit { border-radius: var(--card); overflow: hidden; background: var(--ink); color: var(--paper); }
 .visit > img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .visit-body { padding: 26px 18px; }
 .visit h2 { font-size: clamp(2rem, 10vw, 3.4rem); }
@@ -166,12 +167,12 @@ em.tag { position: static; display: inline-block; margin-left: 8px; padding: 1px
 .hours { margin-top: 12px; }
 .hours > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 9px 12px; border-radius: 99px; }
 .hours > div[aria-current] { background: var(--lime); color: var(--ink); font-weight: 700; }
-.closure { margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--lime); color: var(--ink); }
+.closure { margin-top: 12px; padding: 12px; border-radius: var(--radius); background: var(--lime); color: var(--ink); }
 .visit-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 
 /* ---------- booking form ---------- */
 .demo { display: inline-block; margin-top: 14px; padding: 6px 14px; border-radius: 99px; background: var(--sage); font-size: .875rem; font-weight: 600; }
-.book { margin-top: 16px; padding: 20px 14px; border-radius: 30px; background: var(--paper); max-width: 36rem; }
+.book { margin-top: 16px; padding: 20px 14px; border-radius: var(--card); background: var(--paper); max-width: 36rem; }
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .form legend { font: 700 1.25rem Geologica; letter-spacing: -.03em; margin-bottom: 8px; }
 .form p { margin: 0; }
@@ -189,7 +190,7 @@ ul.note { margin-top: 10px; }
 .times label { min-height: 48px; }
 .field { display: grid; gap: 6px; }
 .field label { font-weight: 600; }
-.field :is(input, select, textarea) { width: 100%; min-height: 50px; padding: 12px 14px; border: 1.5px solid #7d8b74; border-radius: 16px; background: #fff; }
+.field :is(input, select, textarea) { width: 100%; min-height: 50px; padding: 12px 14px; border: 1.5px solid #7d8b74; border-radius: var(--radius); background: #fff; }
 .form button[type="submit"], .sent button { width: 100%; min-height: 54px; border: 0; border-radius: 99px; background: var(--ink); color: var(--paper); font-weight: 700; font-size: 1.0625rem; }
 .form button[type="submit"]:active { transform: scale(.98); }
 .form button[type="submit"]:disabled { opacity: .6; }
@@ -227,15 +228,17 @@ main > p { margin-top: 8px; }
 }
 
 /* ---------- motion that follows the reader: only transform, and only where the browser can tie it to the scrolling ---------- */
+/* Written as single properties: the minifier folds "animation" plus "animation-timeline" into one line that browsers reject. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .specials img { animation: drop-in linear both; animation-timeline: view(); animation-range: entry 0% cover 32%; }
+    .specials img, .rooms img, .panel-head > img { animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); }
+    .specials img { animation-name: drop-in; animation-range: entry 0% cover 32%; }
+    .panel-head > img { animation-name: tilt; }
+    .panel-head.photo > img { animation-name: look-around; }
     /* the photos scroll sideways on a phone, so they follow the section, not their own strip */
     #raum { view-timeline-name: --raum; }
-    .rooms li { overflow: clip; border-radius: 28px; }
-    .rooms img { animation: look-around linear both; animation-timeline: --raum; }
-    .panel-head > img { animation: tilt linear both; animation-timeline: view(); }
-    .panel-head.photo > img { animation-name: look-around; }
+    .rooms li { overflow: clip; border-radius: var(--card); }
+    .rooms img { animation-name: look-around; animation-timeline: --raum; }
   }
 }
 @keyframes drop-in { from { transform: translateY(-46px) rotate(-9deg) scale(.9); } }
@@ -245,8 +248,12 @@ main > p { margin-top: 8px; }
 /* ---------- a very small phone ---------- */
 @media (max-width: 599px) and (max-height: 600px) {
   .stage { height: 200px; }
+  .fact { margin-top: 8px; }
   .fact .now { font-size: .875rem; }
 }
+
+/* people picker drawn like the other fields */
+.field select { appearance: none; -webkit-appearance: none; padding-right: 44px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314291d' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E") no-repeat right 14px center / 20px; }
 
 /* ---------- the narrowest phones: name over the drink, arrows at its sides ---------- */
 @media (max-width: 359px) {
@@ -271,7 +278,7 @@ main > p { margin-top: 8px; }
   .stage { grid-area: 1 / 2 / 5 / 3; margin: 0; height: clamp(460px, calc(100svh - 240px), 620px); }
   .fact { grid-area: 4 / 1; align-self: start; justify-self: start; margin: 22px 0 0; padding: 18px 24px; }
   .block { padding-top: 104px; }
-  .chips { margin-inline: 0; padding-inline: 0; justify-content: center; }
+  .chips { margin-inline: 0; padding-inline: 0; }
   .panel-head { min-height: 220px; padding: 28px 32px; }
   .panel-head > img { height: 200px; right: 40px; }
   .panel-head.photo { min-height: 260px; }

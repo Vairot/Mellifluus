@@ -7,9 +7,9 @@ import Form from "../components/Form.astro";
 import { business as b } from "../data/business.ts";
 
 const drinks = [
-  { img: "/img/berry.webp", w: 760, h: 776, name: "Blackberry Matcha Tonic", when: "Unser Special im September", alt: "Iced Blackberry Matcha Tonic mit Minze und Limette" },
-  { img: "/img/pumpkin.webp", w: 600, h: 752, name: "Iced Pumpkin Spice Latte", when: "Unser Special im Oktober", alt: "Iced Pumpkin Spice Latte mit Zimt" },
-  { img: "/img/crumble.webp", w: 600, h: 848, name: "Apple Crumble Matcha Cloud", when: "Unser Special im Oktober", alt: "Apple Crumble Matcha Vanilla Cloud mit Streuseln" },
+  { img: "/img/berry.webp", w: 760, h: 776, name: "Blackberry Matcha Tonic", when: "War unser Special im September", alt: "Iced Blackberry Matcha Tonic mit Minze und Limette" },
+  { img: "/img/pumpkin.webp", w: 600, h: 752, name: "Iced Pumpkin Spice Latte", when: "War unser Special im Oktober", alt: "Iced Pumpkin Spice Latte mit Zimt" },
+  { img: "/img/crumble.webp", w: 600, h: 848, name: "Apple Crumble Matcha Cloud", when: "War unser Special im Oktober", alt: "Apple Crumble Matcha Vanilla Cloud mit Streuseln" },
 ];
 const specials = [
   { ...drinks[0], month: "September", price: "7,90", with: "Brombeerpüree, Tonic Water Berry, hausgemachte Limonade, Matcha, Minze und Limette." },
@@ -38,7 +38,7 @@ const rooms = [
         {drinks.map((d, i) => <img class:list={["glass", i === 0 && "on"]} src={d.img} alt={d.alt} width={d.w} height={d.h} data-name={d.name} data-when={d.when} draggable="false" />)}
       </div>
       <p class="drink-tag" aria-live="polite"><strong>{drinks[0].name}</strong><span>{drinks[0].when}</span></p>
-      <div class="turn">
+      <div class="turn" data-turns hidden>
         <button type="button" data-turn-drink="-1" aria-label="Voriges Getränk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button type="button" data-turn-drink="1" aria-label="Nächstes Getränk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
@@ -105,6 +105,7 @@ const rooms = [
 <script>
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // ---------- the glass on the hero: swipe or tap the arrows ----------
+  document.querySelector<HTMLElement>("[data-turns]")!.hidden = false; // without JavaScript there are no dead arrows
   const stage = document.querySelector<HTMLElement>("[data-stage]")!;
   const box = stage.querySelector<HTMLElement>("[data-glasses]")!;
   const glasses = [...box.querySelectorAll<HTMLImageElement>(".glass")];
