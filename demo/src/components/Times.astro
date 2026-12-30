@@ -1,0 +1,5 @@
+---
+// "09:00 bis 12:00 Uhr, 14:00 bis 18:00 Uhr": a line ends between two spans, not before "Uhr".
+const { text } = Astro.props as { text: string };
+---
+{text.split(/(?<=,) /).map((part) => <Fragment><span class="span">{part}</span>{" "}</Fragment>)}

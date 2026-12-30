@@ -1,0 +1,9 @@
+/* LOOK-NOT-CHOSEN: remove this line when the picked look is written here. The check fails while it stands. */
+:root {
+  --ground: #fff;
+  --ink: #111;
+  --accent: #111; /* chosen day and time */
+  --on-accent: #fff;
+  --error: #b00020;
+}
+body { background: var(--ground); color: var(--ink); font-family: system-ui, sans-serif; line-height: 1.5; }

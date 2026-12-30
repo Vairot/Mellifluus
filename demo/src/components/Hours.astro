@@ -1,0 +1,34 @@
+---
+import Times from "./Times.astro";
+import { business as b } from "../data/business.ts";
+import { closedDays, DAY_NAMES, DAYS, berlin, closureText, germanDate, list, spanText, weekRows, weeks } from "../lib/hours.ts";
+const text = (t: string) => (t === "geschlossen" ? b.closedWord : t);
+const parts = weeks(b);
+const closed = closedDays(b);
+// Holiday hours never open a closed weekday. If the closed weekdays change with the season, no list would be true.
+const same = parts.every((p) => DAYS.filter((d) => !p.hours[d]?.length).length === closed.length);
+const except = !b.holidays?.hours.length ? "" : !same ? " (nur an sonst offenen Tagen)" : closed.length ? ` (außer ${list(closed.map((d) => DAY_NAMES[d]))})` : "";
+const holiday = b.holidays ? [{ label: `Feiertage${except}`, text: spanText(b.holidays.hours) }] : [];
+const tables = parts.map((p) => ({ label: p.label, rows: weekRows(p.hours).map((r) => ({ label: r.label, text: text(r.text) })) }));
+if (tables.length === 1) tables[0].rows.push(...holiday); else if (holiday.length) tables.push({ label: "", rows: holiday });
+const today = berlin(new Date()).date; // day of the build: without JavaScript everything that is not over stays visible
+---
+<p class="now" data-now hidden></p>
+{tables.map((t) => <>
+  {t.label && <p class="season">{t.label}</p>}
+  <dl class="hours">{t.rows.map((r) => <div><dt>{r.label}</dt><dd><Times text={r.text} /></dd></div>)}</dl>
+</>)}
+{Object.entries(b.specialDays).map(([date, spans]) => <p class="closure" data-until={date} hidden={date < today}>{germanDate(date)}: <Times text={spanText(spans)} /></p>)}
+{b.closures.map((c) => <p class="closure" data-until={c.to} hidden={c.to < today}>{closureText(c)}</p>)}
+<script>
+  import { business as b } from "../data/business.ts";
+  import { berlin, status } from "../lib/hours.ts";
+  function update() {
+    const today = berlin(new Date()).date;
+    document.querySelectorAll<HTMLElement>(".closure").forEach((p) => { p.hidden = today > p.dataset.until!; });
+    const text = status(b, new Date());
+    document.querySelectorAll<HTMLElement>("[data-now]").forEach((p) => { p.hidden = !text; if (p.textContent !== text) p.textContent = text; });
+  }
+  update();
+  setInterval(update, 60000); // a page left open must not say "open" after closing time
+</script>

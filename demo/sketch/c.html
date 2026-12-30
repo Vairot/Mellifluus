@@ -1,0 +1,110 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#eda83a"><title>C · Honigfluss</title><link rel="stylesheet" href="base.css">
+<style>
+:root{--honey:#eda83a;--ink:#2a1405;--cream:#fff2d6;--dark:#2a1405}
+body{background:var(--honey);color:var(--ink)}
+.top{display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 16px 0}
+.top img{width:48px;height:48px;border-radius:50%}
+.open{font-weight:600;font-size:14px;background:var(--ink);color:var(--cream);border-radius:99px;padding:9px 15px}
+.hero{min-height:calc(100svh - 62px);display:flex;flex-direction:column;padding:10px 14px calc(92px + env(safe-area-inset-bottom))}
+h1{font:900 clamp(76px,25.4vw,220px)/.82 Shoulders;text-transform:uppercase;letter-spacing:-.01em;text-align:center}
+h1 span{display:block;font-weight:100;letter-spacing:.015em}
+.lead{display:flex;justify-content:space-between;gap:12px;align-items:end;padding:12px 2px;font-size:15px;line-height:1.35}
+.lead p:last-child{text-align:right}
+.frame{position:relative;flex:1;min-height:250px;border-radius:200px 200px 28px 28px;overflow:hidden;background:var(--dark)}
+.frame video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* one drop of honey, falling from the title into the frame */
+.drop{position:absolute;z-index:2;left:50%;top:-4px;width:26px;translate:-50% 0;transform-origin:50% 0;animation:drip 3.4s cubic-bezier(.55,.05,.7,.4) .6s infinite;animation-iteration-count:3}
+@keyframes drip{0%{transform:scaleY(0)}45%{transform:scaleY(1);opacity:1;top:-4px}75%{transform:scaleY(1.15);top:40%;opacity:1}76%,100%{opacity:0;top:40%}}
+.bar{position:fixed;z-index:20;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:6px;padding:6px;border-radius:99px;background:var(--ink);color:var(--cream);max-width:520px;margin:0 auto;box-shadow:0 12px 28px rgb(42 20 5/.35)}
+.bar a{display:grid;place-items:center;min-height:52px;border-radius:99px;font:700 21px Shoulders;text-transform:uppercase;letter-spacing:.04em}
+.bar a:last-child{background:var(--cream);color:var(--ink)}
+.bar a:active{scale:.97}
+.film{height:330svh;position:relative;background:var(--dark);color:var(--cream)}
+.stick{position:sticky;top:0;height:100svh;overflow:hidden}
+.stick canvas,.stick>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stick::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 46%,rgb(30 14 3/.9) 82%)}
+.words{position:absolute;z-index:2;left:18px;right:18px;bottom:calc(100px + env(safe-area-inset-bottom))}
+.words p{position:absolute;left:0;bottom:0;right:0;opacity:0;translate:0 24px;transition:opacity .25s,translate .35s cubic-bezier(.2,.8,.2,1)}
+.words p.on{opacity:1;translate:none}
+.words b{display:block;font:900 clamp(62px,19vw,150px)/.86 Shoulders;text-transform:uppercase}
+.words small{font-size:16px}
+.honey{padding:74px 16px 10px}
+h2{font:100 clamp(64px,21vw,150px)/.84 Shoulders;text-transform:uppercase}
+h2 b{display:block;font-weight:900}
+.star{margin-top:26px;background:var(--cream);border-radius:28px;padding:24px 20px}
+.star h3{font:900 46px/.92 Shoulders;text-transform:uppercase}
+.star p{margin-top:10px;font-size:17px}
+.star strong{display:block;margin-top:16px;font:100 76px/.9 Shoulders}
+.rows{margin-top:30px}
+.rows h3{font:900 34px Shoulders;text-transform:uppercase;margin-bottom:4px}
+.rows li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-top:2px solid var(--ink);padding:10px 0;font:600 26px/1.1 Shoulders;text-transform:uppercase;letter-spacing:.015em}
+.rows li b{font-weight:200;font-size:34px;white-space:nowrap}
+#zeiten{padding:44px 10px 0}
+.place{border-radius:30px;overflow:hidden;background:var(--cream)}
+.place img{width:100%;aspect-ratio:16/10;object-fit:cover}
+.place div{padding:20px 18px 24px}
+.hours li{display:flex;justify-content:space-between;padding:7px 12px;border-radius:99px}
+.hours li[aria-current]{background:var(--ink);color:var(--cream);font-weight:700}
+@media(min-width:900px){.hero{height:calc(100svh - 62px);min-height:600px;display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:1fr auto;column-gap:30px;max-width:1200px;margin:auto}h1{grid-area:1/1;align-self:center;font-size:14vw;text-align:left}.lead{grid-area:2/1}.frame{grid-area:1/2/3/3}.honey,#zeiten{max-width:980px;margin:auto}.stick canvas,.stick>img{left:50%;width:auto;aspect-ratio:4/5;translate:-50% 0}}
+@media(prefers-reduced-motion:reduce){.film{height:auto}.stick{position:relative}.words{position:relative;bottom:auto;padding:0 0 30px}.words p{position:static;opacity:1;translate:none;margin-top:20px}}
+</style></head><body>
+<header class="top"><img src="img/logo.webp" alt="Mellifluus Logo" width="48" height="48"><a class="open" href="#zeiten" data-status="short">Öffnungszeiten</a></header>
+<main>
+<section class="hero">
+  <h1><span>Von Honig</span>fließend</h1>
+  <div class="lead"><p><i>mellifluus</i>,<br>lateinisch.</p><p>Kaffee &amp; Matcha · halal<br>Kampstraße 7, Minden</p></div>
+  <div class="frame">
+    <svg class="drop" viewBox="0 0 26 90" aria-hidden="true"><path fill="#eda83a" d="M4 0h18c-7 4-6 30-6 52 0 8 10 14 10 24a13 13 0 0 1-26 0c0-10 10-16 10-24C10 30 11 4 4 0Z"/></svg>
+    <video src="img/pour-loop.mp4" poster="img/pour.webp" autoplay muted loop playsinline aria-label="Espresso läuft aus der Maschine in zwei Kännchen"></video>
+  </div>
+</section>
+<section class="film" aria-label="Vom Korn zur Tasse">
+  <div class="stick">
+    <img src="img/film-first.webp" alt="" width="720" height="900"><canvas width="720" height="900" role="img" aria-label="Kaffee wird gemahlen, gebrüht, die Milch geschäumt und serviert"></canvas>
+    <div class="words">
+      <p class="on"><b>Gemahlen.</b><small>Frisch in den Siebträger.</small></p>
+      <p><b>Gebrüht.</b><small>Espresso, auf Wunsch entkoffeiniert ohne Aufpreis.</small></p>
+      <p><b>Geschäumt.</b><small>Auch mit Hafer, Kokos-Reis oder Vanille (+0,30).</small></p>
+      <p><b>Serviert.</b><small>Flat White 4,10</small></p>
+    </div>
+  </div>
+</section>
+<section class="honey" id="karte">
+  <h2><b>Honig</b>auf der Karte</h2>
+  <article class="star"><h3>Mellifluus Special</h3><p>Frische Waffel mit hausgemachter Honigcreme, Honig, Walnüssen und Eis nach Wahl.</p><strong>9,50</strong></article>
+  <div class="rows"><h3>Kaffee</h3><ul><li>Espresso <b>2,50</b></li><li>Cortado <b>3,60</b></li><li>Cappuccino <b>3,90</b></li><li>Flat White <b>4,10</b></li><li>Spanish Latte <b>4,70</b></li></ul></div>
+  <div class="rows"><h3>Matcha auf Eis</h3><ul><li>Matcha Latte <b>5,90</b></li><li>Mango Matcha <b>6,50</b></li><li>Ube Matcha <b>7,00</b></li></ul></div>
+</section>
+<section id="zeiten"><div class="place"><img src="img/street-wide.webp" alt="Schaufenster mit dem Schriftzug Coffee an der Kampstraße" width="1600" height="900"><div>
+  <h3 style="font:900 44px Shoulders;text-transform:uppercase;margin-bottom:8px">Kampstraße 7</h3>
+  <ul class="hours"><li data-day="1">Montag<span>9 – 18</span></li><li data-day="2">Dienstag<span>Ruhetag</span></li><li data-day="3">Mittwoch<span>9 – 18</span></li><li data-day="4">Donnerstag<span>9 – 18</span></li><li data-day="5">Freitag<span>9 – 19</span></li><li data-day="6">Samstag<span>9 – 19</span></li><li data-day="0">Sonntag<span>9 – 19</span></li><li>Feiertage<span>9 – 16</span></li></ul>
+</div></div></section>
+<p class="draft">Entwurf C für die Auswahl. Nicht veröffentlicht.</p>
+</main>
+<nav class="bar" aria-label="Schnellzugriff"><a href="#karte">Karte</a><a href="#zeiten">Zeiten</a><a href="#zeiten">Reservieren</a></nav>
+<script src="status.js"></script>
+<script>
+// The film follows the normal scroll; scrolling itself is never slowed or taken over.
+(() => {
+  const film = document.querySelector(".film"), canvas = film.querySelector("canvas"), ctx = canvas.getContext("2d");
+  const words = [...film.querySelectorAll(".words p")], N = 85, frames = [];
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { canvas.hidden = true; return; }
+  // segment borders as frame numbers: grinder, pour, milk, cup (12 frames a second)
+  const cuts = [0, 16, 41, 67, N];
+  let want = 0, shown = -1;
+  const paint = () => { const f = frames[want]; if (f?.complete && f.naturalWidth && shown !== want) { ctx.drawImage(f, 0, 0); shown = want; } };
+  let asked = false;
+  const load = async () => { if (asked) return; asked = true; for (const src of await (await fetch("film.json")).json()) { const im = new Image(); im.onload = paint; im.src = src; frames.push(im); } };
+  const onScroll = () => {
+    const r = film.getBoundingClientRect();
+    const p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+    want = Math.round(p * (N - 1));
+    const step = cuts.findIndex((c, i) => want >= c && want < cuts[i + 1]);
+    words.forEach((w, i) => w.classList.toggle("on", i === step));
+    paint();
+  };
+  new IntersectionObserver(([e]) => e.isIntersecting && load(), { rootMargin: "100% 0px" }).observe(film);
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+})();
+</script>
+</body></html>

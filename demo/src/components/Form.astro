@@ -1,0 +1,221 @@
+---
+// Wording and fields come from business.ts.
+import { business as b } from "../data/business.ts";
+import { contactFault, tel } from "../lib/contact.ts";
+import { DAY_NAMES, ruleFault, ruleText } from "../lib/hours.ts";
+const f = b.form;
+const fault = contactFault(f) || (f.kind === "booking" && ruleFault(f));
+if (fault) throw new Error(fault);
+const free = (required: boolean) => (required ? "" : " (freiwillig)");
+---
+<p data-instead>Das Formular braucht JavaScript. {b.phone && <>Bitte rufen Sie an: <a href={tel(b.phone)}>{b.phone}</a>, oder schreiben</>}{!b.phone && "Bitte schreiben"} Sie an <a href={`mailto:${b.email}`}>{b.email}</a>.</p>
+<form class="form" method="post" novalidate data-form hidden>
+  {f.kind === "booking" && <>
+    <p class="wide note" data-rules>{ruleText(f)}</p>
+    <fieldset class="wide" id="f-date" data-empty="Bitte einen Tag wählen.">
+      <legend>Tag</legend>
+      <p><button type="button" data-next></button></p>
+      <div class="calendar">
+        <div class="month"><button type="button" data-turn="-1" aria-label="Voriger Monat">‹</button><strong data-month aria-live="polite"></strong><button type="button" data-turn="1" aria-label="Nächster Monat">›</button></div>
+        <div class="days" aria-hidden="true">{Object.values(DAY_NAMES).map((d) => <span class="weekday">{d.slice(0, 2)}</span>)}</div>
+        <div class="days" data-days></div>
+      </div>
+      <ul class="note" data-notes></ul>
+    </fieldset>
+    <fieldset class="wide" id="f-time" role="radiogroup" data-empty="Bitte eine Uhrzeit wählen.">
+      <legend>Uhrzeit</legend>
+      <p class="note" data-hint></p>
+      <div class="times" data-times></div>
+    </fieldset>
+    {f.people && <>
+      <p class="field"><label for="f-people">Personen</label><select id="f-people" name="people">{Array.from({ length: f.people.max }, (_, i) => <option value={i + 1}>{i + 1}</option>)}</select></p>
+      {f.people.more && <p class="wide note">{f.people.more}</p>}
+    </>}
+  </>}
+  <p class="field"><label for="f-name">Name</label><input id="f-name" data-empty="Bitte Ihren Namen eingeben." name="name" autocomplete="name" required maxlength="100" /></p>
+  {f.email !== "none" && <p class="field"><label for="f-email">E-Mail{free(f.email === "required")}</label><input id="f-email" data-empty="Bitte Ihre E-Mail-Adresse eingeben." name="email" type="email" autocomplete="email" required={f.email === "required"} maxlength="200" /></p>}
+  {f.phone !== "none" && <p class="field"><label for="f-phone">Telefon{free(f.phone === "required")}</label><input id="f-phone" data-empty="Bitte Ihre Telefonnummer eingeben." name="phone" type="tel" autocomplete="tel" maxlength="40" required={f.phone === "required"} /></p>}
+  <p class="field wide"><label for="f-message">{f.message}{free(f.messageRequired)}</label><textarea data-empty="Bitte dieses Feld ausfüllen." id="f-message" name="message" rows="4" maxlength="2000" required={f.messageRequired}></textarea></p>
+  <p class="trap" aria-hidden="true" style="position:absolute;left:-9999px"><label>Nicht ausfüllen<input name="website" tabindex="-1" autocomplete="off" /></label></p>
+  <p class="wide failed" role="alert" data-result></p>
+  <p class="wide"><button type="submit">{f.button}</button></p>
+  <p class="wide note">Wie wir Ihre Angaben verwenden, steht im <a href="/datenschutz">Datenschutzhinweis</a>.</p>
+</form>
+<div class="sent" data-sent tabindex="-1" hidden>
+  {f.endpoint ? <>
+    <p class="sent-title">{f.sent}</p>
+    <p data-summary></p>
+    <p>{f.next}</p>
+  </> : <p class="sent-title">Demo: Es wurde nichts gesendet.</p>}
+  <p><button type="button" data-again>Formular noch einmal ausfüllen</button></p>
+</div>
+<script>
+  import { business as b } from "../data/business.ts";
+  import { contactProblem } from "../lib/contact.ts";
+  import { addDays, berlin, bookingProblem, dayOf, DAYS, lastDate, longDate, monthNotes, nextSlot, slots } from "../lib/hours.ts";
+
+  type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+  const form = document.querySelector<HTMLFormElement>("[data-form]")!;
+  const get = <T extends HTMLElement>(what: string) => form.querySelector<T>(what)!;
+  const result = get("[data-result]");
+  const sent = document.querySelector<HTMLElement>("[data-sent]")!;
+  const button = get<HTMLButtonElement>("button[type=submit]");
+  const fields = [...form.querySelectorAll<Field>(".field :is(input, textarea, select)")];
+  const instead = b.phone ? `Bitte rufen Sie an: ${b.phone}, oder schreiben Sie an ${b.email}.` : `Bitte schreiben Sie an ${b.email}.`;
+
+  // ---------- day and time: empty until the visitor chooses ----------
+  const booking = b.form.kind === "booking";
+  let date = "", time = "", month = "";
+  const days = get("[data-days]");
+
+  function drawMonth() {
+    const now = new Date(), today = berlin(now).date;
+    const next = nextSlot(b, b.form, now);
+    month ||= (next?.date ?? today).slice(0, 7);
+    get("[data-next]").hidden = !next;
+    if (next) get("[data-next]").textContent = `Nächstmöglich: ${longDate(next.date)}, ${next.time} Uhr`;
+    get("[data-month]").textContent = new Date(`${month}-15T12:00:00Z`).toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+    get("[data-month]").dataset.month = month;
+    get<HTMLButtonElement>("[data-turn='-1']").disabled = month <= today.slice(0, 7);
+    get<HTMLButtonElement>("[data-turn='1']").disabled = month >= lastDate(b.form, now).slice(0, 7);
+    const list = [];
+    for (let d = `${month}-01`; d.startsWith(month); d = addDays(d, 1)) {
+      const day = document.createElement("button");
+      day.type = "button";
+      day.dataset.day = d;
+      day.textContent = String(Number(d.slice(8)));
+      day.disabled = !slots(b, d, b.form, now).length;
+      day.setAttribute("aria-label", longDate(d) + (day.disabled ? ", nicht möglich" : ""));
+      day.setAttribute("aria-pressed", String(d === date));
+      if (d === today) day.setAttribute("aria-current", "date");
+      list.push(day);
+    }
+    list[0].style.gridColumnStart = String(DAYS.indexOf(dayOf(`${month}-01`)) + 1);
+    days.replaceChildren(...list);
+    get("[data-notes]").replaceChildren(...monthNotes(b, month, today).map((text) => Object.assign(document.createElement("li"), { textContent: text })));
+  }
+  function drawTimes() {
+    get("[data-hint]").textContent = date ? longDate(date) : "Bitte zuerst den Tag wählen.";
+    get("[data-times]").replaceChildren(...(date ? slots(b, date, b.form, new Date()) : []).map((t) => {
+      const label = document.createElement("label");
+      label.append(Object.assign(document.createElement("input"), { type: "radio", name: "time", value: t, checked: t === time }), t);
+      return label;
+    }));
+  }
+  /** A time the visitor chose stays if the new day has it too. */
+  function choose(newDate: string, newTime = time) {
+    date = newDate;
+    time = date && slots(b, date, b.form, new Date()).includes(newTime) ? newTime : "";
+    month = date.slice(0, 7);
+    drawMonth();
+    drawTimes();
+  }
+  if (booking) {
+    choose("");
+    get("[data-next]").addEventListener("click", () => {
+      const next = nextSlot(b, b.form, new Date());
+      if (next) choose(next.date, next.time);
+      changed();
+    });
+    days.addEventListener("click", (event) => {
+      const day = (event.target as HTMLElement).closest("button")?.dataset.day;
+      if (!day) return;
+      choose(day);
+      days.querySelector<HTMLElement>(`[data-day="${day}"]`)!.focus();
+      changed();
+    });
+    // Tab works as everywhere; the arrow keys are quicker and skip days that are not possible.
+    days.addEventListener("keydown", (event) => {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      for (let d = addDays((event.target as HTMLElement).dataset.day!, step); d.startsWith(month); d = addDays(d, step)) {
+        const day = days.querySelector<HTMLButtonElement>(`[data-day="${d}"]:enabled`);
+        if (day) return day.focus();
+      }
+    });
+    const turns = [...form.querySelectorAll<HTMLButtonElement>("[data-turn]")];
+    turns.forEach((turn) => turn.addEventListener("click", () => {
+      month = addDays(`${month}-15`, Number(turn.dataset.turn) * 30).slice(0, 7);
+      drawMonth();
+      if (turn.disabled) turns.find((t) => t !== turn)!.focus(); // a disabled button would lose the keyboard
+    }));
+    get("[data-times]").addEventListener("input", (event) => { time = (event.target as HTMLInputElement).value; });
+  }
+
+  // ---------- errors ----------
+  const parts: HTMLElement[] = [...form.querySelectorAll<HTMLElement>("#f-date, #f-time, .field :is(input, textarea, select)")]; // as on the page
+  function problem(e: HTMLElement): string {
+    if (e.id === "f-date" || e.id === "f-time") {
+      if (!(e.id === "f-date" ? date : time)) return e.dataset.empty!;
+      const wrong = bookingProblem(b, date, time, b.form, new Date());
+      return wrong && `f-${wrong.field}` === e.id ? wrong.text : "";
+    }
+    const f = e as Field;
+    if (f.required && !f.value.trim()) return f.dataset.empty ?? "Bitte ausfüllen.";
+    return contactProblem(f.name, f.value) || (f.validity.valid ? "" : "Bitte die Eingabe prüfen.");
+  }
+  /** Draws every error and the summary at the button together, so that they always agree. */
+  function review(): HTMLElement[] {
+    const wrong = parts.filter((e) => {
+      const text = problem(e);
+      let note = document.getElementById(`${e.id}-error`);
+      if (!note) {
+        note = Object.assign(document.createElement("span"), { id: `${e.id}-error`, className: "error" });
+        if (e.tagName === "FIELDSET") e.append(note); else e.after(note);
+      }
+      note.textContent = text;
+      if (e.id !== "f-date") e.setAttribute("aria-invalid", String(!!text)); // not allowed on a plain group
+      if (text) e.setAttribute("aria-describedby", note.id); else e.removeAttribute("aria-describedby");
+      return text;
+    });
+    const names = wrong.map((e) => (e.querySelector("legend") ?? (e as Field).labels![0]).textContent!.replace(" (freiwillig)", ""));
+    const text = names.length ? `Bitte noch prüfen: ${names.join(", ")}.` : "";
+    if (result.textContent !== text) result.textContent = text;
+    return wrong;
+  }
+  let tried = false;
+  function changed() { if (tried) review(); else result.textContent = ""; }
+  form.addEventListener("input", changed);
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    tried = true;
+    const [wrong] = review();
+    if (wrong) return (wrong.tagName !== "FIELDSET" ? wrong : wrong.querySelector<HTMLElement>("input, [data-day]:enabled") ?? get("[data-day]:enabled, [data-turn]:enabled")).focus();
+    if ((form.elements.namedItem("website") as HTMLInputElement).value) return;
+    const values = { ...(booking && { date, time }), ...Object.fromEntries(fields.map((f) => [f.name, f.value.trim()])) } as Record<string, string>;
+    button.disabled = true;
+    try {
+      if (b.form.endpoint) {
+        const response = await fetch(b.form.endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ ...b.form.extra, ...values }),
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+      }
+      const day = values.date && new Date(`${values.date}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      const people = values.people && `, ${values.people} ${values.people === "1" ? "Person" : "Personen"}`;
+      const answer = b.form.answerBy === "phone" ? `Rückruf unter ${values.phone}.` : `Antwort an ${values.email}.`;
+      const summary = sent.querySelector("[data-summary]"); // missing in the demo
+      if (summary) summary.textContent = `${day ? `${day}, ${values.time} Uhr${people ?? ""}, auf den Namen ${values.name}. ` : ""}${answer}`;
+      form.reset();
+      if (booking) choose("", "");
+      tried = false;
+      form.hidden = true;
+      sent.hidden = false;
+      sent.focus();
+      sent.scrollIntoView({ block: "center" });
+    } catch {
+      result.textContent = `Das hat leider nicht geklappt, Ihre Angaben sind noch da. ${instead}`;
+    } finally {
+      button.disabled = false;
+    }
+  });
+  sent.querySelector("[data-again]")!.addEventListener("click", () => { sent.hidden = true; form.hidden = false; fields[0].focus(); });
+  // Without this script the visitor sees phone and mail instead of a form that cannot work.
+  document.querySelector<HTMLElement>("[data-instead]")!.hidden = true;
+  form.hidden = false;
+</script>

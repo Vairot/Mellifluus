@@ -1,0 +1,41 @@
+/* Mechanics only. The look of a client goes into look.css and into the page itself. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--bar, 1rem); }
+body { margin: 0; overflow-wrap: break-word; }
+h1 { font-size: clamp(1.5rem, 7.5vw, 2rem); } /* long German words stay whole on narrow phones */
+img, svg, video { display: block; max-width: 100%; height: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, input, select { min-height: 44px; }
+input, select, textarea { max-width: 100%; }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.span { display: inline-block; } /* one time span: moves to the next line as a whole */
+.times, .days { display: grid; gap: 4px; }
+.days { grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+.times { grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr)); }
+.calendar, .times { max-width: 28rem; margin-top: 8px; }
+.month { display: flex; align-items: center; justify-content: space-between; }
+.month button { min-width: 44px; }
+.weekday { font-size: min(.875rem, 4.5vw); }
+.form > * { min-width: 0; } /* long words must not widen a grid */
+.form fieldset { border: 0; margin: 0; padding: 0; }
+.form legend { padding: 0; }
+.days button, .times label { display: grid; place-items: center; position: relative; min-height: 44px; padding: 0; border: 1px solid; border-radius: var(--radius, 0); background: none; cursor: pointer; }
+.days button { font-size: min(1em, 8vw); }
+.days button:disabled { border-color: transparent; opacity: .5; cursor: default; }
+.days [aria-current] { text-decoration: underline; }
+.days [aria-pressed="true"], .times label:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.times input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.times label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.error, .failed { color: var(--error); }
+.error { display: block; }
+[hidden] { display: none !important; }
+/* A scroll film whose words do not fit (film.ts): still picture and words one under the other, nothing sticky. */
+[data-film][data-stack] { height: auto !important; }
+[data-film][data-stack] > *, [data-film][data-stack] :has(> canvas), [data-film][data-stack] :is(picture, img, [data-words]) { position: static !important; height: auto !important; min-height: 0 !important; transform: none !important; }
+[data-film][data-stack] [data-words] { opacity: 1 !important; visibility: visible !important; animation: none !important; }
+[data-film][data-stack] > * { display: block !important; }
+[data-film][data-stack] :is(canvas, [data-pause]) { display: none !important; }
+.skip { position: absolute; left: 0; top: 0; padding: 1rem; background: #fff; color: #000; transform: translateY(-110%); z-index: 99; }
+.skip:focus { transform: none; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

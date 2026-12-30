@@ -1,0 +1,15 @@
+---
+import Site from "../layouts/Site.astro";
+import { business as b } from "../data/business.ts";
+import { tel } from "../lib/contact.ts";
+---
+<Site title={`Impressum – ${b.name}`} description="Impressum" legal>
+  <h1>Impressum</h1>
+  <h2>Angaben gemäß § 5 DDG</h2>
+  <p>{b.legal.owner}<br />{b.name}<br />{b.street}<br />{b.zip} {b.city}</p>
+  {b.legal.represented && <p>Vertreten durch: {b.legal.represented}</p>}
+  {b.legal.register && <p>{b.legal.register}</p>}
+  {b.legal.vatId ? <p>Umsatzsteuer-Identifikationsnummer: {b.legal.vatId}</p> : b.legal.taxNumber && <p>Steuernummer: {b.legal.taxNumber}</p>}
+  <h2>Kontakt</h2>
+  <p>{b.phone && <>Telefon: <a href={tel(b.phone)}>{b.phone}</a><br /></>}E-Mail: <a href={`mailto:${b.email}`}>{b.email}</a></p>
+</Site>

@@ -1,0 +1,43 @@
+---
+import "../styles/base.css";
+import "../styles/look.css";
+import { business as b } from "../data/business.ts";
+import { schemaHours } from "../lib/hours.ts";
+
+interface Props { title: string; description?: string; image?: string; legal?: boolean }
+const { title, description = b.what, image, legal = false } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const data = {
+  "@context": "https://schema.org",
+  "@type": b.schemaType,
+  name: b.name, description: b.what, url: b.url, email: b.email,
+  ...(b.phone && { telephone: b.phone }),
+  ...(image && { image: new URL(image, Astro.site).href }),
+  address: { "@type": "PostalAddress", streetAddress: b.street, postalCode: b.zip, addressLocality: b.city, addressCountry: "DE" },
+  openingHoursSpecification: schemaHours(b),
+  ...(b.links.length && { sameAs: b.links.map((l) => l.url) }),
+};
+---
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {(!b.live || legal) && <meta name="robots" content="noindex" />}
+    <link rel="canonical" href={canonical} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    {image && <meta property="og:image" content={new URL(image, Astro.site).href} />}
+    <slot name="head" />
+    {!legal && <script is:inline type="application/ld+json" set:html={JSON.stringify(data).replace(/</g, "\\u003c")} />}
+  </head>
+  <body>
+    <a class="skip" href="#main">Zum Inhalt springen</a>
+    <slot name="top" />
+    <main id="main"><slot /></main>
+    <slot name="footer" />
+  </body>
+</html>

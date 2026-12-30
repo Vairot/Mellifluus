@@ -1,0 +1,15 @@
+---
+import Site from "../layouts/Site.astro";
+import Form from "../components/Form.astro";
+import Hours from "../components/Hours.astro";
+import { business as b } from "../data/business.ts";
+// No layout is given here on purpose. The first screen and the order of the sections
+// come from the look the client picked, never from the last project.
+---
+<Site title={b.name}>
+  <h1>{b.name}</h1>
+  <p>{b.what}</p>
+  <h2>Öffnungszeiten</h2>
+  <Hours />
+  {b.form.kind !== "none" && <><h2>{b.form.title}</h2><Form /></>}
+</Site>

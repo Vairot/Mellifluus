@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mellifluus Demo: drei Richtungen</title>
+<meta name="claude:search" content="Private design draft: three directions for a café website, shown as working phone pages. Tap A, B or C at the top to switch. A is dark with a swinging lamp, B is light with cut-out drinks, C is honey yellow with a coffee film that follows the scroll.">
+<meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:600 15px system-ui,sans-serif;background:#000;color:#fff;height:100dvh;display:flex;flex-direction:column}
+nav{display:flex;gap:6px;padding:8px;background:#000}
+button{flex:1;min-height:44px;border:0;border-radius:12px;background:#222;color:#fff;font:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#fff;color:#000}
+iframe{flex:1;width:100%;border:0}
+</style></head><body>
+<nav aria-label="Entwurf wählen"><button type="button" data-v="a" aria-pressed="true">A · Licht</button><button type="button" data-v="b" aria-pressed="false">B · Matcha</button><button type="button" data-v="c" aria-pressed="false">C · Honig</button></nav>
+<iframe src="a.html" title="Entwurf"></iframe>
+<script>
+const frame = document.querySelector("iframe"), tabs = [...document.querySelectorAll("button")];
+const show = (v) => { tabs.forEach((t) => t.setAttribute("aria-pressed", t.dataset.v === v)); if (!frame.src.endsWith(`${v}.html`)) frame.src = `${v}.html`; };
+tabs.forEach((t) => t.addEventListener("click", () => { location.hash = t.dataset.v; show(t.dataset.v); }));
+const start = () => { const v = location.hash.slice(1); if (["a", "b", "c"].includes(v)) show(v); };
+addEventListener("hashchange", start); start();
+</script>
+</body></html>

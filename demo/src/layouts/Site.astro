@@ -1,0 +1,16 @@
+---
+// The frame around every page, legal pages and 404 included: header, footer, fonts, favicon.
+// Base.astro holds the technical part and stays free of design.
+import Base from "./Base.astro";
+import { business as b } from "../data/business.ts";
+interface Props { title: string; description?: string; image?: string; legal?: boolean }
+---
+<Base {...Astro.props}>
+  <Fragment slot="head"><!-- favicon, font preload --></Fragment>
+  <header slot="top"><a href="/">{b.name}</a></header>
+  <slot />
+  <footer slot="footer">
+    <p>{b.street}, {b.zip} {b.city}</p>
+    <p><a href="/">Startseite</a> · <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
+  </footer>
+</Base>

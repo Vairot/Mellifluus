@@ -1,0 +1,26 @@
+{
+  "name": "website-base",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "test": "node --test tests/*.test.ts",
+    "check": "npm test && astro build && node scripts/check.mjs",
+    "abc": "node scripts/abc.mjs",
+    "live": "node scripts/live.mjs",
+    "film": "node scripts/film.mjs",
+    "sweep": "node scripts/sweep.mjs"
+  },
+  "dependencies": {
+    "astro": "7.5.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "impeccable": "4.13.21",
+    "playwright": "1.63.0"
+  }
+}
