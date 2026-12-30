@@ -1,0 +1,83 @@
+---
+// The whole Speisekarte as app-like tabs. Without JavaScript all tabs are open one under the other.
+import { menu } from "../data/menu.ts";
+type Item = { name: string; price: string; note?: string; vegan?: boolean; glutenfree?: boolean; desc?: string; extra?: string; addons?: readonly (readonly [string, string])[] };
+type Group = { title: string; sub?: string; glutenfree?: boolean; items: readonly Item[]; notes: readonly string[] };
+const [hot, cold, food] = menu;
+const pick = (panel: (typeof menu)[number], title: string, as?: string): Group => {
+  const g = (panel.groups as readonly Group[]).find((x) => x.title === title);
+  if (!g) throw new Error(`menu: group "${title}" is missing in menu.ts`);
+  return as ? { ...g, title: as } : g;
+};
+// The live page also says "ohne Aufpreis" for oat milk. That price is still an open question, so the demo leaves it out.
+const calm = (note: string) => note.replace("ohne Aufpreis mit Haferdrink", "mit Haferdrink");
+const coffeeNotes = pick(hot, "Specialty Coffee").notes;
+const tabs: { id: string; label: string; groups: Group[]; art?: { src: string; alt: string; w: number; h: number; photo?: boolean; from?: string }; line: string; milk?: boolean; foot?: boolean }[] = [
+  { id: "matcha", label: "Matcha", line: "Heiß oder auf Eis.", milk: true, art: { src: "/img/berry.webp", alt: "", w: 760, h: 776, from: "Im Bild: Special September" },
+    groups: [pick(cold, "Iced Matcha"), pick(hot, "Matcha", "Matcha heiß")] },
+  { id: "kaffee", label: "Kaffee", line: "Specialty Coffee.", milk: true, art: { src: "/img/pour.webp", alt: "", w: 864, h: 1080, photo: true },
+    groups: [{ ...pick(hot, "Specialty Coffee", "Heiß"), notes: [] }, { ...pick(cold, "Iced Coffee", "Auf Eis"), notes: coffeeNotes }] },
+  { id: "signature", label: "Signatures", line: "Süß, würzig, cremig.", milk: true, art: { src: "/img/pumpkin.webp", alt: "", w: 600, h: 752, from: "Im Bild: Special Oktober" },
+    groups: [pick(hot, "Signature & Klassiker", "Heiß"), pick(cold, "Iced Signatures", "Auf Eis"), pick(cold, "Erfrischendes")] },
+  { id: "fruehstueck", label: "Frühstück", line: "Teller, Bowls und Porridge.", foot: true, art: { src: "/img/lounge.webp", alt: "", w: 864, h: 1080, photo: true },
+    groups: [pick(food, "Frühstücksteller"), pick(food, "Bowls")] },
+  { id: "toasts", label: "Toasts", line: "Sauerteigbrot, Fladenbrot, Brioche.", foot: true, art: { src: "/img/counter.webp", alt: "", w: 864, h: 1080, photo: true },
+    groups: [pick(food, "Open Toast"), pick(food, "Warme Toasts"), pick(food, "Brioche"), pick(food, "Suppe")] },
+  { id: "suess", label: "Süßes", line: "Waffeln, Helva und Eis.", foot: true, art: { src: "/img/ceiling.webp", alt: "", w: 864, h: 1080, photo: true },
+    groups: [pick(food, "Frische Waffeln"), pick(food, "Griess-Helva"), pick(food, "Eis")] },
+];
+const used = tabs.flatMap((t) => t.groups).reduce((n, g) => n + g.items.length, 0);
+const all = menu.flatMap((p) => p.groups as readonly Group[]).reduce((n, g) => n + g.items.length, 0);
+if (used !== all) throw new Error(`menu: ${used} of ${all} items are shown`);
+---
+<div class="menu" data-menu>
+  <nav class="chips" aria-label="Karte: Bereiche">
+    {tabs.map((t) => <a href={`#k-${t.id}`} data-tab={t.id}>{t.label}</a>)}
+  </nav>
+  {tabs.map((t) => (
+    <section class="panel" id={`k-${t.id}`} data-panel={t.id} aria-labelledby={`h-${t.id}`}>
+      <div class:list={["panel-head", t.art?.photo && "photo"]}>
+        <h3 id={`h-${t.id}`}>{t.label}<span>{t.line}</span>{t.art?.from && <span class="from">{t.art.from}</span>}</h3>
+        {t.art && <img src={t.art.src} alt={t.art.alt} width={t.art.w} height={t.art.h} loading="lazy" />}
+      </div>
+      <div class="groups">
+        {t.groups.map((g) => (
+          <div class="group">
+            <h4>{g.title}{g.sub && <span>{g.sub}</span>}{g.glutenfree && <em class="tag">glutenfrei</em>}</h4>
+            <ul>
+              {g.items.map((i) => (
+                <li>
+                  <p class="dish">{i.name}{i.note && <small> {i.note}</small>}{i.vegan && <em class="tag">vegan</em>}{i.glutenfree && <em class="tag">glutenfrei</em>}</p>
+                  <p class="price">{i.price}</p>
+                  {i.desc && <p class="desc">{i.desc}</p>}
+                  {i.extra && <p class="desc">{i.extra}</p>}
+                  {i.addons && <ul class="addons">{i.addons.map(([what, price]) => <li><span>{what}</span><span>{price}</span></li>)}</ul>}
+                </li>
+              ))}
+            </ul>
+            {g.notes.map((n) => <p class="hint">{calm(n)}</p>)}
+          </div>
+        ))}
+      </div>
+      {t.milk && <p class="milk">Milchauswahl: {hot.milk}</p>}
+      {t.foot && <p class="milk">{food.footnote}</p>}
+    </section>
+  ))}
+</div>
+<script>
+  const menu = document.querySelector<HTMLElement>("[data-menu]")!;
+  const chips = [...menu.querySelectorAll<HTMLAnchorElement>("[data-tab]")];
+  const panels = [...menu.querySelectorAll<HTMLElement>("[data-panel]")];
+  menu.classList.add("tabbed");
+  function show(id: string, move = true) {
+    chips.forEach((c) => c.setAttribute("aria-current", String(c.dataset.tab === id)));
+    panels.forEach((p) => p.classList.toggle("on", p.dataset.panel === id));
+    const chip = chips.find((c) => c.dataset.tab === id)!;
+    chip.parentElement!.scrollTo({ left: chip.offsetLeft - 16, behavior: "smooth" });
+    // Keep the reader at the start of the list he asked for.
+    if (move && menu.getBoundingClientRect().top < 0) menu.scrollIntoView({ block: "start" });
+  }
+  chips.forEach((c) => c.addEventListener("click", (e) => { e.preventDefault(); show(c.dataset.tab!); }));
+  document.addEventListener("menu:show", (e) => show((e as CustomEvent<string>).detail, false));
+  show("matcha", false);
+</script>

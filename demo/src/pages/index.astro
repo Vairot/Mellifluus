@@ -1,15 +1,165 @@
 ---
 import Site from "../layouts/Site.astro";
-import Form from "../components/Form.astro";
+import Stories from "../components/Stories.astro";
+import Menu from "../components/Menu.astro";
 import Hours from "../components/Hours.astro";
+import Form from "../components/Form.astro";
 import { business as b } from "../data/business.ts";
-// No layout is given here on purpose. The first screen and the order of the sections
-// come from the look the client picked, never from the last project.
+
+const drinks = [
+  { img: "/img/berry.webp", w: 760, h: 776, name: "Blackberry Matcha Tonic", when: "Unser Special im September", alt: "Iced Blackberry Matcha Tonic mit Minze und Limette" },
+  { img: "/img/pumpkin.webp", w: 600, h: 752, name: "Iced Pumpkin Spice Latte", when: "Unser Special im Oktober", alt: "Iced Pumpkin Spice Latte mit Zimt" },
+  { img: "/img/crumble.webp", w: 600, h: 848, name: "Apple Crumble Matcha Cloud", when: "Unser Special im Oktober", alt: "Apple Crumble Matcha Vanilla Cloud mit Streuseln" },
+];
+const specials = [
+  { ...drinks[0], month: "September", price: "7,90", with: "Brombeerpüree, Tonic Water Berry, hausgemachte Limonade, Matcha, Minze und Limette." },
+  { ...drinks[1], month: "Oktober", price: "7,50", with: "" },
+  { ...drinks[2], month: "Oktober", price: "8,00", with: "" },
+];
+const rooms = [
+  { img: "lounge", alt: "Sitzecke mit Kissen, Olivenbaum und gerahmten Bildern" },
+  { img: "ceiling", alt: "Decke mit orangen Lampen und geschwungener Lichtlinie an der Wand" },
+  { img: "counter", alt: "Siebträgermaschine unter dem Neon-Schriftzug" },
+  { img: "lamp", alt: "Große Glühlampe mit gedrehtem Leuchtfaden" },
+  { img: "latte", alt: "Latte Art in einem Edelstahlbecher" },
+  { img: "grinder", alt: "Frisch gemahlener Kaffee im Siebträger" },
+];
 ---
-<Site title={b.name}>
-  <h1>{b.name}</h1>
-  <p>{b.what}</p>
-  <h2>Öffnungszeiten</h2>
-  <Hours />
-  {b.form.kind !== "none" && <><h2>{b.form.title}</h2><Form /></>}
+<Site title="Mellifluus · Matcha & Specialty Coffee in Minden, 100 % halal" description={b.what} image="/img/og.webp">
+  <Stories />
+
+  <section class="hero" id="start">
+    <h1>Matcha, <span>zwölf Mal</span> auf&nbsp;Eis.</h1>
+    <p class="sub">Specialty Coffee, Frühstück und Waffeln in der Mindener Altstadt.</p>
+    <div class="stage" data-stage>
+      <div class="light" aria-hidden="true"></div>
+      <div class="shade" aria-hidden="true"></div>
+      <div class="glasses" data-glasses>
+        {drinks.map((d, i) => <img class:list={["glass", i === 0 && "on"]} src={d.img} alt={d.alt} width={d.w} height={d.h} data-name={d.name} data-when={d.when} draggable="false" />)}
+      </div>
+      <p class="drink-tag" aria-live="polite"><strong>{drinks[0].name}</strong><span>{drinks[0].when}</span></p>
+      <div class="turn">
+        <button type="button" data-turn-drink="-1" aria-label="Voriges Getränk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" data-turn-drink="1" aria-label="Nächstes Getränk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+    <div class="fact">
+      <p class="now" data-now hidden></p>
+      <p>{b.street}, {b.zip} {b.city}</p>
+    </div>
+  </section>
+
+  <section class="block" id="karte">
+    <h2><span>Unsere</span> Karte</h2>
+    <Menu />
+  </section>
+
+  <section class="block" id="special">
+    <h2><span>Die letzten</span> Monatsspecials</h2>
+    <p class="lead">Jeden Monat eine neue Kreation, nur für kurze Zeit bei uns.</p>
+    <ul class="specials">
+      {specials.map((s) => (
+        <li>
+          <img src={s.img} alt={s.alt} width={s.w} height={s.h} loading="lazy" />
+          <p class="month">{s.month}</p>
+          <h3>{s.name}</h3>
+          {s.with && <p class="with">{s.with}</p>}
+          <p class="price">{s.price}</p>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="block" id="raum">
+    <h2><span>Bei uns</span> in der Altstadt</h2>
+    <ul class="rooms" tabindex="0" aria-label="Fotos aus dem Café">
+      {rooms.map((r) => <li><img src={`/img/${r.img}.webp`} alt={r.alt} width="864" height="1080" loading="lazy" /></li>)}
+    </ul>
+  </section>
+
+  <section class="block" id="zeiten">
+    <div class="visit">
+      <img src="/img/street-wide.webp" alt="Schaufenster mit dem Schriftzug Coffee an der Kampstraße" width="1600" height="900" loading="lazy" />
+      <div class="visit-body">
+        <h2><span>Besuchen</span> Sie uns</h2>
+        <address>{b.street}<br />{b.zip} {b.city} (Altstadt)</address>
+        <Hours />
+        <p class="visit-links">
+          <a class="btn btn-lime" href="https://www.google.com/maps/dir/?api=1&destination=Kampstra%C3%9Fe+7,+32423+Minden" target="_blank" rel="noopener">Route planen</a>
+          <a class="btn btn-line" href={b.links[0].url} target="_blank" rel="noopener">@cafe.mellifluus</a>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="reservieren">
+    <div class="book-head">
+      <h2><span>Tisch</span> reservieren</h2>
+      <p class="lead">Füllen Sie einfach das Formular aus – mit dem Absenden ist Ihr Tisch direkt reserviert. Nur falls wir Rückfragen haben, melden wir uns noch bei Ihnen. Wir freuen uns auf Ihren Besuch!</p>
+      <p class="demo">Demo: Dieses Formular sendet noch nichts.</p>
+    </div>
+    <div class="book"><Form /></div>
+  </section>
 </Site>
+
+<script>
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // ---------- the glass on the hero: swipe or tap the arrows ----------
+  const stage = document.querySelector<HTMLElement>("[data-stage]")!;
+  const box = stage.querySelector<HTMLElement>("[data-glasses]")!;
+  const glasses = [...box.querySelectorAll<HTMLImageElement>(".glass")];
+  const name = stage.querySelector(".drink-tag strong")!, when = stage.querySelector(".drink-tag span")!;
+  let at = 0;
+  function turn(by: number) {
+    const from = glasses[at];
+    at = (at + by + glasses.length) % glasses.length;
+    const to = glasses[at];
+    from.style.transform = "";
+    from.classList.remove("on");
+    from.style.setProperty("--side", String(-by));
+    to.style.setProperty("--side", String(by));
+    to.classList.add("jump"); // put it on its starting side without a transition
+    void to.offsetWidth;
+    to.classList.remove("jump");
+    to.classList.add("on");
+    name.textContent = to.dataset.name!;
+    when.textContent = to.dataset.when!;
+  }
+  stage.querySelectorAll<HTMLButtonElement>("[data-turn-drink]").forEach((b) => b.addEventListener("click", () => turn(Number(b.dataset.turnDrink))));
+  let x0: number | null = null;
+  box.addEventListener("pointerdown", (e) => { x0 = e.clientX; box.setPointerCapture(e.pointerId); box.classList.add("drag"); });
+  box.addEventListener("pointermove", (e) => {
+    if (x0 === null) return;
+    const d = e.clientX - x0;
+    glasses[at].style.transform = `translateX(${d * 0.8}px) rotate(${d / 18}deg)`;
+  });
+  const drop = (e: PointerEvent) => {
+    if (x0 === null) return;
+    const d = e.clientX - x0; x0 = null; box.classList.remove("drag");
+    if (Math.abs(d) > 45 && e.type === "pointerup") turn(d < 0 ? 1 : -1);
+    else glasses[at].style.transform = "";
+  };
+  box.addEventListener("pointerup", drop);
+  box.addEventListener("pointercancel", drop);
+  // The window light wanders while the page is scrolled, like the sun over the day.
+  if (!still) addEventListener("scroll", () => { if (scrollY < innerHeight * 1.5) stage.style.setProperty("--sun", `${Math.min(200, scrollY * 0.55)}px`); }, { passive: true });
+
+  // ---------- bottom bar: show where you are ----------
+  const links = [...document.querySelectorAll<HTMLAnchorElement>(".bar a")];
+  const watch = new IntersectionObserver((seen) => seen.forEach((s) => {
+    const link = links.find((l) => l.hash === `#${s.target.id}`);
+    link?.setAttribute("aria-current", String(s.isIntersecting));
+  }), { rootMargin: "-45% 0px -50% 0px" });
+  links.forEach((l) => { const target = document.querySelector(l.hash); if (target) watch.observe(target); });
+
+  // ---------- today's row in the opening hours ----------
+  const today = new Intl.DateTimeFormat("de-DE", { weekday: "long", timeZone: "Europe/Berlin" }).format(new Date());
+  const days = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
+  document.querySelectorAll<HTMLElement>("#zeiten .hours > div").forEach((row) => {
+    const named = days.filter((d) => row.querySelector("dt")!.textContent!.startsWith(d) || row.querySelector("dt")!.textContent!.endsWith(d));
+    const [a, z] = [days.indexOf(named[0]), days.indexOf(named.at(-1)!)];
+    const word = row.querySelector("dt")!.textContent!;
+    const t = days.indexOf(today);
+    if (word === today || (word.includes(" bis ") && t >= a && t <= z) || (word.includes(" und ") && word.includes(today))) row.setAttribute("aria-current", "date");
+  });
+</script>

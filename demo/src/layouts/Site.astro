@@ -1,16 +1,37 @@
 ---
-// The frame around every page, legal pages and 404 included: header, footer, fonts, favicon.
-// Base.astro holds the technical part and stays free of design.
+// The frame around every page: header, bottom bar, footer. Design B "Matcha": app-like, pale green.
 import Base from "./Base.astro";
 import { business as b } from "../data/business.ts";
 interface Props { title: string; description?: string; image?: string; legal?: boolean }
+const home = Astro.url.pathname === "/";
+const to = (hash: string) => (home ? hash : `/${hash}`);
 ---
 <Base {...Astro.props}>
-  <Fragment slot="head"><!-- favicon, font preload --></Fragment>
-  <header slot="top"><a href="/">{b.name}</a></header>
+  <Fragment slot="head">
+    <meta name="theme-color" content="#eef0df" />
+    <link rel="icon" href="/img/logo.webp" />
+    <link rel="apple-touch-icon" href="/img/icon.png" />
+    <link rel="preload" href="/fonts/geologica-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/golos-text-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  </Fragment>
+  <header slot="top" class="top">
+    <a class="brand" href="/"><img src="/img/logo.webp" alt="" width="320" height="320" />Mellifluus</a>
+    <nav class="top-nav" aria-label="Seite">
+      <a href={to("#karte")}>Karte</a><a href={to("#special")}>Specials</a><a href={to("#raum")}>Raum</a><a href={to("#zeiten")}>Öffnungszeiten</a>
+      <a class="btn" href={to("#reservieren")}>Tisch reservieren</a>
+    </nav>
+    <span class="halal">100 % halal</span>
+  </header>
   <slot />
-  <footer slot="footer">
-    <p>{b.street}, {b.zip} {b.city}</p>
-    <p><a href="/">Startseite</a> · <a href="/impressum">Impressum</a> · <a href="/datenschutz">Datenschutz</a></p>
-  </footer>
+  <Fragment slot="footer">
+    <footer class="foot">
+      <img src="/img/logo.webp" alt="" width="320" height="320" />
+      <p>{b.name} · {b.street}, {b.zip} {b.city}</p>
+      <p class="foot-links">{b.links.map((l) => <a href={l.url} rel="noopener" target="_blank">{l.label}</a>)}<a href="/impressum">Impressum</a><a href="/datenschutz">Datenschutz</a></p>
+      <p class="draft">Demo-Entwurf, nicht veröffentlicht.</p>
+    </footer>
+    <nav class="bar" aria-label="Schnellzugriff">
+      <a href={to("#karte")}>Karte</a><a href={to("#zeiten")}>Zeiten</a><a href={to("#reservieren")}>Tisch reservieren</a>
+    </nav>
+  </Fragment>
 </Base>

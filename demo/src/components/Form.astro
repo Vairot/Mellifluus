@@ -2,7 +2,7 @@
 // Wording and fields come from business.ts.
 import { business as b } from "../data/business.ts";
 import { contactFault, tel } from "../lib/contact.ts";
-import { DAY_NAMES, ruleFault, ruleText } from "../lib/hours.ts";
+import { DAY_NAMES, ruleFault, ruleText, type Todo } from "../lib/hours.ts";
 const f = b.form;
 const fault = contactFault(f) || (f.kind === "booking" && ruleFault(f));
 if (fault) throw new Error(fault);
@@ -11,7 +11,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
 <p data-instead>Das Formular braucht JavaScript. {b.phone && <>Bitte rufen Sie an: <a href={tel(b.phone)}>{b.phone}</a>, oder schreiben</>}{!b.phone && "Bitte schreiben"} Sie an <a href={`mailto:${b.email}`}>{b.email}</a>.</p>
 <form class="form" method="post" novalidate data-form hidden>
   {f.kind === "booking" && <>
-    <p class="wide note" data-rules>{ruleText(f)}</p>
+    <p class="wide note" data-rules>{/* an open question is not printed on the page the client sees */}{ruleText({ ...f, maxDaysAhead: typeof f.maxDaysAhead === "string" ? ("" as Todo) : f.maxDaysAhead })}</p>
     <fieldset class="wide" id="f-date" data-empty="Bitte einen Tag wählen.">
       <legend>Tag</legend>
       <p><button type="button" data-next></button></p>
@@ -46,7 +46,10 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
     <p class="sent-title">{f.sent}</p>
     <p data-summary></p>
     <p>{f.next}</p>
-  </> : <p class="sent-title">Demo: Es wurde nichts gesendet.</p>}
+  </> : <>
+    <p class="sent-title">Demo: Es wurde nichts gesendet.</p>
+    <p data-summary></p>
+  </>}
   <p><button type="button" data-again>Formular noch einmal ausfüllen</button></p>
 </div>
 <script>
@@ -174,7 +177,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
     if (result.textContent !== text) result.textContent = text;
     return wrong;
   }
-  let tried = false;
+  let tried = false, sentAt = 0;
   function changed() { if (tried) review(); else result.textContent = ""; }
   form.addEventListener("input", changed);
 
@@ -199,13 +202,15 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
       const day = values.date && new Date(`${values.date}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
       const people = values.people && `, ${values.people} ${values.people === "1" ? "Person" : "Personen"}`;
       const answer = b.form.answerBy === "phone" ? `Rückruf unter ${values.phone}.` : `Antwort an ${values.email}.`;
-      const summary = sent.querySelector("[data-summary]"); // missing in the demo
-      if (summary) summary.textContent = `${day ? `${day}, ${values.time} Uhr${people ?? ""}, auf den Namen ${values.name}. ` : ""}${answer}`;
+      const chosen = day ? `${day}, ${values.time} Uhr${people ?? ""}, auf den Namen ${values.name}. ` : "";
+      // The demo shows what was chosen, and never says that it arrived.
+      sent.querySelector("[data-summary]")!.textContent = b.form.endpoint ? `${chosen}${answer}` : chosen && `Ihre Auswahl: ${chosen}`;
       form.reset();
       if (booking) choose("", "");
       tried = false;
       form.hidden = true;
       sent.hidden = false;
+      sentAt = Date.now();
       sent.focus();
       sent.scrollIntoView({ block: "center" });
     } catch {
@@ -214,7 +219,12 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
       button.disabled = false;
     }
   });
-  sent.querySelector("[data-again]")!.addEventListener("click", () => { sent.hidden = true; form.hidden = false; fields[0].focus(); });
+  // The second tap of a double tap on "send" must not throw the confirmation away again.
+  sent.querySelector("[data-again]")!.addEventListener("click", () => { if (Date.now() - sentAt < 800) return; sent.hidden = true; form.hidden = false;
+    // Start again at the top of the form, at the day.
+    form.scrollIntoView({ block: "start" });
+    (booking ? get("[data-next]") : fields[0]).focus({ preventScroll: true });
+  });
   // Without this script the visitor sees phone and mail instead of a form that cannot work.
   document.querySelector<HTMLElement>("[data-instead]")!.hidden = true;
   form.hidden = false;

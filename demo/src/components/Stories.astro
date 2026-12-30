@@ -1,0 +1,103 @@
+---
+// Round "stories" at the top, as in a phone app. Each opens full screen; without JavaScript they are jump links.
+type Page = { img?: string; video?: string; cut?: string; alt: string; title?: string; now?: boolean; text: string; go: { label: string; href: string; tab?: string } };
+const stories: { id: string; label: string; icon: string; cut?: boolean; href: string; pages: Page[] }[] = [
+  { id: "heute", label: "Heute", icon: "/img/lamp.webp", href: "#zeiten", pages: [
+    { img: "/img/s-lamp.webp", alt: "Große Glühlampe vor dem Neon-Schriftzug Café Mellifluus", now: true, text: "Kampstraße 7, Mindener Altstadt.", go: { label: "Tisch reservieren", href: "#reservieren" } },
+  ] },
+  { id: "matcha", label: "Matcha", icon: "/img/berry.webp", cut: true, href: "#karte", pages: [
+    { cut: "/img/berry.webp", alt: "Iced Blackberry Matcha Tonic mit Minze und Limette", title: "Zwölf Mal auf Eis", text: "Iced Matcha ab 5,50, mit Haferdrink. Im Bild: unser September-Special.", go: { label: "Matcha-Karte", href: "#karte", tab: "matcha" } },
+  ] },
+  { id: "kaffee", label: "Kaffee", icon: "/img/pour.webp", href: "#karte", pages: [
+    { video: "/video/pour.mp4", img: "/img/s-pour.webp", alt: "Espresso läuft in zwei Kännchen", title: "Specialty Coffee", text: "Auf Wunsch entkoffeiniert, ohne Aufpreis.", go: { label: "Kaffee-Karte", href: "#karte", tab: "kaffee" } },
+    { img: "/img/s-milk.webp", alt: "Milch wird für den Kaffee aufgeschäumt", title: "Ihre Milch", text: "Hafer, Kokos-Reis oder Vanille, +0,30.", go: { label: "Kaffee-Karte", href: "#karte", tab: "kaffee" } },
+  ] },
+  { id: "special", label: "Specials", icon: "/img/pumpkin.webp", cut: true, href: "#special", pages: [
+    { cut: "/img/pumpkin.webp", alt: "Iced Pumpkin Spice Latte", title: "Pumpkin Spice", text: "War unser Monatsspecial im Oktober.", go: { label: "Alle Specials", href: "#special" } },
+    { cut: "/img/crumble.webp", alt: "Apple Crumble Matcha Vanilla Cloud", title: "Apple Crumble", text: "War unser Monatsspecial im Oktober.", go: { label: "Alle Specials", href: "#special" } },
+  ] },
+  { id: "raum", label: "Raum", icon: "/img/lounge.webp", href: "#raum", pages: [
+    { img: "/img/s-lounge.webp", alt: "Sitzecke mit Olivenbaum", title: "Sitzecke", text: "Unter warmem Licht.", go: { label: "Mehr vom Raum", href: "#raum" } },
+    { img: "/img/s-ceiling.webp", alt: "Decke mit Lampen und geschwungener Lichtlinie", title: "Lichtlinie", text: "Schauen Sie beim nächsten Besuch nach oben.", go: { label: "Tisch reservieren", href: "#reservieren" } },
+  ] },
+  { id: "weg", label: "Anfahrt", icon: "/img/street.webp", href: "#zeiten", pages: [
+    { img: "/img/s-street.webp", alt: "Schaufenster mit dem Schriftzug Coffee", title: "Kampstraße 7", text: "32423 Minden, in der Altstadt.", go: { label: "Route planen", href: "https://www.google.com/maps/dir/?api=1&destination=Kampstra%C3%9Fe+7,+32423+Minden" } },
+  ] },
+];
+---
+<nav class="stories" aria-label="Auf einen Blick">
+  {stories.map((s) => (
+    <a class="story" href={s.href} data-open={s.id}>
+      <span class:list={["ring", s.cut && "cut"]}><img src={s.icon} alt="" width="200" height="200" /></span>{s.label}
+    </a>
+  ))}
+</nav>
+<dialog class="viewer" data-viewer aria-label="Story">
+  <div class="viewer-box">
+    <div class="steps" data-steps aria-hidden="true"></div>
+    <button type="button" class="viewer-x" data-close aria-label="Schließen">×</button>
+    {stories.map((s) => s.pages.map((p, i) => (
+      <article class:list={["slide", p.cut && "slide-cut"]} data-story={s.id} data-n={i} hidden>
+        {p.video ? <video src={p.video} poster={p.img} muted loop playsinline preload="none" aria-label={p.alt}></video>
+          : <img src={p.cut ?? p.img} alt={p.alt} width="608" height="1080" loading="lazy" />}
+        <div class="slide-words">
+          {p.now ? <p class="slide-title now-title" data-now></p> : <p class="slide-title">{p.title}</p>}
+          <p>{p.text}</p>
+          <a class="btn btn-lime" href={p.go.href} data-go data-tab={p.go.tab} {...(p.go.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{p.go.label}</a>
+        </div>
+      </article>
+    )))}
+    <button type="button" class="tap tap-back" data-step="-1" aria-label="Zurück"></button>
+    <button type="button" class="tap tap-on" data-step="1" aria-label="Weiter"></button>
+  </div>
+</dialog>
+<script>
+  const viewer = document.querySelector<HTMLDialogElement>("[data-viewer]")!;
+  const steps = viewer.querySelector<HTMLElement>("[data-steps]")!;
+  const slides = [...viewer.querySelectorAll<HTMLElement>(".slide")];
+  const openers = [...document.querySelectorAll<HTMLAnchorElement>("[data-open]")];
+  const ids = openers.map((o) => o.dataset.open!);
+  let story = 0, page = 0;
+  const pagesOf = (s: number) => slides.filter((x) => x.dataset.story === ids[s]);
+  function draw() {
+    const pages = pagesOf(story);
+    slides.forEach((x) => { x.hidden = x !== pages[page]; const v = x.querySelector("video"); if (v && x.hidden) v.pause(); });
+    const video = pages[page].querySelector("video");
+    // With reduced motion the still picture stays.
+    if (video && !matchMedia("(prefers-reduced-motion: reduce)").matches) { video.currentTime = 0; video.play().catch(() => {}); }
+    steps.replaceChildren(...pages.map((_, i) => {
+      const bar = document.createElement("i");
+      bar.className = i < page ? "done" : i === page ? "run" : "";
+      return bar;
+    }));
+    openers[story].classList.add("seen");
+  }
+  function go(by: number) {
+    page += by;
+    if (page >= pagesOf(story).length) { if (story === ids.length - 1) return viewer.close(); story++; page = 0; }
+    else if (page < 0) { if (story === 0) page = 0; else { story--; page = pagesOf(story).length - 1; } }
+    draw();
+  }
+  openers.forEach((o, i) => o.addEventListener("click", (e) => {
+    if (!viewer.showModal) return; // very old browser: the link jumps to the section
+    e.preventDefault(); story = i; page = 0; draw(); viewer.showModal(); document.documentElement.classList.add("locked");
+  }));
+  // The bar of the page that runs moves on when it is full. With reduced motion nothing runs by itself.
+  steps.addEventListener("animationend", () => go(1));
+  viewer.querySelectorAll<HTMLButtonElement>("[data-step]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.step))));
+  viewer.querySelector("[data-close]")!.addEventListener("click", () => viewer.close());
+  viewer.addEventListener("close", () => { document.documentElement.classList.remove("locked"); viewer.querySelectorAll("video").forEach((v) => v.pause()); });
+  viewer.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
+  // Hold to pause, pull down to close.
+  let y = 0, t = 0;
+  viewer.addEventListener("pointerdown", (e) => { y = e.clientY; t = e.timeStamp; viewer.classList.add("held"); });
+  const release = (e: PointerEvent) => { viewer.classList.remove("held"); if (e.clientY - y > 90) viewer.close(); };
+  viewer.addEventListener("pointerup", release);
+  viewer.addEventListener("pointercancel", () => viewer.classList.remove("held"));
+  // A long hold only pauses; it does not also turn the page.
+  viewer.addEventListener("click", (e) => { if (e.timeStamp - t > 450 && (e.target as HTMLElement).matches(".tap")) e.stopImmediatePropagation(); }, true);
+  viewer.querySelectorAll<HTMLAnchorElement>("[data-go]").forEach((a) => a.addEventListener("click", () => {
+    if (a.dataset.tab) document.dispatchEvent(new CustomEvent("menu:show", { detail: a.dataset.tab }));
+    if (!a.target) viewer.close();
+  }));
+</script>

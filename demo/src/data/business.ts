@@ -4,65 +4,60 @@ import type { Need } from "../lib/contact.ts";
 import type { Hours, Notice, Schedule, Season, Todo } from "../lib/hours.ts";
 
 export const business = {
-  live: false, // false = noindex and TODO allowed. Set to true only for the public launch.
+  live: false, // false = noindex and TODO allowed. This is the private demo: it stays false.
   url: "https://example.invalid",
-  name: "TODO: name",
-  schemaType: "LocalBusiness", // for example CafeOrCoffeeShop, HairSalon, BikeStore
-  what: "TODO: what it is and where, one sentence",
-  street: "TODO: street",
-  zip: "TODO: zip",
-  city: "TODO: city",
-  phone: "", // as people read it; empty = not shown
-  email: "TODO: mail",
-  links: [] as { label: string; url: string }[],
+  name: "Mellifluus",
+  schemaType: "CafeOrCoffeeShop",
+  what: "Specialty Coffee, Matcha und Frühstück, 100 % halal, in der Mindener Altstadt.",
+  street: "Kampstraße 7",
+  zip: "32423",
+  city: "Minden",
+  phone: "",
+  email: "info@mellifluus.de",
+  links: [{ label: "Instagram", url: "https://www.instagram.com/cafe.mellifluus/" }] as { label: string; url: string }[],
 
-  // One or more spans per day, 24 h. A day that is missing is closed.
-  hours: {} as Hours,
-  // Other hours in a part of every year: { from: "11-01", to: "02-28", hours: { sa: [["10:00", "14:00"]] } }.
-  // May run over New Year. `hours` above then counts for the days no season covers.
+  // Confirmed by Vairot 2026-12-26, same as the live site.
+  hours: {
+    mo: [["09:00", "18:00"]], we: [["09:00", "18:00"]], th: [["09:00", "18:00"]],
+    fr: [["09:00", "19:00"]], sa: [["09:00", "19:00"]], su: [["09:00", "19:00"]],
+  } as Hours,
   seasons: [] as Season[],
-  closedWord: "geschlossen", // or "Ruhetag"
-  // Public holidays: { state: "NW", hours: [["09:00", "16:00"]] }, hours: [] = closed, null = like any other day.
-  holidays: null as Schedule["holidays"],
-  // Special days win over the week. Empty list = closed all day.
-  specialDays: {} as Record<string, [string, string][]>, // "2027-12-24": [["09:00", "13:00"]]
+  closedWord: "Ruhetag",
+  holidays: { state: "NW", hours: [["09:00", "16:00"]] } as Schedule["holidays"],
+  specialDays: {} as Record<string, [string, string][]>,
   // Holidays with closure, first and last day included.
   closures: [] as { from: string; to: string }[],
 
   legal: {
-    owner: "TODO: full legal name and legal form (from the owner)",
+    owner: "TODO: Name und Rechtsform (vom Inhaber)",
     represented: "", // for GmbH/UG: managing director
     register: "", // court and number, if registered
-    vatId: "TODO: USt-IdNr., or empty if there is none",
+    vatId: "TODO: USt-IdNr. (vom Inhaber)",
     taxNumber: "", // Steuernummer, shown only when vatId is empty
-    hoster: "TODO: hosting company with address",
+    hoster: "TODO: Hosting-Anbieter",
     formService: "", // company that delivers the form mails, with address and country
-    authority: "TODO: data protection authority of the federal state",
-    updated: "TODO: date",
+    authority: "Landesbeauftragte für Datenschutz und Informationsfreiheit Nordrhein-Westfalen (ldi.nrw.de)",
+    updated: "30. Dezember 2026",
   },
 
+  // Rules as on the live site: from opening until 30 minutes before closing, up to "8+" people.
   form: {
-    kind: "contact" as "none" | "contact" | "booking",
-    // Address that accepts a JSON POST and answers 2xx. Empty = form shows but says it is a demo.
-    endpoint: "",
-    extra: {} as Record<string, string>, // public fields the service needs
-    // Wording. For a workshop: "Reparatur anfragen", "Anfrage senden", "Was ist kaputt?", "Der Termin gilt, sobald wir zurückrufen."
-    title: "Schreiben Sie uns",
-    button: "Nachricht senden",
+    kind: "booking" as "none" | "contact" | "booking",
+    endpoint: "", // the demo never sends; the live site uses Web3Forms
+    extra: {} as Record<string, string>,
+    title: "Tisch reservieren",
+    button: "Jetzt reservieren",
     message: "Nachricht",
-    messageRequired: true,
-    sent: "Danke, Ihre Nachricht ist angekommen.",
-    next: "Wir melden uns bei Ihnen.",
-    // Ask the client about everything below. The way the answer comes must be "required".
+    messageRequired: false,
+    sent: "Ihre Reservierung ist angekommen.",
+    next: "Nur bei Rückfragen melden wir uns.",
     answerBy: "mail" as "mail" | "phone",
     email: "required" as Need,
-    phone: "optional" as Need,
-    // Only for "booking":
-    people: null as { max: number; more: string } | null, // { max: 8, more: "Mehr als 8 Personen? Bitte rufen Sie an." }
-    // The page says these three rules in words next to the form. No answer yet = leave the TODO, never guess.
-    minNotice: "TODO: Wie kurzfristig darf man anfragen?" as Notice | Todo, // { days: 1 } = at the latest the day before, { minutes: 60 }, { minutes: 0 }
+    phone: "required" as Need,
+    people: { max: 8, more: "8 steht für 8 oder mehr Personen. Die genaue Zahl schreiben Sie bitte in die Nachricht." } as { max: number; more: string } | null,
+    minNotice: { minutes: 0 } as Notice | Todo,
     maxDaysAhead: "TODO: Wie weit im Voraus?" as number | Todo,
-    lastBookingMinutesBeforeClosing: "TODO: Letzte Uhrzeit vor Schluss?" as number | Todo, // minutes, also before a lunch break
+    lastBookingMinutesBeforeClosing: 30 as number | Todo,
     slotMinutes: 30,
   },
 };
