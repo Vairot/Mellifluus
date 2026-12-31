@@ -26,7 +26,8 @@ export const business = {
   seasons: [] as Season[],
   closedWord: "Ruhetag",
   holidays: { state: "NW", hours: [["09:00", "16:00"]] } as Schedule["holidays"],
-  specialDays: {} as Record<string, [string, string][]>,
+  // From the café's Instagram post "Weihnachtsöffnungszeiten" (16.12.2026). [] = closed that day.
+  specialDays: { "2026-12-31": [["09:00", "14:00"]], "2027-01-01": [] } as Record<string, [string, string][]>,
   // Holidays with closure, first and last day included.
   closures: [] as { from: string; to: string }[],
 

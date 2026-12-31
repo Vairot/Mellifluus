@@ -1,6 +1,10 @@
 ---
 // Round "stories" at the top, as in a phone app. Each opens full screen; without JavaScript they are jump links.
-type Page = { img?: string; video?: string; cut?: string; alt: string; title?: string; now?: boolean; text: string; go: { label: string; href: string; tab?: string } };
+import { photos, shown, SAMPLE_FILM, POSTER } from "../data/photos.ts";
+import { business as b } from "../data/business.ts";
+
+const film = shown(photos.film, b.live);
+type Page = { sample?: string; img?: string; video?: string; cut?: string; alt: string; title?: string; now?: boolean; text: string; go: { label: string; href: string; tab?: string } };
 const stories: { id: string; label: string; icon: string; cut?: boolean; href: string; pages: Page[] }[] = [
   { id: "heute", label: "Heute", icon: "/img/lamp.webp", href: "#zeiten", pages: [
     { img: "/img/s-lamp.webp", alt: "Große Glühlampe vor dem Neon-Schriftzug Café Mellifluus", now: true, text: "Kampstraße 7, Mindener Altstadt.", go: { label: "Tisch reservieren", href: "#reservieren" } },
@@ -12,9 +16,10 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
     { video: "/video/pour.mp4", img: "/img/s-pour.webp", alt: "Espresso läuft in zwei Kännchen", title: "Specialty Coffee", text: "Auf Wunsch entkoffeiniert, ohne Aufpreis.", go: { label: "Kaffee-Karte", href: "#karte", tab: "kaffee" } },
     { img: "/img/s-milk.webp", alt: "Milch wird für den Kaffee aufgeschäumt", title: "Ihre Milch", text: "Hafer, Kokos-Reis oder Vanille, +0,30.", go: { label: "Kaffee-Karte", href: "#karte", tab: "kaffee" } },
   ] },
-  { id: "special", label: "Specials", icon: "/img/pumpkin.webp", cut: true, href: "#special", pages: [
-    { cut: "/img/pumpkin.webp", alt: "Iced Pumpkin Spice Latte", title: "Pumpkin Spice", text: "War unser Monatsspecial im Oktober.", go: { label: "Alle Specials", href: "#special" } },
-    { cut: "/img/crumble.webp", alt: "Apple Crumble Matcha Vanilla Cloud", title: "Apple Crumble", text: "War unser Monatsspecial im Oktober.", go: { label: "Alle Specials", href: "#special" } },
+  { id: "special", label: "Specials", icon: "/img/kirsch.webp", cut: true, href: "#special", pages: [
+    { ...(film ? { video: film, img: POSTER, alt: photos.film.alt, sample: SAMPLE_FILM } : { cut: "/img/kirsch.webp", alt: "Granatapfel-Kirsch Mocktail mit Zuckerstange" }), title: "Granatapfel-Kirsch", text: "Mocktail, Monatsspecial im Dezember.", go: { label: "Alle Specials", href: "#special" } },
+    { cut: "/img/spekulatius.webp", alt: "Spekulatius Matcha", title: "Spekulatius Matcha", text: "Monatsspecial im Dezember.", go: { label: "Alle Specials", href: "#special" } },
+    { cut: "/img/nutella.webp", alt: "Nutella Latte", title: "Nutella Latte", text: "Monatsspecial im Dezember.", go: { label: "Alle Specials", href: "#special" } },
   ] },
   { id: "raum", label: "Raum", icon: "/img/lounge.webp", href: "#raum", pages: [
     { img: "/img/s-lounge.webp", alt: "Sitzecke mit Olivenbaum", title: "Sitzecke", text: "Unter warmem Licht.", go: { label: "Mehr vom Raum", href: "#raum" } },
@@ -41,6 +46,7 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
         {p.video ? <video src={p.video} poster={p.img} muted loop playsinline preload="none" aria-label={p.alt}></video>
           : <img src={p.cut ?? p.img} alt={p.alt} width="608" height="1080" loading="lazy" />}
         <div class="slide-words">
+          {p.sample && <p class="sample">{p.sample}</p>}
           {p.now ? <p class="slide-title now-title" data-today></p> : <p class="slide-title">{p.title}</p>}
           <p>{p.text}</p>
           <a class="btn" href={p.go.href} data-go data-tab={p.go.tab} {...(p.go.href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {})}>{p.go.label}</a>

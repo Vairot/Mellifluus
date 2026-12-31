@@ -229,9 +229,14 @@ em.tag { position: static; display: inline-block; margin-left: 8px; padding: 1px
 .specials .with { margin-top: 6px; font-size: .875rem; }
 .specials .price { margin-top: auto; padding-top: 10px; font: 600 1.6rem/1.2 var(--heading); }
 .specials .waiting { justify-content: center; margin-top: -44px; padding: 24px 18px; background: var(--night); }
-.specials .next { position: relative; margin-top: -44px; padding: 0 0 22px; overflow: hidden; }
+.specials :is(.next, .film) { position: relative; margin-top: -44px; padding: 0 0 22px; overflow: hidden; }
 .specials .next > img { align-self: stretch; width: 100%; height: 232px; margin: 0; object-fit: cover; object-position: 50% 40%; filter: none; }
-.specials .next > :not(img, .sample) { margin-inline: 18px; }
+.reel { position: relative; align-self: stretch; height: 330px; }
+.reel video { width: 100%; height: 100%; object-fit: cover; object-position: 50% 72%; }
+.pause { position: absolute; right: 10px; bottom: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(251 248 241 / .92); color: var(--night); font-size: .8125rem; }
+.pause[hidden] { display: none; }
+.specials .next > :not(img, .sample), .specials .film > :not(.reel, .sample) { margin-inline: 18px; }
+.slide-words .sample { position: static; }
 .picker[hidden] { display: none; }
 
 .title-row { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
@@ -397,9 +402,11 @@ main > p { margin-top: 8px; }
   .staged .specials .with { grid-row: 4; margin-top: 14px; font-size: 1.0625rem; max-width: 24rem; }
   .staged .specials .price { grid-row: 5; margin-top: 18px; font-size: 2.2rem; text-align: left; }
   .staged .specials li.waiting.on { display: flex; align-items: center; justify-content: center; }
-  .staged .specials li.next.on { position: relative; margin: 0; padding: 0 48px 0 0; }
+  .staged .specials :is(li.next.on, li.film.on) { position: relative; margin: 0; padding: 0 48px 0 0; }
   .staged .specials li.next.on > img { width: 100%; height: 100%; min-height: 440px; object-fit: cover; }
-  .staged .specials li.next.on > .sample { grid-area: 1 / 1; position: static; justify-self: start; align-self: start; margin: 14px; z-index: 1; }
+  .staged .specials :is(li.next.on, li.film.on) > .sample { grid-area: 1 / 1; position: static; justify-self: start; align-self: start; margin: 14px; z-index: 1; }
+  .staged .specials li.film.on > .reel { grid-area: 1 / 1 / 7 / 2; height: 100%; min-height: 520px; }
+  .staged .specials li.film.on > :not(.reel, .sample) { margin-inline: 0; }
   .staged .specials li.next.on > :not(img, .sample) { margin-inline: 0; }
   .staged .picker { display: grid; align-content: stretch; gap: 8px; }
   .picker button { display: grid; align-content: center; justify-items: start; gap: 2px; padding: 12px 22px; border: 0; border-radius: var(--card); background: var(--paper); text-align: left; font: 600 1.0625rem/1.3 var(--heading); color: var(--night); transition: background-color .2s, transform .16s var(--ease); }

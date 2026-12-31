@@ -5,20 +5,31 @@ import Menu from "../components/Menu.astro";
 import Hours from "../components/Hours.astro";
 import Form from "../components/Form.astro";
 import Slot from "../components/Slot.astro";
-import { photos, shown, SAMPLE } from "../data/photos.ts";
+import { photos, shown, SAMPLE, SAMPLE_FILM, POSTER } from "../data/photos.ts";
 import { business as b } from "../data/business.ts";
 
+// Names and pictures of the December specials come from the café's own Instagram poster (29.11.2026).
+// It gives no prices; the mocktail's caption says rosemary where the picture shows mint, so no ingredient list.
+const DEC = "Monatsspecial Dezember";
 const drinks = [
+  { img: "/img/spekulatius.webp", w: 796, h: 737, name: "Spekulatius Matcha", when: DEC, alt: "Matcha in der Tasse mit Spekulatiusstreuseln" },
+  { img: "/img/kirsch.webp", w: 714, h: 818, name: "Granatapfel-Kirsch Mocktail", when: DEC, alt: "Granatapfel-Kirsch Mocktail mit Kokosrand, Zimt und Zuckerstange" },
+  { img: "/img/nutella.webp", w: 760, h: 734, name: "Nutella Latte", when: DEC, alt: "Nutella Latte in der Tasse mit Herz im Milchschaum" },
   { img: "/img/berry.webp", w: 760, h: 776, name: "Blackberry Matcha Tonic", when: "War unser Special im September", alt: "Iced Blackberry Matcha Tonic mit Minze und Limette" },
   { img: "/img/pumpkin.webp", w: 600, h: 752, name: "Iced Pumpkin Spice Latte", when: "War unser Special im Oktober", alt: "Iced Pumpkin Spice Latte mit Zimt" },
   { img: "/img/crumble.webp", w: 600, h: 848, name: "Apple Crumble Matcha Cloud", when: "War unser Special im Oktober", alt: "Apple Crumble Matcha Vanilla Cloud mit Streuseln" },
 ];
+// Newest first. No price and no text where the café did not give one.
 const specials = [
-  { ...drinks[0], month: "September", price: "7,90", with: "Brombeerpüree, Tonic Water Berry, hausgemachte Limonade, Matcha, Minze und Limette." },
-  { ...drinks[1], month: "Oktober", price: "7,50", with: "" },
-  { ...drinks[2], month: "Oktober", price: "8,00", with: "" },
+  { ...drinks[1], month: "Dezember", price: "", with: "" },
+  { ...drinks[0], month: "Dezember", price: "", with: "" },
+  { ...drinks[2], month: "Dezember", price: "", with: "" },
+  { ...drinks[4], month: "Oktober", price: "7,50", with: "" },
+  { ...drinks[5], month: "Oktober", price: "8,00", with: "" },
+  { ...drinks[3], month: "September", price: "7,90", with: "Brombeerpüree, Tonic Water Berry, hausgemachte Limonade, Matcha, Minze und Limette." },
 ];
 const next = shown(photos.special, b.live);
+const film = shown(photos.film, b.live);
 const rooms = [
   { img: "lounge", alt: "Sitzecke mit Kissen, Olivenbaum und gerahmten Bildern" },
   { img: "ceiling", alt: "Decke mit orangen Lampen und geschwungener Lichtlinie an der Wand" },
@@ -65,13 +76,21 @@ const rooms = [
     <p class="lede">Jeden Monat eine neue Kreation – nur für kurze Zeit bei uns.</p>
     <div class="showcase" data-specials>
       <ul class="specials" tabindex="0" aria-label="Monatsspecials">
-        {[specials[1], specials[2], specials[0]].map((s) => (
-          <li data-name={s.name} data-tag={s.month}>
-            <img src={s.img} alt={s.alt} width={s.w} height={s.h} loading="lazy" />
+        {specials.map((s, i) => (
+          <li class:list={[i === 0 && film && "film"]} data-name={s.name} data-tag={s.month}>
+            {i === 0 && film ? (
+              <Fragment>
+                <div class="reel">
+                  <video src={film} poster={POSTER} muted loop playsinline preload="none" width="720" height="1280" aria-label={photos.film.alt} data-film></video>
+                  <button type="button" class="pause" data-film-toggle hidden aria-label="Film abspielen">▶</button>
+                </div>
+                {photos.film.sample && <p class="sample">{SAMPLE_FILM}</p>}
+              </Fragment>
+            ) : <img src={s.img} alt={s.alt} width={s.w} height={s.h} loading="lazy" />}
             <p class="month">{s.month}</p>
             <h3>{s.name}</h3>
             {s.with && <p class="with">{s.with}</p>}
-            <p class="price">{s.price}</p>
+            {s.price && <p class="price">{s.price}</p>}
           </li>
         ))}
         {next ? (
@@ -197,6 +216,20 @@ const rooms = [
   box.addEventListener("pointercancel", drop);
   // The window light wanders while the page is scrolled, like the sun over the day.
   if (!still) addEventListener("scroll", () => { if (scrollY < innerHeight * 1.5) stage.style.setProperty("--sun", `${Math.min(200, scrollY * 0.55)}px`); }, { passive: true });
+
+  // ---------- the film of the special: runs while it is in view, a button stops it ----------
+  document.querySelectorAll<HTMLVideoElement>("[data-film]").forEach((v) => {
+    const btn = v.parentElement!.querySelector<HTMLButtonElement>("[data-film-toggle]")!;
+    let wanted = !still; // with reduced motion the still picture stays until the button is pressed
+    let seen = false;
+    const run = () => { if (wanted && seen) v.play().catch(() => {}); else v.pause(); };
+    const label = () => { btn.textContent = v.paused ? "▶" : "❚❚"; btn.setAttribute("aria-label", v.paused ? "Film abspielen" : "Film anhalten"); };
+    btn.hidden = false;
+    v.addEventListener("play", label);
+    v.addEventListener("pause", label);
+    btn.addEventListener("click", () => { wanted = v.paused; seen = true; run(); });
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }, { threshold: 0.5 }).observe(v);
+  });
 
   // ---------- specials: a rail to swipe on a phone, one large stage to switch on a wide screen ----------
   const showcase = document.querySelector<HTMLElement>("[data-specials]")!;
