@@ -193,13 +193,15 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .panel-head h3 { font: 700 clamp(1.7rem, 8vw, 2.4rem)/1.1 var(--heading); hyphens: manual; }
 .panel-head h3 span { display: block; margin-top: 6px; font: 400 .9375rem/1.35 Karla, sans-serif; }
 .panel-head > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; z-index: -2; }
-.panel-head::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 20%, rgb(18 32 24 / .88)); }
+.panel-head::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 44%, rgb(18 32 24 / .86)); }
 .panel-head.empty { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 18px; min-height: 0; }
 .panel-head.empty::after { display: none; }
 .slot { display: grid; justify-items: center; gap: 6px; padding: 8px 0 6px; text-align: center; font-size: .875rem; color: var(--cream); }
 .slot strong { font: 600 1.0625rem var(--heading); color: var(--honey); }
 .cell { display: grid; place-items: center; width: 92px; height: 80px; clip-path: var(--hex); background: var(--gold); color: var(--honey); position: relative; isolation: isolate; }
 .cell::before { content: ""; position: absolute; z-index: -1; inset: 2px; clip-path: var(--hex); background: var(--night); }
+/* a picture that is not the café's own says so */
+.sample { position: absolute; top: 12px; right: 12px; z-index: 1; padding: 4px 10px; border-radius: 99px; background: rgb(251 248 241 / .92); color: var(--night); font: 700 .75rem/1.4 Karla, sans-serif; }
 .groups { padding: 6px 0; border-radius: var(--card); background: var(--paper); }
 .group { padding: 16px 18px 8px; }
 .group h4 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font: 600 1.35rem/1.25 var(--heading); color: var(--night); }
@@ -227,6 +229,9 @@ em.tag { position: static; display: inline-block; margin-left: 8px; padding: 1px
 .specials .with { margin-top: 6px; font-size: .875rem; }
 .specials .price { margin-top: auto; padding-top: 10px; font: 600 1.6rem/1.2 var(--heading); }
 .specials .waiting { justify-content: center; margin-top: -44px; padding: 24px 18px; background: var(--night); }
+.specials .next { position: relative; margin-top: -44px; padding: 0 0 22px; overflow: hidden; }
+.specials .next > img { align-self: stretch; width: 100%; height: 232px; margin: 0; object-fit: cover; object-position: 50% 40%; filter: none; }
+.specials .next > :not(img, .sample) { margin-inline: 18px; }
 .picker[hidden] { display: none; }
 
 .title-row { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
@@ -319,6 +324,7 @@ main > p { margin-top: 8px; }
     .specials img, .rooms img, .panel-head > img { animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); }
     .specials img { animation-name: drop-in; animation-range: entry 0% cover 32%; }
     .staged .specials img { animation: land .6s var(--ease); animation-timeline: auto; }
+    .specials .next > img, .staged .specials .next > img { animation: none; }
     .panel-head > img { animation-name: look-around; }
     /* the photos scroll sideways on a phone, so they follow the section, not their own strip */
     #raum { view-timeline-name: --raum; }
@@ -391,6 +397,10 @@ main > p { margin-top: 8px; }
   .staged .specials .with { grid-row: 4; margin-top: 14px; font-size: 1.0625rem; max-width: 24rem; }
   .staged .specials .price { grid-row: 5; margin-top: 18px; font-size: 2.2rem; text-align: left; }
   .staged .specials li.waiting.on { display: flex; align-items: center; justify-content: center; }
+  .staged .specials li.next.on { position: relative; margin: 0; padding: 0 48px 0 0; }
+  .staged .specials li.next.on > img { width: 100%; height: 100%; min-height: 440px; object-fit: cover; }
+  .staged .specials li.next.on > .sample { grid-area: 1 / 1; position: static; justify-self: start; align-self: start; margin: 14px; z-index: 1; }
+  .staged .specials li.next.on > :not(img, .sample) { margin-inline: 0; }
   .staged .picker { display: grid; align-content: stretch; gap: 8px; }
   .picker button { display: grid; align-content: center; justify-items: start; gap: 2px; padding: 12px 22px; border: 0; border-radius: var(--card); background: var(--paper); text-align: left; font: 600 1.0625rem/1.3 var(--heading); color: var(--night); transition: background-color .2s, transform .16s var(--ease); }
   .picker button:hover { background: var(--sand); }

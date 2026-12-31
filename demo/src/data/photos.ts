@@ -1,11 +1,17 @@
-// The places that wait for the café's own photos. How to take them: FOTOS.md.
-// Put the file into public/img/ and write its path here, for example "/img/waffel.webp". The page does the rest.
-// Without a photo the demo shows an empty comb cell; with live: true the empty place is simply left out.
-type Place = { src: string | null; what: string };
+// The places for the café's own photos. How to take them: FOTOS.md.
+// Until the café sends real ones, the demo shows pictures made with AI (Google Flow) and marks each as "Beispielbild".
+// With live: true a sample picture is never shown: the place is left out until a real photo is here.
+// For a real photo: put the file into public/img/, write its path here and set sample to false.
+type Place = { src: string | null; sample: boolean; alt: string; what: string };
 
 export const photos: Record<"fruehstueck" | "toasts" | "suess" | "special", Place> = {
-  fruehstueck: { src: null, what: "Ein Frühstücksteller, von schräg oben" },
-  toasts: { src: null, what: "Ein Toast, ganz nah" },
-  suess: { src: null, what: "Eine Waffel mit Ihrem Lieblingsbelag" },
-  special: { src: null, what: "Das Getränk dieses Monats, vor ruhigem Hintergrund" },
+  fruehstueck: { src: "/img/fruehstueck.webp", sample: true, alt: "Frühstücksteller mit Hähnchenbrust, Käse, Marmelade, Brötchen und Croissant", what: "Ein Frühstücksteller, von schräg oben" },
+  toasts: { src: "/img/toast.webp", sample: true, alt: "Sauerteigtoast mit Avocadocreme, Ei und Sprossen", what: "Ein Toast, ganz nah" },
+  suess: { src: "/img/waffel.webp", sample: true, alt: "Waffel mit Beeren, Sahne und Puderzucker", what: "Eine Waffel mit Ihrem Lieblingsbelag" },
+  special: { src: "/img/special.webp", sample: true, alt: "Iced Latte im Glas auf einem Holzbrett", what: "Das Getränk dieses Monats, vor ruhigem Hintergrund" },
 };
+
+export const SAMPLE = "Beispielbild (KI)";
+
+/** The picture a place may show now, or null. */
+export const shown = (place: Place, live: boolean) => (place.sample && live ? null : place.src);

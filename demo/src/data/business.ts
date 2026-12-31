@@ -3,8 +3,10 @@
 import type { Need } from "../lib/contact.ts";
 import type { Hours, Notice, Schedule, Season, Todo } from "../lib/hours.ts";
 
+const live = false as boolean;
+
 export const business = {
-  live: false, // false = noindex and TODO allowed. This is the private demo: it stays false.
+  live, // false = noindex and TODO allowed. This is the private demo: it stays false.
   url: "https://example.invalid",
   name: "Mellifluus",
   schemaType: "CafeOrCoffeeShop",
@@ -56,7 +58,8 @@ export const business = {
     phone: "required" as Need,
     people: { max: 8, more: "8 steht für 8 oder mehr Personen. Die genaue Zahl schreiben Sie bitte in die Nachricht." } as { max: number; more: string } | null,
     minNotice: { minutes: 0 } as Notice | Todo,
-    maxDaysAhead: "TODO: Wie weit im Voraus?" as number | Todo,
+    // 60 days is our own sample for the demo (2026-12-31), not confirmed by the café. A live page asks again.
+    maxDaysAhead: (live ? "TODO: Wie weit im Voraus?" : 60) as number | Todo,
     lastBookingMinutesBeforeClosing: 30 as number | Todo,
     slotMinutes: 30,
   },

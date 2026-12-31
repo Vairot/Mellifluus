@@ -1,7 +1,7 @@
 ---
 // The whole Speisekarte as app-like tabs. Without JavaScript all tabs are open one under the other.
 import { menu } from "../data/menu.ts";
-import { photos } from "../data/photos.ts";
+import { photos, shown, SAMPLE } from "../data/photos.ts";
 import { business as b } from "../data/business.ts";
 import Slot from "./Slot.astro";
 type Item = { name: string; price: string; note?: string; vegan?: boolean; glutenfree?: boolean; desc?: string; extra?: string; addons?: readonly (readonly [string, string])[] };
@@ -40,12 +40,14 @@ if (used !== all) throw new Error(`menu: ${used} of ${all} items are shown`);
   {tabs.map((t) => (
     <section class="panel" id={`k-${t.id}`} data-panel={t.id} aria-labelledby={`h-${t.id}`}>
       {(() => {
-        const src = t.art?.src ?? (t.slot && photos[t.slot].src);
+        const place = t.slot ? photos[t.slot] : null;
+        const src = t.art?.src ?? (place && shown(place, b.live));
         return (
           <div class:list={["panel-head", !src && "empty"]}>
             <h3 id={`h-${t.id}`}>{t.label}<span>{t.line}</span></h3>
-            {src && <img src={src} alt="" width="864" height="1080" loading="lazy" />}
-            {!src && t.slot && !b.live && <Slot what={photos[t.slot].what} />}
+            {src && <img src={src} alt={place?.alt ?? ""} width={place ? 907 : 864} height={place ? 907 : 1080} loading="lazy" />}
+            {src && place?.sample && <p class="sample">{SAMPLE}</p>}
+            {!src && place && !b.live && <Slot what={place.what} />}
           </div>
         );
       })()}
