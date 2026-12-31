@@ -50,6 +50,8 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
     <button type="button" class="tap tap-back" data-step="-1" aria-label="Zurück"></button>
     <button type="button" class="tap tap-on" data-step="1" aria-label="Weiter"></button>
   </div>
+  <button type="button" class="side side-back" data-step="-1" aria-label="Voriges Bild">‹</button>
+  <button type="button" class="side side-on" data-step="1" aria-label="Nächstes Bild">›</button>
 </dialog>
 <script>
   const viewer = document.querySelector<HTMLDialogElement>("[data-viewer]")!;
@@ -81,12 +83,19 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
   openers.forEach((o, i) => o.addEventListener("click", (e) => {
     if (!viewer.showModal) return; // very old browser: the link jumps to the section
     e.preventDefault(); story = i; page = 0; draw(); viewer.showModal(); document.documentElement.classList.add("locked");
+    history.pushState({ story: true }, ""); // so that the phone's Back button closes the story and does not leave the page
   }));
+  addEventListener("popstate", () => { if (viewer.open) viewer.close(); });
+  viewer.addEventListener("click", (e) => { if (e.target === viewer) viewer.close(); }); // beside the story
   // The bar of the page that runs moves on when it is full. With reduced motion nothing runs by itself.
   steps.addEventListener("animationend", () => go(1));
   viewer.querySelectorAll<HTMLButtonElement>("[data-step]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.step))));
   viewer.querySelector("[data-close]")!.addEventListener("click", () => viewer.close());
-  viewer.addEventListener("close", () => { document.documentElement.classList.remove("locked"); viewer.querySelectorAll("video").forEach((v) => v.pause()); });
+  viewer.addEventListener("close", () => {
+    document.documentElement.classList.remove("locked");
+    viewer.querySelectorAll("video").forEach((v) => v.pause());
+    if (history.state?.story) history.back(); // closed by hand: take the extra step away again
+  });
   viewer.addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
   // Hold to pause, pull down to close.
   let y = 0, t = 0;
@@ -96,8 +105,12 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
   viewer.addEventListener("pointercancel", () => viewer.classList.remove("held"));
   // A long hold only pauses; it does not also turn the page.
   viewer.addEventListener("click", (e) => { if (e.timeStamp - t > 450 && (e.target as HTMLElement).matches(".tap")) e.stopImmediatePropagation(); }, true);
-  viewer.querySelectorAll<HTMLAnchorElement>("[data-go]").forEach((a) => a.addEventListener("click", () => {
+  viewer.querySelectorAll<HTMLAnchorElement>("[data-go]").forEach((a) => a.addEventListener("click", (e) => {
     if (a.dataset.tab) document.dispatchEvent(new CustomEvent("menu:show", { detail: a.dataset.tab }));
-    if (!a.target) viewer.close();
+    if (a.target) return;
+    e.preventDefault();
+    history.replaceState(null, "", a.hash); // the story's step becomes the place it leads to
+    viewer.close();
+    requestAnimationFrame(() => document.querySelector(a.hash)!.scrollIntoView());
   }));
 </script>

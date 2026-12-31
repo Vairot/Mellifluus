@@ -21,6 +21,14 @@ const to = (hash: string) => (home ? hash : `/${hash}`);
       <a class="btn" href={to("#reservieren")}>Tisch reservieren</a>
     </nav>
   </header>
+  {home && (
+    <nav class="follow" data-follow aria-label="Seite (bleibt oben)">
+      <div>
+        <a class="brand" href="#start"><img src="/img/logo.webp" alt="" width="320" height="320" /><span class="brand-name">Mellifluus</span></a>
+        <p class="follow-links"><a href="#karte">Karte</a><a href="#special">Specials</a><a href="#raum">Raum</a><a href="#zeiten">Öffnungszeiten</a><a class="btn" href="#reservieren">Tisch reservieren</a></p>
+      </div>
+    </nav>
+  )}
   <slot />
   <Fragment slot="footer">
     <footer class="foot">

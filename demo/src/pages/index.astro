@@ -4,6 +4,8 @@ import Stories from "../components/Stories.astro";
 import Menu from "../components/Menu.astro";
 import Hours from "../components/Hours.astro";
 import Form from "../components/Form.astro";
+import Slot from "../components/Slot.astro";
+import { photos } from "../data/photos.ts";
 import { business as b } from "../data/business.ts";
 
 const drinks = [
@@ -30,7 +32,7 @@ const rooms = [
   <div class="drip" aria-hidden="true"></div>
 
   <section class="hero" id="start">
-    <h1>Matcha, <span>zwölf Mal</span> auf&nbsp;Eis.</h1>
+    <h1>Matcha,<br /> <span>zwölf Mal</span> auf&nbsp;Eis.</h1>
     <p class="sub">Specialty Coffee, Frühstück und Waffeln in der Mindener Altstadt.</p>
     <div class="stage" data-stage>
       <svg class="comb" viewBox="-30 -30 300 200" aria-hidden="true"><path fill="#fdf3d6" fill-opacity=".55" d="M117 0L104 23L76 23L63 0L76 -23L104 -23ZM162 78L148 101L122 101L108 78L121 55L148 55ZM207 52L194 75L166 75L153 52L166 29L194 29Z"/><path fill="none" stroke="#fdf3d6" stroke-width="3" d="M72 78L58 101L32 101L18 78L31 55L58 55ZM117 52L104 75L76 75L63 52L76 29L104 29ZM162 26L148 49L122 49L108 26L121 3L148 3ZM207 0L194 23L166 23L153 0L166 -23L194 -23ZM252 26L238 49L212 49L198 26L212 3L238 3ZM252 78L238 101L212 101L198 78L212 55L238 55ZM207 104L194 127L166 127L153 104L166 81L194 81Z"/></svg>
@@ -60,21 +62,35 @@ const rooms = [
   <section class="block" id="special">
     <h2>Die letzten Monatsspecials</h2>
     <p class="lede">Jeden Monat eine neue Kreation – nur für kurze Zeit bei uns.</p>
-    <ul class="specials">
-      {specials.map((s) => (
-        <li>
-          <img src={s.img} alt={s.alt} width={s.w} height={s.h} loading="lazy" />
-          <p class="month">{s.month}</p>
-          <h3>{s.name}</h3>
-          {s.with && <p class="with">{s.with}</p>}
-          <p class="price">{s.price}</p>
-        </li>
-      ))}
-    </ul>
+    <div class="showcase" data-specials>
+      <ul class="specials" tabindex="0" aria-label="Monatsspecials">
+        {[specials[1], specials[2], specials[0]].map((s) => (
+          <li data-name={s.name} data-tag={s.month}>
+            <img src={s.img} alt={s.alt} width={s.w} height={s.h} loading="lazy" />
+            <p class="month">{s.month}</p>
+            <h3>{s.name}</h3>
+            {s.with && <p class="with">{s.with}</p>}
+            <p class="price">{s.price}</p>
+          </li>
+        ))}
+        {!b.live && !photos.special.src && (
+          <li class="waiting" data-name="Nächstes Special" data-tag="Bald">
+            <Slot what={photos.special.what} />
+          </li>
+        )}
+      </ul>
+      <div class="picker" data-picker hidden></div>
+    </div>
   </section>
 
   <section class="block" id="raum">
-    <h2>Bei uns in der Altstadt</h2>
+    <div class="title-row">
+      <h2>Bei uns in der Altstadt</h2>
+      <p class="turn rail-turn" data-rail hidden>
+        <button type="button" data-slide="-1" aria-label="Fotos zurück">‹</button>
+        <button type="button" data-slide="1" aria-label="Fotos weiter">›</button>
+      </p>
+    </div>
     <ul class="rooms" tabindex="0" aria-label="Fotos aus dem Café">
       {rooms.map((r) => <li><img src={`/img/${r.img}.webp`} alt={r.alt} width="864" height="1080" loading="lazy" /></li>)}
     </ul>
@@ -98,8 +114,8 @@ const rooms = [
   <section class="block" id="reservieren">
     <div class="book-head">
       <h2>Tisch reservieren</h2>
+      <p class="demo">Demo: Hier wird noch nichts gesendet und kein Tisch reserviert.</p>
       <p class="lead">Füllen Sie einfach das Formular aus – mit dem Absenden ist Ihr Tisch direkt reserviert. Nur falls wir Rückfragen haben, melden wir uns noch bei Ihnen. Wir freuen uns auf Ihren Besuch!</p>
-      <p class="demo">Demo: Dieses Formular sendet noch nichts.</p>
     </div>
     <div class="book"><Form /></div>
   </section>
@@ -172,6 +188,39 @@ const rooms = [
   box.addEventListener("pointercancel", drop);
   // The window light wanders while the page is scrolled, like the sun over the day.
   if (!still) addEventListener("scroll", () => { if (scrollY < innerHeight * 1.5) stage.style.setProperty("--sun", `${Math.min(200, scrollY * 0.55)}px`); }, { passive: true });
+
+  // ---------- specials: a rail to swipe on a phone, one large stage to switch on a wide screen ----------
+  const showcase = document.querySelector<HTMLElement>("[data-specials]")!;
+  const shown = [...showcase.querySelectorAll<HTMLElement>(".specials > li")];
+  const picker = showcase.querySelector<HTMLElement>("[data-picker]")!;
+  const picks = shown.map((li, i) => {
+    const pick = document.createElement("button");
+    pick.type = "button";
+    pick.append(Object.assign(document.createElement("small"), { textContent: li.dataset.tag! }), li.dataset.name!);
+    pick.addEventListener("click", () => stageOn(i));
+    return pick;
+  });
+  function stageOn(n: number) {
+    shown.forEach((li, i) => li.classList.toggle("on", i === n));
+    picks.forEach((p, i) => p.setAttribute("aria-pressed", String(i === n)));
+  }
+  picker.append(...picks);
+  stageOn(0);
+  const wide = matchMedia("(min-width: 900px)");
+  const arrange = () => { showcase.classList.toggle("staged", wide.matches); picker.hidden = !wide.matches; };
+  wide.addEventListener("change", arrange);
+  arrange();
+
+  // ---------- room photos: arrows for a mouse ----------
+  const rail = document.querySelector<HTMLElement>(".rooms")!;
+  document.querySelector<HTMLElement>("[data-rail]")!.hidden = false;
+  document.querySelectorAll<HTMLButtonElement>("[data-slide]").forEach((b) => b.addEventListener("click", () =>
+    rail.scrollBy({ left: Number(b.dataset.slide) * rail.clientWidth * 0.7, behavior: still ? "auto" : "smooth" })));
+
+  // ---------- wide screens: the way to the menu and the reservation stays at hand ----------
+  const header = document.querySelector<HTMLElement>("[data-follow]");
+  const stories = document.querySelector<HTMLElement>(".stories");
+  if (header && stories) new IntersectionObserver(([s]) => header.classList.toggle("shown", !s.isIntersecting && s.boundingClientRect.top < 0)).observe(stories);
 
   // ---------- bottom bar: show where you are ----------
   const links = [...document.querySelectorAll<HTMLAnchorElement>(".bar a")];

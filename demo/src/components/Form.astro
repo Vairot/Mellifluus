@@ -28,7 +28,10 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
     </fieldset>
     <p class="wide note" data-rules>{/* an open question is not printed on the page the client sees */}{ruleText({ ...f, maxDaysAhead: typeof f.maxDaysAhead === "string" ? ("" as Todo) : f.maxDaysAhead })}</p>
     {f.people && <>
-      <p class="field"><label for="f-people">Personen</label><select id="f-people" name="people">{Array.from({ length: f.people.max }, (_, i) => <option value={i + 1}>{i + 1}</option>)}</select></p>
+      <fieldset class="wide">
+        <legend>Personen</legend>
+        <div class="times">{Array.from({ length: f.people.max }, (_, i) => <label><input type="radio" name="people" value={i + 1} checked={i === 0} />{i + 1}</label>)}</div>
+      </fieldset>
       {f.people.more && <p class="wide note">{f.people.more}</p>}
     </>}
   </>}
@@ -190,7 +193,8 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
     const [wrong] = review();
     if (wrong) return (wrong.tagName !== "FIELDSET" ? wrong : wrong.querySelector<HTMLElement>("input, [data-day]:enabled") ?? get("[data-day]:enabled, [data-turn]:enabled")).focus();
     if ((form.elements.namedItem("website") as HTMLInputElement).value) return;
-    const values = { ...(booking && { date, time }), ...Object.fromEntries(fields.map((f) => [f.name, f.value.trim()])) } as Record<string, string>;
+    const who = form.elements.namedItem("people") as RadioNodeList | null;
+    const values = { ...(booking && { date, time }), ...(who && { people: who.value }), ...Object.fromEntries(fields.map((f) => [f.name, f.value.trim()])) } as Record<string, string>;
     button.disabled = true;
     try {
       if (b.form.endpoint) {

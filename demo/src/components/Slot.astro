@@ -1,0 +1,5 @@
+---
+// An empty comb cell that waits for one of the café's photos (src/data/photos.ts). Only in the demo.
+const { what } = Astro.props;
+---
+<p class="slot"><span class="cell" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></span><strong>Platz für Ihr Foto</strong><span>{what}</span></p>

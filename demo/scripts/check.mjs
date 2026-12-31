@@ -93,7 +93,7 @@ async function checkTimes(page, where) {
 }
 /** Nothing may be chosen that the visitor did not choose. Only a number of people may start with 1. */
 const preselected = (page) => page.evaluate(() => [
-  ...[...document.querySelectorAll("form :is([type=radio], [type=checkbox])")].filter((e) => e.checked),
+  ...[...document.querySelectorAll("form :is([type=radio], [type=checkbox])")].filter((e) => e.checked && !(e.name === "people" && e.value === "1")),
   ...[...document.querySelectorAll("form select")].filter((e) => e.value && !(e.name === "people" && e.value === "1")),
   ...[...document.querySelectorAll("form :is([type=date], [type=time])")].filter((e) => e.value),
   ...document.querySelectorAll("form [aria-pressed=true]"),
