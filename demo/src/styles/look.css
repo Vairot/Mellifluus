@@ -128,6 +128,11 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .slide-cut > img { position: absolute; left: 7%; top: 12%; width: 86%; height: 52%; object-fit: contain; filter: drop-shadow(14px 22px 18px rgb(10 25 10 / .45)); animation: land .6s var(--ease); }
 @keyframes land { from { transform: translateY(-30px) rotate(-6deg); opacity: 0; } }
 .slide-words { position: absolute; z-index: 3; left: 20px; right: 20px; bottom: calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 8px; justify-items: start; }
+/* phone turned sideways: the drink beside the words, not behind them */
+@media (max-height: 500px) {
+  .slide-cut > img { z-index: 1; left: auto; right: 3%; width: 44%; height: 66%; top: 18%; }
+  .slide-cut .slide-words { right: 50%; }
+}
 .slide-title { font: 600 clamp(1.9rem, 10vw, 2.9rem)/1.08 var(--heading); }
 .now-title { font-size: clamp(1.5rem, 7.5vw, 2.2rem); }
 .slide-words .btn { margin-top: 8px; }
@@ -365,7 +370,7 @@ main > p { margin-top: 8px; }
   .cell { width: 150px; height: 130px; }
   .panel > :not(.panel-head) { grid-column: 2; }
   .chips { top: 68px; }
-  .panel { scroll-margin-top: 134px; }
+  .panel { scroll-margin-top: 64px; }
   .group { padding: 22px 28px 10px; }
     /* the room: a long strip in two heights, moved with the arrows or sideways */
   .rail-turn { display: flex; }
@@ -403,7 +408,7 @@ main > p { margin-top: 8px; }
   .follow-links { display: flex; align-items: center; gap: 4px; }
   .follow-links a:not(.btn) { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 99px; font-weight: 600; text-decoration: none; }
   .follow-links a:not(.btn):hover { background: var(--green); }
-  .block { scroll-margin-top: 68px; }
+  html { scroll-padding-top: 76px; } /* room for the bar that stays */
   .visit { display: grid; grid-template-columns: 1.1fr 1fr; }
   .visit > img { height: 100%; aspect-ratio: auto; }
   .visit-body { padding: 40px 36px; }

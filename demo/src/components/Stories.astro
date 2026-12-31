@@ -83,7 +83,7 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
   openers.forEach((o, i) => o.addEventListener("click", (e) => {
     if (!viewer.showModal) return; // very old browser: the link jumps to the section
     e.preventDefault(); story = i; page = 0; draw(); viewer.showModal(); document.documentElement.classList.add("locked");
-    history.pushState({ story: true }, ""); // so that the phone's Back button closes the story and does not leave the page
+    if (!history.state?.story) history.pushState({ story: true }, ""); // so that the phone's Back button closes the story and does not leave the page
   }));
   addEventListener("popstate", () => { if (viewer.open) viewer.close(); });
   viewer.addEventListener("click", (e) => { if (e.target === viewer) viewer.close(); }); // beside the story
