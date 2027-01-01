@@ -561,6 +561,10 @@ input, textarea { caret-color: var(--green); }
 .menu-panel.active { display: block; }
 
 .menu-card { padding: 56px clamp(24px, 5vw, 64px) 48px; }
+/* Phones: the corner wave sits a little higher, clear of the first heading */
+@media (max-width: 639px) {
+  .menu-card.paper-card::before { top: -30px; }
+}
 
 .menu-columns {
   display: grid;
