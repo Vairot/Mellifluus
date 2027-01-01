@@ -5,17 +5,16 @@
 // For a real photo: put the file into public/img/, write its path here and set sample to false.
 type Place = { src: string | null; sample: boolean; alt: string; what: string };
 
-export const photos: Record<"fruehstueck" | "toasts" | "suess" | "special" | "film", Place> = {
+export const photos: Record<"fruehstueck" | "toasts" | "suess" | "film", Place> = {
   fruehstueck: { src: "/img/eggs.webp", sample: false, alt: "Turkish Eggs auf Joghurt mit Feta, Dill und geröstetem Brot", what: "Ein Frühstücksteller, von schräg oben" },
   toasts: { src: "/img/toast.webp", sample: false, alt: "Toasts mit Avocado, Ei und Sprossen auf zwei Tellern", what: "Ein Toast, ganz nah" },
   suess: { src: "/img/waffel.webp", sample: false, alt: "Waffel mit Sahne, frischen Erdbeeren und Erdbeersauce", what: "Eine Waffel mit Ihrem Lieblingsbelag" },
-  special: { src: "/img/special.webp", sample: true, alt: "Iced Latte im Glas auf einem Holzbrett", what: "Das Getränk dieses Monats, vor ruhigem Hintergrund" },
   // A film instead of a picture: the mocktail of December 2026 being made. Its still is POSTER.
   film: { src: "/video/mocktail.mp4", sample: true, alt: "Ein Winter-Mocktail entsteht: Eis und Kirschen fallen ins Glas, Saft und Tonic fließen, Zuckerstange und Minze kommen dazu", what: "Ein kurzer Film, wie das Special entsteht (hochkant)" },
 };
 
 export const POSTER = "/img/s-mocktail.webp";
-export const SAMPLE_FILM = "Beispielvideo (KI)";
+export const SAMPLE_FILM = "KI-Video, nicht das Original";
 
 export const SAMPLE = "Beispielbild (KI)";
 

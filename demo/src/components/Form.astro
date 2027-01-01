@@ -30,7 +30,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
     {f.people && <>
       <fieldset class="wide">
         <legend>Personen</legend>
-        <div class="times">{Array.from({ length: f.people.max }, (_, i) => <label><input type="radio" name="people" value={i + 1} checked={i === 0} />{i + 1}</label>)}</div>
+        <div class="times">{Array.from({ length: f.people.max }, (_, i) => <label><input type="radio" name="people" value={f.people!.more && i + 1 === f.people!.max ? `${i + 1}+` : i + 1} checked={i === 0} />{f.people!.more && i + 1 === f.people!.max ? `${i + 1}+` : i + 1}</label>)}</div>
       </fieldset>
       {f.people.more && <p class="wide note">{f.people.more}</p>}
     </>}
@@ -207,7 +207,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
         if (!response.ok) throw new Error(String(response.status));
       }
       const day = values.date && new Date(`${values.date}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-      const people = values.people && `, ${values.people} ${values.people === "1" ? "Person" : "Personen"}`;
+      const people = values.people && `, ${values.people.replace("+", " oder mehr")} ${values.people === "1" ? "Person" : "Personen"}`;
       const answer = b.form.answerBy === "phone" ? `Rückruf unter ${values.phone}.` : `Antwort an ${values.email}.`;
       const chosen = day ? `${day}, ${values.time} Uhr${people ?? ""}, auf den Namen ${values.name}. ` : "";
       // The demo shows what was chosen, and never says that it arrived.

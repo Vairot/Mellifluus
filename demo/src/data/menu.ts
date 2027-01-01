@@ -1,4 +1,5 @@
-// Taken word for word from the live page's Speisekarte (index.html of the café site).
+// Taken from the live page's Speisekarte (index.html of the café site). Only spelling differs: Grieß, 100 %, Chia Pudding,
+// "frische Tomaten", "Auf Wunsch".
 export const menu = [
  {
   "id": "heisse",
@@ -317,7 +318,7 @@ export const menu = [
       "name": "Lachs-Avocado",
       "price": "11,50",
       "desc": "Dattel-Curry Creme, Räucherlachs, Avocado, Dill, Sprossen, Lauch",
-      "extra": "* Nach Wunsch mit cremigem Ei +1,50"
+      "extra": "* Auf Wunsch mit cremigem Ei +1,50"
      },
      {
       "name": "Vegan Garden",
@@ -345,7 +346,7 @@ export const menu = [
      {
       "name": "Istanbul Toast",
       "price": "8,90",
-      "desc": "Tomaten-Paprikacreme, Sucuk/Pastırma, Käse, Frische Tomaten"
+      "desc": "Tomaten-Paprikacreme, Sucuk/Pastırma, Käse, frische Tomaten"
      }
     ],
     "notes": []
@@ -402,7 +403,7 @@ export const menu = [
      {
       "name": "Glow UP",
       "price": "12,50",
-      "desc": "Rührei, Sauerteigbrot, Avocado, Butter, Chiapudding, Obst"
+      "desc": "Rührei, Sauerteigbrot, Avocado, Butter, Chia Pudding, Obst"
      },
      {
       "name": "Türkisches Frühstück",
@@ -455,7 +456,7 @@ export const menu = [
     "notes": []
    },
    {
-    "title": "Griess-Helva",
+    "title": "Grieß-Helva",
     "items": [
      {
       "name": "Tahin-Helva",
@@ -501,7 +502,7 @@ export const menu = [
       "price": "13,50",
       "vegan": true,
       "desc": "Açaí-Püree mit Beeren & Banane, Erdnussmus, Hanfsamen, Granola",
-      "extra": "100% natürliches Pflanzeneiweiß"
+      "extra": "100 % natürliches Pflanzeneiweiß"
      }
     ],
     "notes": []

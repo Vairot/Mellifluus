@@ -16,7 +16,7 @@ const pick = (panel: (typeof menu)[number], title: string, as?: string): Group =
 const calm = (note: string) => note.replace("ohne Aufpreis mit Haferdrink", "mit Haferdrink");
 const coffeeNotes = pick(hot, "Specialty Coffee").notes;
 const tabs: { id: string; label: string; groups: Group[]; art?: { src: string }; slot?: keyof typeof photos; line: string; milk?: boolean; foot?: boolean }[] = [
-  { id: "matcha", label: "Matcha", line: "Heiß oder auf Eis.", milk: true, art: { src: "/img/orange.webp" },
+  { id: "matcha", label: "Matcha", line: "Heiß oder auf Eis.", art: { src: "/img/orange.webp" },
     groups: [pick(cold, "Iced Matcha"), pick(hot, "Matcha", "Matcha heiß")] },
   { id: "kaffee", label: "Kaffee", line: "Specialty Coffee.", milk: true, art: { src: "/img/espresso.webp" },
     groups: [{ ...pick(hot, "Specialty Coffee", "Heiß"), notes: [] }, { ...pick(cold, "Iced Coffee", "Auf Eis"), notes: coffeeNotes }] },
@@ -27,7 +27,7 @@ const tabs: { id: string; label: string; groups: Group[]; art?: { src: string };
   { id: "toasts", label: "Toasts", line: "Sauerteigbrot, Fladenbrot, Brioche.", foot: true, slot: "toasts",
     groups: [pick(food, "Open Toast"), pick(food, "Warme Toasts"), pick(food, "Brioche"), pick(food, "Suppe")] },
   { id: "suess", label: "Süßes", line: "Waffeln, Helva und Eis.", foot: true, slot: "suess",
-    groups: [pick(food, "Frische Waffeln"), pick(food, "Griess-Helva"), pick(food, "Eis")] },
+    groups: [pick(food, "Frische Waffeln"), pick(food, "Grieß-Helva"), pick(food, "Eis")] },
 ];
 const used = tabs.flatMap((t) => t.groups).reduce((n, g) => n + g.items.length, 0);
 const all = menu.flatMap((p) => p.groups as readonly Group[]).reduce((n, g) => n + g.items.length, 0);

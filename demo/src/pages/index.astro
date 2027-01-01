@@ -4,31 +4,33 @@ import Stories from "../components/Stories.astro";
 import Menu from "../components/Menu.astro";
 import Hours from "../components/Hours.astro";
 import Form from "../components/Form.astro";
-import Slot from "../components/Slot.astro";
-import { photos, shown, SAMPLE, SAMPLE_FILM, POSTER } from "../data/photos.ts";
+import { photos, shown, SAMPLE_FILM, POSTER } from "../data/photos.ts";
 import { business as b } from "../data/business.ts";
 
 // Names and pictures of the December specials come from the café's own Instagram poster (29.11.2026).
 // It gives no prices; the mocktail's caption says rosemary where the picture shows mint, so no ingredient list.
 const DEC = "War unser Special im Dezember";
 const drinks = [
+  { img: "/img/orange-cut.webp", w: 540, h: 700, name: "Orange Matcha", when: "Auf der Karte · 6,50", alt: "Iced Orange Matcha im Glas: Orangensaft, Matcha, Milchschaum und eine Orangenscheibe" },
+  { img: "/img/berry.webp", w: 760, h: 776, name: "Blackberry Matcha Tonic", when: "War unser Special im September", alt: "Iced Blackberry Matcha Tonic mit Minze und Limette" },
   { img: "/img/spekulatius.webp", w: 796, h: 737, name: "Spekulatius Matcha", when: DEC, alt: "Matcha in der Tasse mit Spekulatiusstreuseln" },
   { img: "/img/kirsch.webp", w: 714, h: 818, name: "Granatapfel-Kirsch Mocktail", when: DEC, alt: "Granatapfel-Kirsch Mocktail mit Kokosrand, Zimt und Zuckerstange" },
   { img: "/img/nutella.webp", w: 760, h: 734, name: "Nutella Latte", when: DEC, alt: "Nutella Latte in der Tasse mit Herz im Milchschaum" },
-  { img: "/img/berry.webp", w: 760, h: 776, name: "Blackberry Matcha Tonic", when: "War unser Special im September", alt: "Iced Blackberry Matcha Tonic mit Minze und Limette" },
+];
+// Past specials that are only shown with the other specials.
+const older = [
   { img: "/img/pumpkin.webp", w: 600, h: 752, name: "Iced Pumpkin Spice Latte", when: "War unser Special im Oktober", alt: "Iced Pumpkin Spice Latte mit Zimt" },
   { img: "/img/crumble.webp", w: 600, h: 848, name: "Apple Crumble Matcha Cloud", when: "War unser Special im Oktober", alt: "Apple Crumble Matcha Vanilla Cloud mit Streuseln" },
 ];
 // Newest first. No price and no text where the café did not give one.
 const specials = [
-  { ...drinks[1], month: "Dezember", price: "", with: "" },
-  { ...drinks[0], month: "Dezember", price: "", with: "" },
+  { ...drinks[3], month: "Dezember", price: "", with: "" },
   { ...drinks[2], month: "Dezember", price: "", with: "" },
-  { ...drinks[4], month: "Oktober", price: "7,50", with: "" },
-  { ...drinks[5], month: "Oktober", price: "8,00", with: "" },
-  { ...drinks[3], month: "September", price: "7,90", with: "Brombeerpüree, Tonic Water Berry, hausgemachte Limonade, Matcha, Minze und Limette." },
+  { ...drinks[4], month: "Dezember", price: "", with: "" },
+  { ...older[0], month: "Oktober", price: "7,50", with: "" },
+  { ...older[1], month: "Oktober", price: "8,00", with: "" },
+  { ...drinks[1], month: "September", price: "7,90", with: "Brombeerpüree, Tonic Water Berry, hausgemachte Limonade, Matcha, Minze und Limette." },
 ];
-const next = shown(photos.special, b.live);
 const film = shown(photos.film, b.live);
 const rooms = [
   { img: "olive", alt: "Gastraum mit großem Olivenbaum, runden Kugelsesseln und Holztischen" },
@@ -93,19 +95,6 @@ const rooms = [
             {s.price && <p class="price">{s.price}</p>}
           </li>
         ))}
-        {next ? (
-          <li class="next" data-name="Nächstes Special" data-tag="Bald">
-            <img src={next} alt={photos.special.alt} width="907" height="907" loading="lazy" />
-            {photos.special.sample && <p class="sample">{SAMPLE}</p>}
-            <p class="month">Bald</p>
-            <h3>Nächstes Special</h3>
-            <p class="with">Hier steht das Getränk des nächsten Monats.</p>
-          </li>
-        ) : !b.live && (
-          <li class="waiting" data-name="Nächstes Special" data-tag="Bald">
-            <Slot what={photos.special.what} />
-          </li>
-        )}
       </ul>
       <div class="picker" data-picker hidden></div>
     </div>
@@ -142,7 +131,7 @@ const rooms = [
   <section class="block" id="reservieren">
     <div class="book-head">
       <h2>Tisch reservieren</h2>
-      <p class="demo">Demo: Hier wird noch nichts gesendet und kein Tisch reserviert.</p>
+      <p class="demo">Demo: Noch wird nichts gesendet und kein Tisch reserviert. So steht es später auf der fertigen Seite:</p>
       <p class="lead">Füllen Sie einfach das Formular aus – mit dem Absenden ist Ihr Tisch direkt reserviert. Nur falls wir Rückfragen haben, melden wir uns noch bei Ihnen. Wir freuen uns auf Ihren Besuch!</p>
     </div>
     <div class="book"><Form /></div>
@@ -152,6 +141,7 @@ const rooms = [
 <script>
   import { business } from "../data/business.ts";
   import { addDays, berlin, longDate, spansOn } from "../lib/hours.ts";
+  import { holidays } from "../lib/holidays.ts";
 
   // ---------- open or closed, short: the full sentence stands with the opening hours ----------
   function openNow(now: Date): string {
@@ -274,8 +264,14 @@ const rooms = [
 
   // ---------- today's row in the opening hours ----------
   const today = new Intl.DateTimeFormat("de-DE", { weekday: "long", timeZone: "Europe/Berlin" }).format(new Date());
+  const date = berlin(new Date()).date;
+  const holiday = !!business.holidays && holidays(Number(date.slice(0, 4)), business.holidays.state).includes(date) && spansOn(business, date).length > 0;
+  const own = [...document.querySelectorAll<HTMLElement>("#zeiten .closure")].filter((p) => date >= p.dataset.from! && date <= p.dataset.until!);
+  own.forEach((p) => p.setAttribute("aria-current", "date"));
   const days = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
   document.querySelectorAll<HTMLElement>("#zeiten .hours > div").forEach((row) => {
+    if (own.length) return; // today has its own line below
+    if (holiday) { if (row.querySelector("dt")!.textContent!.startsWith("Feiertage")) row.setAttribute("aria-current", "date"); return; }
     const named = days.filter((d) => row.querySelector("dt")!.textContent!.startsWith(d) || row.querySelector("dt")!.textContent!.endsWith(d));
     const [a, z] = [days.indexOf(named[0]), days.indexOf(named.at(-1)!)];
     const word = row.querySelector("dt")!.textContent!;
