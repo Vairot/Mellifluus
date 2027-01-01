@@ -24,16 +24,18 @@ export async function GET(request) {
     const refunds = [];
     for (const id of ids) {
       let order = await getOrder(id);
-      let refunded = (await dayRefunds(id.slice(0, 10))).filter((r) => r.id === id);
-      if (!order && !refunded.some((r) => r.done)) {
+      if (order) { orders.push(order); continue; }
+      const refundOf = async () => (await dayRefunds(id.slice(0, 10))).find((r) => r.id === id);
+      let refunded = await refundOf();
+      if (!refunded?.done) {
         // Stripe gerade nicht erreichbar: die übrigen Bestellungen trotzdem zeigen.
         try {
           if (await confirmPaid(id)) order = await getOrder(id);
         } catch (err) { console.error(err); }
-        refunded = (await dayRefunds(id.slice(0, 10))).filter((r) => r.id === id);
+        refunded = await refundOf();
       }
       if (order) orders.push(order);
-      else if (refunded.length) refunds.push({id, amount: refunded[0].amount, reason: refunded[0].reason, done: refunded[0].done});
+      else if (refunded) refunds.push({id, amount: refunded.amount, reason: refunded.reason, done: refunded.done});
     }
     const called = isTable(table) && (await openCalls()).some((c) => c.table === table) ? table : null;
     const visit = isTable(table) ? {table, id: await visitOf(table)} : null;

@@ -90,7 +90,7 @@ function ticket(o, done) {
 }
 
 function renderStation() {
-  const mine = state.orders.filter((o) => station in o.stations);
+  const mine = state.orders.filter((o) => station in o.stations && !o.held); // held: erst nach dem Kassieren
   const open = mine.filter((o) => o.stations[station] !== 'fertig').sort((a, b) => a.paidAt - b.paidAt);
   // Fertig, aber vom Service noch nicht mitgenommen.
   const done = mine.filter((o) => o.stations[station] === 'fertig' && !o.stationServed[station])
@@ -211,8 +211,20 @@ function confirmFree(table) {
   return !open.length || confirm(`Tisch ${table}: ${open.join(', ')}.\nTrotzdem freigeben? Offenes bleibt als „vorherige Gäste“ in der Liste.`);
 }
 
+// Bezahlt, aber nicht gemacht (ausverkauft, geschlossen, doppelt): der Service sagt dem Gast Bescheid.
+const refundTicket = (r) => `
+    <article class="s-ticket${r.done ? '' : ' s-late'}">
+      <header>
+        <span class="s-table">Tisch ${esc(r.table)}</span>
+        <span class="s-meta">${euro(r.amount)}</span>
+        <span class="s-guest">${esc(r.name)}</span>
+      </header>
+      <p class="s-note">${esc(r.reason)} ${r.done ? 'Geld wird erstattet.' : 'ERSTATTUNG OFFEN: bitte in Stripe prüfen.'}</p>
+      <button type="button" class="s-btn" data-refund="${esc(r.key)}">Erledigt</button>
+    </article>`;
+
 function renderService() {
-  const open = state.orders.filter((o) => !o.served);
+  const open = state.orders.filter((o) => !o.served && !o.held);
   const ready = open.filter((o) => readyParts(o).length).sort((a, b) => readySince(a) - readySince(b));
   const cooking = open.filter((o) => !readyParts(o).length).sort((a, b) => a.paidAt - b.paidAt);
   const servedAt = (o) => Math.max(...Object.keys(o.stationServed).map((s) => o.times[`${s}-served`]));
@@ -228,6 +240,7 @@ function renderService() {
       ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
     </section>
     ${tables.length ? `<h2 class="s-done-title">Tische · ${free} von ${tables.length} frei</h2><ul class="s-tables">${tables.map(tableTile).join('')}</ul>` : ''}
+    ${state.refunds?.length ? `<h2 class="s-done-title s-call-title">Nicht gemacht, Geld zurück</h2><section class="s-open">${state.refunds.map(refundTicket).join('')}</section>` : ''}
     ${cashSection()}
     ${cooking.length ? `<h2 class="s-done-title">In Zubereitung</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
     ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)}${o.name ? ` · ${esc(o.name)}` : ''} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')} ${previous(o)}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}
@@ -242,12 +255,12 @@ function render() {
 }
 
 // Gepiept wird bei Neuem: Küche/Bar bei neuer Bestellung, Service wenn ein Teil fertig wird.
-const beepKeys = ({orders, calls}) => (isService
-  ? [...calls.map((c) => `ruf:${c.table}:${c.t}`), ...orders.flatMap((o) => readyParts(o).map((s) => `${o.id}:${s}`))]
-  : orders.filter((o) => station in o.stations).map((o) => o.id));
+const beepKeys = ({orders, calls, refunds = []}) => (isService
+  ? [...calls.map((c) => `ruf:${c.table}:${c.t}`), ...refunds.map((r) => `zurueck:${r.key}`), ...orders.filter((o) => o.held).map((o) => `kasse:${o.id}`), ...orders.flatMap((o) => readyParts(o).map((s) => `${o.id}:${s}`))]
+  : orders.filter((o) => station in o.stations && !o.held).map((o) => o.id));
 
 // Was noch niemand angefasst hat: Küche/Bar „neu“, Service „bereit“.
-const untouched = ({orders, calls}) => (isService && calls.length > 0) || orders.some((o) => (isService ? readyParts(o).length : o.stations[station] === 'neu'));
+const untouched = ({orders, calls}) => (isService && calls.length > 0) || orders.some((o) => (isService ? o.held || readyParts(o).length : !o.held && o.stations[station] === 'neu'));
 
 // Bildschirm soll nicht einschlafen (wo der Browser das kann).
 const stayAwake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); };
@@ -354,13 +367,15 @@ if (!station && !isService) {
   store.refresh();
 
   board.addEventListener('click', async (e) => {
-    const button = e.target.closest('button[data-set], button[data-served], button[data-unserve], button[data-call-done], button[data-pay], button[data-unpay], button[data-free], button[data-occupy], button[data-unfree]');
+    const button = e.target.closest('button[data-set], button[data-served], button[data-unserve], button[data-call-done], button[data-pay], button[data-unpay], button[data-free], button[data-occupy], button[data-unfree], button[data-refund]');
     if (!button || Date.now() < lockUntil) return;
     if (button.dataset.free && !confirmFree(button.dataset.free)) return;
     lockUntil = Date.now() + TAP_LOCK_MS;
     button.disabled = true;
-    const {set, id, served, unserve, parts, callDone, t, pay, unpay, free, occupy, unfree} = button.dataset;
-    await Promise.all(free || occupy || unfree
+    const {set, id, served, unserve, parts, callDone, t, pay, unpay, free, occupy, unfree, refund} = button.dataset;
+    await Promise.all(refund
+      ? [send({action: 'refund-seen', key: refund})]
+      : free || occupy || unfree
       ? [send({action: free ? 'free' : occupy ? 'occupy' : 'free-undo', table: free || occupy || unfree, t: Number(t)})]
       : callDone
       ? [send({action: 'call-done', table: callDone, t: Number(t)})]

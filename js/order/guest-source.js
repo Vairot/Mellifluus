@@ -5,7 +5,7 @@
 
 import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
-import {watchGuest, placeOrder, findOrder, callService, offlineBadge} from './store.js';
+import {watchGuest, placeOrder, findOrder, callService, cancelOrder, offlineBadge} from './store.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
 import {PAY_TEXT, NAME_MAX, NAME_ERROR, TIP_ERROR, cleanName, parseTip, toPay} from '../../lib/order/pay.js';
 import {receiptHtml, GUEST_STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay} from './shared.js';
@@ -28,6 +28,7 @@ const KEY_KEY = 'mellifluus-order-key';
 const TABLE_KEY = 'mellifluus-table';
 const VISITS_KEY = 'mellifluus-visits'; // je Tisch der zuletzt gesehene Besuch (ändert sich, wenn der Service ihn freigibt)
 const NAME_KEY = 'mellifluus-name'; // wer in diesem Tab gerade bestellt
+const NOTICE_KEY = 'mellifluus-notice'; // z. B. Erstattung: bleibt stehen, bis der Gast sie schließt
 const ORDER_ID = /^\d{4}-\d{2}-\d{2}_[a-z0-9]{16,32}$/; // wie ID_RE auf dem Server
 
 // Warenkörbe nur für diesen Tab; "meine Bestellungen" bleiben auch nach Neuladen/Schließen erhalten.
@@ -50,7 +51,8 @@ if (table) sessionStorage.setItem(TABLE_KEY, table);
 const badTable = params.has('t') && !isTable(params.get('t'));
 let tableClosed = false; // Hinweis auf dem Namens-Bildschirm
 let activeCat = CATEGORIES[0].id;
-let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen, name}
+let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen, name, table, visit, stripe, returned}
+let notice = sessionStorage.getItem(NOTICE_KEY) || '';
 // Der Schritt steckt im Verlauf: Zurück-Taste = ein Schritt zurück, Neuladen bleibt stehen.
 let step = history.state?.step || 'start';
 let depth = history.state?.depth || 0;
@@ -59,7 +61,7 @@ let stepAt = 0;
 const TAP_LOCK_MS = 700; // Doppeltipp auf „Weiter“ darf nicht gleich eine Zahlart treffen
 // Gemerkte Bestellungen früherer Tage nicht mehr abfragen.
 const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlinDay())), awaiting?.id].filter(Boolean))];
-const store = watchGuest(polledIds, () => table, onState);
+const store = watchGuest(polledIds, () => table, onState, () => awaiting?.returned);
 let state = store.get();
 const closed = () => state.closed || (state.loaded && (!state.payment || state.paused)
   ? 'Online-Bestellen ist gerade nicht möglich. Bitte bestellen Sie an der Theke.' : '');
@@ -112,7 +114,7 @@ function endVisit(id) {
   guest = '';
   sessionStorage.removeItem(NAME_KEY);
   sessionStorage.removeItem(KEY_KEY);
-  if (awaiting?.table === table && awaiting.visit !== id) setAwaiting(null);
+  if (awaiting?.table === table && awaiting.visit !== id && !awaiting.stripe) setAwaiting(null);
   tableClosed = true;
   closeSheet();
   toStart();
@@ -162,10 +164,18 @@ function enter(next) {
 const heading = (text) => `<h1 tabindex="-1">${text}</h1>`;
 const backHtml = () => (depth ? '<button type="button" class="o-link o-back" data-back>‹ Zurück</button>' : '');
 const closedHtml = () => (closed() ? `<p class="o-error">${closed()}</p>` : '');
+const noticeHtml = () => (notice
+  ? `<div class="o-error" role="alert">${esc(notice)} <button type="button" class="o-link" data-notice-ok>Verstanden</button></div>`
+  : awaiting?.returned ? '<p class="o-called" role="status">Zahlung wird bestätigt … Bitte einen Moment.</p>' : '');
+function setNotice(text) {
+  notice = text;
+  if (text) sessionStorage.setItem(NOTICE_KEY, text);
+  else sessionStorage.removeItem(NOTICE_KEY);
+}
 const tableClosedHtml = () => (tableClosed ? '<p class="o-called" role="status">Der Tisch wurde abgeschlossen.</p>' : '');
 
 function nameHtml() {
-  return `${backHtml()}${tableClosedHtml()}${closedHtml()}
+  return `${backHtml()}${noticeHtml()}${tableClosedHtml()}${closedHtml()}
     <form class="o-screen" data-form="name">
       <p class="o-claim">Specialty Coffee · 100% Halal</p>
       ${heading('Wie heißen Sie?')}
@@ -182,7 +192,7 @@ function startHtml() {
     const count = (carts[keyOf(n)]?.rows || []).reduce((s, r) => s + r.qty, 0);
     return `<button type="button" class="o-btn o-btn-block o-btn-big" data-name="${esc(n)}">${esc(n)}${count ? ` <small>· ${count} im Warenkorb</small>` : ''}</button>`;
   }).join('');
-  return `${tableClosedHtml()}${closedHtml()}
+  return `${noticeHtml()}${tableClosedHtml()}${closedHtml()}
     <div class="o-screen">
       ${heading('Wer bestellt?')}
       ${buttons}
@@ -282,6 +292,7 @@ function myOrdersHtml() {
 const payLine = (o) => `<span class="o-pay${o.payment.unpaid ? ' o-pay-due' : ''}">${esc(o.payment.unpaid ? PAY_TEXT.due : PAY_TEXT.paid)} · ${euro(toPay(o))}${o.tip ? ` (inkl. ${euro(o.tip)} ${PAY_TEXT.tip})` : ''}</span>`;
 
 function stationSummary(o) {
+  if (o.held) return '<span class="o-status">Wartet auf Zahlung</span>';
   return Object.entries(o.stations)
     .map(([st, s]) => `${GUEST_STATION_NAMES[st]}: <span class="o-status o-status-${s}">${STATUS_TEXT[s]}</span>`)
     .join(' · ');
@@ -430,7 +441,7 @@ function reviewHtml() {
         <button type="button" class="o-link o-remove" data-remove="${idx}" aria-label="${esc(name)} entfernen">Entfernen</button>
       </li>`;
   }).join('');
-  return `${backHtml()}
+  return `${backHtml()}${noticeHtml()}
     <form class="o-screen" data-form="review">
       ${heading(`${esc(guest)}, passt alles?`)}
       <ul class="o-cart">${rows}</ul>
@@ -542,7 +553,7 @@ function payHtml() {
       ${heading('Wie möchten Sie zahlen?')}
       <p class="o-total"><span>${esc(guest)}${table ? ` · Tisch ${esc(table)}` : ''}</span><strong>${euro(priced.total)}</strong></p>
       ${[
-    ['cash', PAY_TEXT.cashChoice, `Zahlungspflichtig bestellen · ${euro(priced.total)}`, PAY_TEXT.cashHint],
+    ['cash', PAY_TEXT.cashChoice, `Zahlungspflichtig bestellen · ${euro(priced.total)}`, state.cashFirst ? PAY_TEXT.cashFirstHint : PAY_TEXT.cashHint],
     ['digital', PAY_TEXT.digitalChoice, state.payment === 'test' ? 'Apple Pay, Google Pay, PayPal, Karte' : 'Karte und weitere Zahlarten', state.payment === 'test' ? PAY_TEXT.digitalTestHint : PAY_TEXT.digitalStripeHint],
   ].map(([value, label, line, hint]) => `
       <button type="button" class="o-paybtn" ${value === 'cash' ? 'data-pay="cash"' : 'data-tip'}>
@@ -598,6 +609,17 @@ async function pay(method, btn) {
         toast('Ihre frühere Bestellung ist angekommen. Bitte prüfen Sie den Warenkorb.');
         return;
       }
+      // Eine noch offene Bezahlseite schließen, sonst könnte später doppelt bezahlt werden.
+      if (awaiting.stripe) {
+        const closedPage = await cancelOrder(awaiting.id);
+        if (closedPage.order) {
+          paying = false;
+          finishOrder(closedPage.order);
+          toast('Ihre frühere Bestellung ist angekommen. Bitte prüfen Sie den Warenkorb.');
+          return;
+        }
+        sessionStorage.removeItem(KEY_KEY);
+      }
       setAwaiting(null);
     }
     const key = orderKey(rows, name, method, tip);
@@ -607,7 +629,7 @@ async function pay(method, btn) {
     sent = true;
     const result = await placeOrder({table: at, cart: rows, key, name, method, tip, visit});
     if (result.url) {
-      setAwaiting(result.id, rows, name, from);
+      setAwaiting(result.id, rows, name, {...from, stripe: true});
       location.href = result.url;
       return;
     }
@@ -615,6 +637,7 @@ async function pay(method, btn) {
     finishOrder(result.order, rows, name);
   } catch (err) {
     if (sent && (err.status < 500 || err.status === 503)) setAwaiting(null); // sicher abgelehnt
+    if (err.refunded) sessionStorage.removeItem(KEY_KEY); // diese Bestellung ist erledigt, neu beginnen
     toast(sent ? err.message : 'Keine Verbindung zum Server.');
     buttons.forEach((b) => { b.disabled = false; });
     btn.innerHTML = label;
@@ -645,6 +668,7 @@ function finishOrder(order, rows = awaiting?.id === order.id ? awaiting.rows : [
   saveCart();
   sessionStorage.removeItem(KEY_KEY);
   setAwaiting(null);
+  setNotice('');
   closeSheet();
   store.add(order);
   state = store.get();
@@ -654,7 +678,7 @@ function finishOrder(order, rows = awaiting?.id === order.id ? awaiting.rows : [
 // Rückkehr von Stripe: bestellen.html?t=7&order=… (oder &abgebrochen=1)
 function handleStripeReturn() {
   if (params.get('abgebrochen')) {
-    setAwaiting(null);
+    closeAwaiting();
     toast('Zahlung abgebrochen. Ihr Warenkorb ist noch da.');
     if (guest && carts[keyOf(guest)]?.rows.length) { // Verlauf nachbauen, damit Zurück Schritt für Schritt geht
       history.replaceState({step: 'start', depth: 0}, '');
@@ -665,9 +689,24 @@ function handleStripeReturn() {
   } else if (ORDER_ID.test(params.get('order'))) {
     // Anderer Tab/Browser: ohne gemerkte Positionen trotzdem abfragen, der Warenkorb bleibt unberührt.
     if (params.get('order') !== awaiting?.id) setAwaiting(params.get('order'));
-    toast('Zahlung wird bestätigt …');
+    awaiting.returned = true;
+    sessionStorage.setItem(AWAIT_KEY, JSON.stringify(awaiting));
   }
   if (params.has('order') || params.has('abgebrochen')) history.replaceState(history.state, '', `${location.pathname}${table ? `?t=${table}` : ''}`);
+}
+
+// Abgebrochen: die Bezahlseite schließen. Gelingt das nicht (offline), holt es der nächste Bezahlversuch nach.
+async function closeAwaiting() {
+  const was = awaiting;
+  if (!was) return;
+  try {
+    const result = await cancelOrder(was.id);
+    if (result.order) { finishOrder(result.order, was.rows, was.name); return; }
+    if (awaiting?.id === was.id) setAwaiting(null);
+    sessionStorage.removeItem(KEY_KEY);
+  } catch (err) {
+    console.error(err);
+  }
 }
 
 // ---------------------------------------------------------------- Status nach der Bestellung
@@ -693,11 +732,13 @@ function orderHtml(id) {
     <li class="o-step o-step-${s}">
       <span class="o-step-name">${GUEST_STATION_NAMES[st]}</span>
       <span class="o-step-items">${esc(o.lines.filter((l) => l.station === st).map((l) => `${l.qty}× ${l.name}`).join(', '))}</span>
-      <span class="o-status o-status-${s}">${o.stationServed?.[st] ? 'Serviert' : STATUS_TEXT[s]}</span>
+      <span class="o-status o-status-${s}">${o.stationServed?.[st] ? 'Serviert' : o.held ? 'Wartet auf Zahlung' : STATUS_TEXT[s]}</span>
     </li>`).join('');
   const lead = o.served
     ? 'Serviert. Guten Appetit!'
-    : ready
+    : o.held
+      ? `${PAY_TEXT.cashFirstHint} Wir bringen sie an Tisch ${esc(o.table)}.`
+      : ready
       ? `Alles ist fertig und kommt gleich an Tisch ${esc(o.table)}.`
       : `Wir bringen Ihre Bestellung an Tisch ${esc(o.table)}. Diese Seite aktualisiert sich von selbst.`;
   const kicker = ready ? 'Fertig · kommt gleich' : `${o.payment.unpaid ? 'Bestellt' : PAY_TEXT.paid} · Bestellung Nr. ${o.number}`;
@@ -838,6 +879,7 @@ app.addEventListener('click', (e) => {
   if (!t || paying) return;
   if (t.dataset.pay) { if (Date.now() - stepAt >= TAP_LOCK_MS) pay(t.dataset.pay, t); return; }
   if (t.hasAttribute('data-back')) back();
+  if (t.hasAttribute('data-notice-ok')) { setNotice(''); draw(true); }
   if (t.hasAttribute('data-tip') && Date.now() - stepAt >= TAP_LOCK_MS) go('tip');
   if (t.hasAttribute('data-more')) toStart();
   if (t.hasAttribute('data-new-name')) go('name');
@@ -935,6 +977,15 @@ function onState(s) {
   document.querySelector('.o-demo-bar').hidden = s.payment !== 'test';
   // Nur mit frischer Antwort für genau diesen Tisch; sonst wird nichts vergessen.
   if (s.online && s.visit?.table === table && !paying && followVisit(s.visit)) { endVisit(s.visit.id); return; }
+  const back = s.refunds?.find((r) => r.id === awaiting?.id);
+  if (back && !paying) {
+    setAwaiting(null);
+    sessionStorage.removeItem(KEY_KEY);
+    setNotice(`Ihre Zahlung von ${euro(back.amount)} wird erstattet, es wurde nichts bestellt. ${back.reason}${back.done ? '' : ' Bitte sprechen Sie uns an.'}`);
+    draw(true);
+    window.scrollTo(0, 0);
+    return;
+  }
   const paid = s.orders.find((o) => o.id === awaiting?.id);
   if (paid && !paying) { finishOrder(paid); return; } // während des Bezahlens übernimmt pay()
   // Kein Neuzeichnen, während der Gast im Dialog etwas auswählt oder die Zahlung läuft.

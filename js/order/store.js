@@ -40,16 +40,18 @@ async function request(url, options) {
   } catch {
     throw new Error('Keine Verbindung zum Server.'); // ohne status: Ausgang unbekannt
   }
-  if (!res.ok) throw Object.assign(new Error(data.error || 'Keine Verbindung zum Server.'), {status: res.status});
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Keine Verbindung zum Server.'), {status: res.status, refunded: data.refunded});
   return data;
 }
 const post = (url, body, headers) => request(url, {method: 'POST', headers: {'Content-Type': 'application/json', ...headers}, body: JSON.stringify(body)});
 
-export function watchGuest(ids, table, onState) {
+// waiting() = eine Zahlung wird gerade bestätigt: dann öfter nachfragen.
+export function watchGuest(ids, table, onState, waiting) {
   const open = (s) => s.called || s.orders.some((o) => !o.served);
-  return watch(() => request(`/api/order?ids=${ids().join(',')}&table=${encodeURIComponent(table() || '')}`), onState, (s) => (document.hidden ? 60000 : open(s) ? 5000 : 30000));
+  return watch(() => request(`/api/order?ids=${ids().join(',')}&table=${encodeURIComponent(table() || '')}`), onState, (s) => (document.hidden ? 60000 : waiting() ? 3000 : open(s) ? 5000 : 30000));
 }
 export const placeOrder = (body) => post('/api/order', body);
+export const cancelOrder = (id) => post('/api/order', {cancel: id});
 export const callService = (table, visit) => post('/api/order', {table, call: true, visit});
 export const findOrder = async (id) => (await request(`/api/order?ids=${id}`)).orders[0];
 

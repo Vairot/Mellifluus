@@ -256,7 +256,20 @@ delete process.env.VERCEL_ENV;
 const realFetch = globalThis.fetch;
 const sessions = new Map(); // Idempotency-Key -> Session
 let lastForm;
+const refunds = new Map(); // Idempotency-Key -> Zahlung
+let refundFails = 0;
 globalThis.fetch = async (url, opts) => {
+  if (url.endsWith('/expire')) {
+    const session = [...sessions.values()].find((x) => url.endsWith(`/${x.id}/expire`));
+    if (session.status !== 'open') return Response.json({error: {message: 'not open'}}, {status: 400});
+    session.status = 'expired';
+    return Response.json(session);
+  }
+  if (url.endsWith('/refunds')) {
+    if (refundFails) { refundFails--; return Response.json({error: {message: 'stripe down'}}, {status: 500}); }
+    refunds.set(opts.headers['Idempotency-Key'], opts.body.get('payment_intent'));
+    return Response.json({id: 're_1'});
+  }
   if (!opts.body) return Response.json([...sessions.values()].find((x) => url.endsWith(`/${x.id}`)));
   const form = String(opts.body);
   const key = opts.headers['Idempotency-Key'];
@@ -343,6 +356,159 @@ Date.now = () => edge;
 assert.ok((await buy('5555555555555555')).url);
 assert.ok(Number(lastForm.get('expires_at')) - edge / 1000 >= 31 * 60);
 Date.now = clock;
+
+// ---------------------------------------------------------------- Bezahlt, aber nicht mehr machbar
+const errors = console.error;
+console.error = () => {}; // erwartete Fehlermeldungen
+const other = ITEMS.filter((i) => i.station === 'bar')[1].id;
+const order = (key, extra) => buy(key, {table: '7', name: 'Ria', cart: [{id: other, qty: 1}], ...extra});
+const viewOf = (oid) => call(guest.GET, `/api/order?ids=${oid}`);
+const staffNow = () => call(staff.GET, '/api/staff', {key: 'geheim-geheim-geheim'});
+const soldOut = (on) => act({action: 'soldout', item: other, on});
+const pagesOf = (oid) => [...sessions.values()].filter((x) => x.metadata.order_id === oid);
+const hookAt = (session, oid) => {
+  const body = JSON.stringify({type: 'checkout.session.completed', livemode: false, data: {object: session}});
+  const at = Math.floor(Date.now() / 1000);
+  return webhook.POST(new Request('http://x/api/stripe-webhook', {method: 'POST', body,
+    headers: {'stripe-signature': `t=${at},v1=${createHmac('sha256', 'whsec_test').update(`${at}.${body}`).digest('hex')}`}}));
+};
+
+// Ausverkauft, solange noch nicht bezahlt: die Bezahlseite wird geschlossen, derselbe Warenkorb bekommt danach eine neue
+const r1 = await order('aa11aa11aa11aa11');
+await soldOut(true);
+assert.equal(sessionOf(r1.id).status, 'expired');
+await soldOut(false);
+const r1b = await order('aa11aa11aa11aa11');
+assert.notEqual(r1b.url, r1.url);
+assert.equal(pagesOf(r1.id).at(-1).status, 'open');
+
+// Bezahlt, dann erst ausverkauft: keine Bestellung, Geld zurück, genau einmal
+const r2 = await order('bb22bb22bb22bb22');
+pay(r2.id);
+await soldOut(true);
+const ordersBefore = await count();
+assert.equal((await hook(r2.id)).status, 200);
+assert.equal((await hook(r2.id)).status, 200);
+assert.equal(await count(), ordersBefore);
+assert.deepEqual([...refunds.values()], [`pi_${r2.id}`]);
+let got = await viewOf(r2.id);
+assert.deepEqual([got.orders.length, got.refunds[0].done, got.refunds[0].amount], [0, true, sessionOf(r2.id).amount_total]);
+assert.match(got.refunds[0].reason, /Ausverkauft/);
+const shown = (await staffNow()).refunds.filter((r) => r.id === r2.id);
+assert.equal(shown.length, 1);
+await act({action: 'refund-seen', key: shown[0].key});
+assert.equal((await staffNow()).refunds.filter((r) => r.id === r2.id).length, 0);
+await soldOut(false);
+assert.equal((await hook(r2.id)).status, 200);
+assert.equal(await count(), ordersBefore, 'wieder lieferbar ändert die Entscheidung nicht');
+const again = await order('bb22bb22bb22bb22');
+assert.deepEqual([again.status, again.refunded], [409, true]);
+
+// Ohne Webhook: die Nachfrage des Handys entscheidet genauso
+const r3 = await order('cc33cc33cc33cc33');
+pay(r3.id);
+await soldOut(true);
+got = await viewOf(r3.id);
+assert.deepEqual([got.orders.length, got.refunds.length, refunds.size], [0, 1, 2]);
+await soldOut(false);
+
+// Erstattung schlägt fehl: am Service als offen sichtbar, der nächste Versuch holt sie nach
+const r4 = await order('dd44dd44dd44dd44');
+pay(r4.id);
+await soldOut(true);
+refundFails = 1;
+assert.equal((await hook(r4.id)).status, 500, 'Stripe versucht es erneut');
+assert.equal((await staffNow()).refunds.find((r) => r.id === r4.id).done, false);
+assert.equal((await hook(r4.id)).status, 200);
+assert.equal((await staffNow()).refunds.find((r) => r.id === r4.id).done, true);
+assert.equal(refunds.size, 3);
+await soldOut(false);
+
+// Pause schließt offene Bezahlseiten; schon Bezahltes wird noch gemacht
+const p1 = await order('ee55ee55ee55ee55');
+const p2 = await order('ff66ff66ff66ff66');
+pay(p2.id);
+await act({action: 'pause', on: true});
+assert.deepEqual([sessionOf(p1.id).status, sessionOf(p2.id).status], ['expired', 'complete']);
+assert.equal((await hook(p2.id)).status, 200);
+assert.ok((await viewOf(p2.id)).orders.length, 'vor der Pause bezahlt');
+await act({action: 'pause', on: false});
+
+// Abbrechen: die Seite ist danach nicht mehr bezahlbar; war sie schon bezahlt, kommt die Bestellung zurück
+const cancel = (oid) => call(guest.POST, '/api/order', {body: {cancel: oid}});
+const c1 = await order('ab12ab12ab12ab12');
+assert.equal((await cancel(c1.id)).cancelled, true);
+assert.equal(sessionOf(c1.id).status, 'expired');
+const c2 = await order('cd34cd34cd34cd34');
+pay(c2.id);
+assert.equal((await cancel(c2.id)).order.payment.method, 'stripe');
+assert.equal((await cancel(c2.id)).order.payment.method, 'stripe', 'wiederholt harmlos');
+assert.equal((await cancel('quatsch')).status, 400);
+assert.equal((await cancel(`${c1.id.slice(0, 11)}0000000000000000`)).cancelled, true, 'unbekannt ist harmlos');
+
+// Zweimal bezahlt (zwei Seiten für dieselbe Bestellung): die zweite Zahlung geht zurück
+const d1 = await order('12ab12ab12ab12ab');
+const oldPage = sessionOf(d1.id);
+const t1 = Date.now;
+Date.now = () => t1() + 31 * 60000; // neue halbe Stunde, also neue Stripe-Anfrage
+await order('12ab12ab12ab12ab');
+Date.now = t1;
+const newPage = pagesOf(d1.id).at(-1);
+assert.notEqual(newPage.id, oldPage.id);
+assert.equal(oldPage.status, 'expired', 'nie zwei bezahlbare Seiten');
+Object.assign(newPage, {status: 'complete', payment_status: 'paid', payment_intent: 'pi_new'});
+assert.equal((await hookAt(newPage)).status, 200);
+const refundsBefore = refunds.size;
+Object.assign(oldPage, {status: 'complete', payment_status: 'paid', payment_intent: 'pi_old'}); // Zahlung lief gleichzeitig durch
+assert.equal((await hookAt(oldPage)).status, 200);
+assert.equal((await hookAt(newPage)).status, 200);
+assert.equal(refunds.size, refundsBefore + 1);
+assert.equal(refunds.get('refund:pi_old'), 'pi_old');
+assert.equal((await viewOf(d1.id)).orders[0].payment.ref, 'pi_new');
+
+// Bezahlt, Webhook fehlt und das Handy ist weg: der Service-Bildschirm holt die Bestellung nach
+const w1 = await order('34cd34cd34cd34cd');
+pay(w1.id);
+const t2 = Date.now;
+Date.now = () => t2() + 61000;
+assert.ok((await staffNow()).orders.some((o) => o.id === w1.id));
+Date.now = t2;
+
+// Tisch während des Bezahlens freigegeben: die Bestellung gehört zu den Gästen, die jetzt dort sitzen
+const f1 = await order('56ef56ef56ef56ef');
+await free('7');
+pay(f1.id);
+assert.equal((await hook(f1.id)).status, 200);
+const late = (await staffNow()).orders.find((o) => o.id === f1.id);
+assert.ok(late && !late.previous);
+assert.equal((await tableNo('7')).occupied, true);
+
+// Zahlung kommt erst am nächsten Tag an: nicht in die Küche, Geld zurück
+const n1 = await order('78ab78ab78ab78ab');
+pay(n1.id);
+const t3 = Date.now;
+Date.now = () => t3() + 24 * 3600000;
+const body = JSON.stringify({type: 'checkout.session.completed', livemode: false, data: {object: sessionOf(n1.id)}});
+const at = Math.floor(Date.now() / 1000);
+const lateHook = await webhook.POST(new Request('http://x/api/stripe-webhook', {method: 'POST', body,
+  headers: {'stripe-signature': `t=${at},v1=${createHmac('sha256', 'whsec_test').update(`${at}.${body}`).digest('hex')}`}}));
+assert.equal(lateHook.status, 200);
+Date.now = t3;
+got = await viewOf(n1.id);
+assert.equal(got.orders.length, 0);
+assert.match(got.refunds[0].reason, /geschlossen/);
+
+// Schalter „erst kassieren“: Küche und Bar sehen Barzahlungen erst danach
+process.env.ORDER_CASH_FIRST = '1';
+const h = (await order('90cd90cd90cd90cd', {method: 'cash'})).order;
+assert.deepEqual([h.held, h.payment.unpaid, (await viewOf(h.id)).cashFirst], [true, true, true]);
+assert.equal((await act({action: 'station', id: h.id, station: 'bar', status: 'in-arbeit'})).status, 409);
+await act({action: 'paid', ids: [h.id], paid: true});
+assert.equal((await viewOf(h.id)).orders[0].held, undefined);
+assert.equal((await act({action: 'station', id: h.id, station: 'bar', status: 'in-arbeit'})).status, 200);
+delete process.env.ORDER_CASH_FIRST;
+assert.equal((await order('91cd91cd91cd91cd', {method: 'cash'})).order.held, undefined, 'Standard: sofort in Küche und Bar');
+console.error = errors;
 delete process.env.STRIPE_SECRET_KEY;
 
 // Upstash (nachgestellt): /pipeline mit Texten hinein, [{result}|{error}] heraus

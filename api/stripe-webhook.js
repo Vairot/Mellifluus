@@ -36,6 +36,11 @@ export async function POST(request) {
     console.error(`Betrag passt nicht: ${id} ${s.payment_intent}`);
     return json(500, {error: 'Betrag passt nicht.'});
   }
-  await settle(order, s.payment_intent || s.id, !event.livemode);
+  try {
+    await settle(order, s.payment_intent || s.id, !event.livemode);
+  } catch (err) {
+    console.error(err);
+    return json(500, {error: 'Gerade nicht möglich.'});
+  }
   return json(200, {ok: true});
 }
