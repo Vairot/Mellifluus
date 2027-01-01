@@ -88,7 +88,9 @@ Tische stehen in `lib/order/tables.js` (derzeit 1 bis 12; ändern, dann `npm run
      `https://<Adresse>/api/stripe-webhook` mit `checkout.session.completed` und `checkout.session.async_payment_succeeded`
      anlegen und dessen Geheimnis als `STRIPE_WEBHOOK_SECRET` eintragen.
    - `ORDER_TEST_PAYMENT=1` (wirkt nur in der Vorschau, nie auf der echten Seite): Bestellen ohne Abbuchung, deutlich als Testmodus markiert.
-4. Neu deployen.
+4. Vorschau und echte Seite bekommen **getrennte Datenbanken**, und in Vercel sind die System-Variablen freigegeben
+   („Automatically expose System Environment Variables“), sonst hält sich die echte Seite für einen lokalen Test.
+5. Neu deployen.
 
 Ohne Punkt 3 steht auf der Bestellseite „bitte an der Theke bestellen“.
 

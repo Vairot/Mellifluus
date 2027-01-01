@@ -213,14 +213,14 @@ function confirmFree(table) {
 
 // Bezahlt, aber nicht gemacht (ausverkauft, geschlossen, doppelt): der Service sagt dem Gast Bescheid.
 const refundTicket = (r) => `
-    <article class="s-ticket${r.done ? '' : ' s-late'}">
+    <article class="s-ticket${r.done || r.pending ? '' : ' s-late'}">
       <header>
         <span class="s-table">Tisch ${esc(r.table)}</span>
         <span class="s-meta">${euro(r.amount)}</span>
         <span class="s-guest">${esc(r.name)}</span>
       </header>
-      <p class="s-note">${esc(r.reason)} ${r.done ? 'Geld wird erstattet.' : 'ERSTATTUNG OFFEN: wird erneut versucht, sonst in Stripe von Hand erstatten.'}</p>
-      <button type="button" class="s-btn" data-refund="${esc(r.key)}"${r.done ? '' : ' data-open'}>Erledigt</button>
+      <p class="s-note">${esc(r.reason)} ${r.done ? 'Geld wird erstattet.' : r.pending ? 'Rückzahlung läuft bei Stripe, bitte nicht von Hand erstatten.' : 'ERSTATTUNG OFFEN: wird erneut versucht, sonst in Stripe von Hand erstatten.'}</p>
+      ${r.pending ? '' : `<button type="button" class="s-btn" data-refund="${esc(r.key)}"${r.done ? '' : ' data-open'}>Erledigt</button>`}
     </article>`;
 
 function renderService() {

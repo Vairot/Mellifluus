@@ -29,7 +29,7 @@ const KEY_KEY = 'mellifluus-order-key';
 const TABLE_KEY = 'mellifluus-table';
 const VISITS_KEY = 'mellifluus-visits'; // je Tisch der zuletzt gesehene Besuch (ändert sich, wenn der Service ihn freigibt)
 const NAME_KEY = 'mellifluus-name'; // wer in diesem Tab gerade bestellt
-const NOTICE_KEY = 'mellifluus-notice'; // z. B. Erstattung: bleibt stehen, bis der Gast sie schließt
+const ACKED_KEY = 'mellifluus-refunds-seen'; // Erstattungen, deren Hinweis der Gast geschlossen hat
 const ORDER_ID = /^\d{4}-\d{2}-\d{2}_[a-z0-9]{16,32}$/; // wie ID_RE auf dem Server
 
 // Warenkörbe nur für diesen Tab; "meine Bestellungen" bleiben auch nach Neuladen/Schließen erhalten.
@@ -52,8 +52,10 @@ if (table) sessionStorage.setItem(TABLE_KEY, table);
 const badTable = params.has('t') && !isTable(params.get('t'));
 let tableClosed = false; // Hinweis auf dem Namens-Bildschirm
 let activeCat = CATEGORIES[0].id;
-let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen, name, table, visit, stripe, returned}
-let notice = sessionStorage.getItem(NOTICE_KEY) || '';
+// Eine offene Kartenzahlung steht auch in localStorage: ein zweiter Tab schließt sie, bevor er neu bezahlt.
+let awaiting = loadJSON(sessionStorage, AWAIT_KEY, null) || loadJSON(localStorage, AWAIT_KEY, null); // {id, rows: gesendete Positionen, name, table, visit, stripe, returned}
+let noticeId = '';
+let notice = ''; // kommt nach Neuladen mit der nächsten Abfrage wieder
 // Der Schritt steckt im Verlauf: Zurück-Taste = ein Schritt zurück, Neuladen bleibt stehen.
 let step = history.state?.step || 'start';
 let depth = history.state?.depth || 0;
@@ -61,7 +63,8 @@ let pending = null; // Bestellstatus, der nach dem Zurückspulen gezeigt wird
 let stepAt = 0;
 const TAP_LOCK_MS = 700; // Doppeltipp auf „Weiter“ darf nicht gleich eine Zahlart treffen
 // Gemerkte Bestellungen früherer Tage nicht mehr abfragen.
-const polledIds = () => [...new Set([...mine.filter((id) => id.startsWith(berlinDay())), awaiting?.id].filter(Boolean))];
+// Auch die von gestern: eine Erstattung kann über Nacht kommen.
+const polledIds = () => [...new Set([...mine.filter((id) => id.slice(0, 10) >= berlinDay(Date.now() - 86400000)), awaiting?.id].filter(Boolean))];
 const store = watchGuest(polledIds, () => table, onState, () => awaiting?.returned);
 let state = store.get();
 const closed = () => state.closed || (state.loaded && (!state.payment || state.paused)
@@ -170,8 +173,6 @@ const noticeHtml = () => (notice
   : awaiting?.returned ? '<p class="o-called" role="status">Zahlung wird bestätigt … Bitte einen Moment.</p>' : '');
 function setNotice(text) {
   notice = text;
-  if (text) sessionStorage.setItem(NOTICE_KEY, text);
-  else sessionStorage.removeItem(NOTICE_KEY);
 }
 const tableClosedHtml = () => (tableClosed ? '<p class="o-called" role="status">Der Tisch wurde abgeschlossen.</p>' : '');
 
@@ -595,6 +596,7 @@ async function pay(method, btn) {
   let sent = false;
   try {
     // Eine frühere Bestellung ist noch unbestätigt: erst nachfragen, sonst wird evtl. doppelt bestellt.
+    awaiting ||= loadJSON(localStorage, AWAIT_KEY, null); // in einem anderen Tab begonnen
     if (awaiting) {
       const earlier = await findOrder(awaiting.id);
       if (earlier) {
@@ -649,9 +651,12 @@ async function pay(method, btn) {
 }
 
 function setAwaiting(id, rows = [], name = '', from = {}) {
+  const old = awaiting?.id;
   awaiting = id ? {id, rows, name, ...from} : null;
   if (id) sessionStorage.setItem(AWAIT_KEY, JSON.stringify(awaiting));
   else sessionStorage.removeItem(AWAIT_KEY);
+  if (awaiting?.stripe) localStorage.setItem(AWAIT_KEY, JSON.stringify(awaiting));
+  else if (loadJSON(localStorage, AWAIT_KEY, null)?.id === old) localStorage.removeItem(AWAIT_KEY);
 }
 
 // Nur die bestellten Mengen aus dem Warenkorb nehmen; später Hinzugefügtes bleibt.
@@ -713,8 +718,11 @@ async function closeAwaiting() {
 
 // Bezahlt, aber nicht bestellt: der Hinweis bleibt stehen, der Warenkorb auch.
 function showRefund(back) {
-  setAwaiting(null);
-  sessionStorage.removeItem(KEY_KEY);
+  if (back.id === awaiting?.id) {
+    setAwaiting(null);
+    sessionStorage.removeItem(KEY_KEY);
+  }
+  noticeId = back.id;
   setNotice(`Ihre Zahlung von ${euro(back.amount)} wird erstattet, es wurde nichts bestellt. ${back.reason}${back.done ? '' : ' Bitte sprechen Sie uns an.'}`);
   closeSheet();
   draw(true);
@@ -891,7 +899,11 @@ app.addEventListener('click', (e) => {
   if (!t || paying) return;
   if (t.dataset.pay) { if (Date.now() - stepAt >= TAP_LOCK_MS) pay(t.dataset.pay, t); return; }
   if (t.hasAttribute('data-back')) back();
-  if (t.hasAttribute('data-notice-ok')) { setNotice(''); draw(true); }
+  if (t.hasAttribute('data-notice-ok')) {
+    if (noticeId) localStorage.setItem(ACKED_KEY, JSON.stringify([...loadJSON(localStorage, ACKED_KEY, []), noticeId].slice(-20)));
+    setNotice('');
+    draw(true);
+  }
   if (t.hasAttribute('data-tip') && Date.now() - stepAt >= TAP_LOCK_MS) go('tip');
   if (t.hasAttribute('data-more')) toStart();
   if (t.hasAttribute('data-new-name')) go('name');
@@ -989,7 +1001,10 @@ function onState(s) {
   document.querySelector('.o-demo-bar').hidden = s.payment !== 'test';
   // Nur mit frischer Antwort für genau diesen Tisch; sonst wird nichts vergessen.
   if (s.online && s.visit?.table === table && !paying && followVisit(s.visit)) { endVisit(s.visit.id); return; }
-  const back = s.refunds?.find((r) => r.id === awaiting?.id);
+  // Auch nach geschlossenem Tab: noch nicht bestätigte Erstattungen eigener Bestellungen zeigen.
+  const acked = loadJSON(localStorage, ACKED_KEY, []);
+  const back = s.refunds?.find((r) => r.id === awaiting?.id)
+    || (!notice && s.refunds?.find((r) => mine.includes(r.id) && !acked.includes(r.id)));
   if (back && !paying) {
     showRefund(back);
     return;

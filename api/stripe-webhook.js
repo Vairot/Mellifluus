@@ -4,7 +4,7 @@
 
 import {createHmac, timingSafeEqual} from 'node:crypto';
 import {toPay} from '../lib/order/pay.js';
-import {json, pendingOf, settle, getOrder, ID_RE} from '../lib/order/server.js';
+import {json, pendingOf, settle, getOrder, ID_RE, paymentMode} from '../lib/order/server.js';
 
 export function validSignature(payload, header, secret, now = Date.now()) {
   const parts = (header || '').split(',').map((p) => p.split('='));
@@ -19,6 +19,8 @@ export async function POST(request) {
   if (!secret) return json(503, {error: 'Webhook ist nicht eingerichtet.'});
   const payload = await request.text();
   if (!validSignature(payload, request.headers.get('stripe-signature'), secret)) return json(400, {error: 'Signatur ungültig.'});
+  // Die echte Seite nimmt keine Test-Zahlung an (z. B. aus der Vorschau mit derselben Datenbank).
+  if (paymentMode() !== 'stripe') return json(503, {error: 'Webhook ist nicht eingerichtet.'});
   const event = JSON.parse(payload);
   if (!['checkout.session.completed', 'checkout.session.async_payment_succeeded'].includes(event.type)) return json(200, {ok: true});
   const s = event.data.object;

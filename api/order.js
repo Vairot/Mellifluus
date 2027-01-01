@@ -78,7 +78,7 @@ function checkoutForm({order, origin, expires}) {
   return form;
 }
 
-const guestRefund = ({id, amount, reason, done}) => ({id, amount, reason, done});
+const guestRefund = ({id, amount, reason, done, pending}) => ({id, amount, reason, done: done || Boolean(pending)});
 
 // Was aus einer schon bezahlten oder erstatteten Bestellung wurde, oder null.
 async function outcome(id) {

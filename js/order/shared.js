@@ -8,7 +8,7 @@ export const GUEST_STATION_NAMES = {kitchen: 'Essen', bar: 'Getränke'};
 export const STATUS_TEXT = {neu: 'Eingegangen', 'in-arbeit': 'In Zubereitung', fertig: 'Fertig'};
 
 // Wie der Server (today): Bestell-IDs beginnen mit diesem Tag.
-export const berlinDay = () => new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe/Berlin'});
+export const berlinDay = (at) => new Date(at || Date.now()).toLocaleDateString('sv-SE', {timeZone: 'Europe/Berlin'});
 
 // Nur neu zeichnen, wenn sich etwas ändert: sonst geht bei jeder Abfrage ein gerade laufendes Tippen verloren.
 const shown = new WeakMap();

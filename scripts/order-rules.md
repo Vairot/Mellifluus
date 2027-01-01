@@ -8,7 +8,7 @@ for each broken one, a concrete sequence of events that breaks it. Change a rule
 3. One cart makes at most one order, however often requests, webhooks, reloads or second tabs repeat.
 4. A card order exists only after Stripe reported the full amount (items plus tip) as paid, through a signed webhook or a server-side query.
 5. Prices, sums, VAT and tip limits are computed and checked on the server. Nothing the phone sends sets a price.
-6. A sold-out item is never accepted into a new order. A payment that arrives for one, or after closing, is refunded in full.
+6. A sold-out item is never accepted into a new order. A payment that arrives for one, or more than 15 minutes after closing, is refunded in full.
 7. A guest is not left able to pay twice for the same thing: a second payable page exists only after the first is closed.
 8. The guest can always tell what happened: ordered, not ordered and refunded, or still being checked.
 9. Kitchen sees food only, bar sees drinks only, and every accepted order reaches its screens and the service screen.

@@ -1,4 +1,5 @@
 // Prüft die Server-Regeln der Tisch-Bestellung (Speicher im Arbeitsspeicher, keine Netzzugriffe).
+import {setStation} from '../lib/order/server.js';
 import {infoText, NOT_ENTERED} from '../lib/order/food-info.js';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
@@ -259,6 +260,7 @@ const sessions = new Map(); // Idempotency-Key -> Session
 let lastForm;
 const refunds = new Map(); // Idempotency-Key -> Zahlung
 let refundFails = 0;
+let refundStatus = 'succeeded';
 globalThis.fetch = async (url, opts) => {
   if (url.endsWith('/expire')) {
     const session = [...sessions.values()].find((x) => url.endsWith(`/${x.id}/expire`));
@@ -269,8 +271,9 @@ globalThis.fetch = async (url, opts) => {
   if (url.endsWith('/refunds')) {
     if (refundFails) { refundFails--; return Response.json({error: {message: 'stripe down'}}, {status: 500}); }
     refunds.set(opts.headers['Idempotency-Key'], opts.body.get('payment_intent'));
-    return Response.json({id: 're_1'});
+    return Response.json({id: 're_1', status: refundStatus});
   }
+  if (url.includes('/refunds/')) return Response.json({id: 're_1', status: refundStatus});
   if (!opts.body) return Response.json([...sessions.values()].find((x) => url.endsWith(`/${x.id}`)));
   const form = String(opts.body);
   const key = opts.headers['Idempotency-Key'];
@@ -588,6 +591,35 @@ assert.deepEqual(kept.map((r) => r.done), kept.map(() => false));
 assert.ok(kept.some((r) => r.id === g1.id), 'offen bleibt sichtbar');
 refundFails = 0;
 Date.now = t4;
+// Rückzahlung „pending“ ist noch nicht erledigt; scheitert sie später, wird neu versucht
+const h1 = await order('b8b8b8b8b8b8b8b8');
+pay(h1.id);
+await soldOut(true);
+refundStatus = 'pending';
+assert.equal((await hook(h1.id)).status, 200);
+const row = async () => (await staffNow()).refunds.find((r) => r.id === h1.id);
+assert.deepEqual([(await row()).done, (await row()).pending], [false, true]);
+refundStatus = 'failed';
+await (await import('../lib/order/server.js')).db(['DEL', 'mf:swept']); // nächster Abgleich sofort
+assert.deepEqual([(await row()).done, (await row()).pending], [false, false]);
+refundStatus = 'succeeded';
+await (await import('../lib/order/server.js')).db(['DEL', 'mf:swept']); // nächster Abgleich sofort
+assert.equal((await row()).done, true);
+assert.ok(refunds.has(`refund:pi_${h1.id}:1`));
+Date.now = t4;
+await soldOut(false);
+
+// Serviertes bleibt fertig, auch wenn „Rückgängig“ gleichzeitig ankommt
+const u1 = (await order('c9c9c9c9c9c9c9c9', {method: 'cash'})).order;
+await act({action: 'station', id: u1.id, station: 'bar', status: 'fertig'});
+await act({action: 'served', id: u1.id, station: 'bar', served: true});
+await setStation(u1.id, 'bar', 'in-arbeit');
+assert.equal((await viewOf(u1.id)).orders[0].stations.bar, 'fertig');
+
+// Die echte Seite nimmt keine Test-Zahlung über den Webhook an
+process.env.VERCEL_ENV = 'production';
+assert.equal((await hook(h1.id)).status, 503);
+delete process.env.VERCEL_ENV;
 console.error = errors;
 delete process.env.STRIPE_SECRET_KEY;
 
