@@ -574,6 +574,20 @@ assert.equal((await act({action: 'station', id: v1.id, station: 'bar', status: '
 // Allergene: nichts eingetragen ist nicht dasselbe wie „keine“
 assert.deepEqual([infoText(undefined), infoText([]), infoText(['keine']), infoText(['Milch', 'Gluten'])],
   [NOT_ENTERED, NOT_ENTERED, 'keine', 'Milch, Gluten']);
+// Offene Erstattungen überleben die 30 Tage, erledigte nicht
+const g1 = await order('a7a7a7a7a7a7a7a7');
+pay(g1.id);
+await soldOut(true);
+refundFails = 1;
+assert.equal((await hook(g1.id)).status, 500);
+await soldOut(false);
+refundFails = 99;
+Date.now = () => t4() + 31 * 24 * 3600000;
+const kept = (await staffNow()).refunds;
+assert.deepEqual(kept.map((r) => r.done), kept.map(() => false));
+assert.ok(kept.some((r) => r.id === g1.id), 'offen bleibt sichtbar');
+refundFails = 0;
+Date.now = t4;
 console.error = errors;
 delete process.env.STRIPE_SECRET_KEY;
 
