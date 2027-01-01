@@ -160,7 +160,7 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .stage::after { content: ""; position: absolute; z-index: -2; inset: 0; background: linear-gradient(transparent 80%, rgb(62 40 12 / .88) 80% 81%, rgb(40 27 10 / .9) 81%), radial-gradient(52% 48% at 50% 58%, rgb(255 214 130 / .5), transparent 100%), linear-gradient(rgb(20 40 29 / .6), rgb(31 53 41 / .28) 55%, rgb(20 36 27 / .52)); }
 .comb { position: absolute; z-index: -1; opacity: .34; top: -20px; right: -34px; width: 78%; max-width: 420px; height: auto; translate: calc(var(--sun, 0px) * -.35) calc(var(--sun, 0px) * .2); }
 .shade { position: absolute; z-index: -1; left: 50%; bottom: 7%; width: 46%; max-width: 260px; height: 5%; border-radius: 50%; background: rgb(0 0 0 / .55); filter: blur(9px); translate: calc(-42% - var(--sun, 0px) * .5) 0; }
-.glasses { position: absolute; inset: 70px 0 8% 0; cursor: grab; touch-action: pan-y; }
+.glasses { position: absolute; inset: 70px 0 max(8%, 36px) 0; cursor: grab; touch-action: pan-y; }
 .glasses.drag { cursor: grabbing; }
 .glass { position: absolute; left: 50%; bottom: 0; height: 100%; width: auto; max-width: 92%; object-fit: contain; object-position: bottom; translate: -50% 0; opacity: 0; pointer-events: none; transform: translateX(calc(var(--side, 1) * 75%)) rotate(calc(var(--side, 1) * 14deg)); transition: transform .55s var(--ease), opacity .3s; user-select: none; }
 .glass.on { opacity: 1; transform: none; }
@@ -348,8 +348,11 @@ main > p { margin-top: 8px; }
 /* Written as single properties: the minifier folds "animation" plus "animation-timeline" into one line that browsers reject. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .specials img, .rooms img, .panel-head > img { animation-timing-function: linear; animation-fill-mode: both; animation-timeline: view(); }
-    .specials img { animation-name: drop-in; animation-range: entry 0% cover 32%; }
+    .specials img, .rooms img, .panel-head > img { animation-timing-function: linear; animation-fill-mode: both; }
+    .panel-head > img { animation-timeline: view(); }
+    /* the cards scroll sideways on a phone, so the drinks land when the section comes up */
+    #special { view-timeline-name: --special; }
+    .specials img { animation-name: drop-in; animation-range: entry 0% cover 32%; animation-timeline: --special; }
     .staged .specials img { animation: land .6s var(--ease); animation-timeline: auto; }
     .panel-head > img { animation-name: look-around; }
     /* the photos scroll sideways on a phone, so they follow the section, not their own strip */
@@ -407,6 +410,7 @@ main > p { margin-top: 8px; }
     /* the room: a long strip in two heights, moved with the arrows or sideways */
   .rail-turn { display: flex; }
   .rail-turn button { font-size: 1.6rem; line-height: 1; background: var(--night); color: var(--honey); }
+  .rail-turn button:disabled { opacity: .35; cursor: default; }
   .rooms { align-items: flex-start; gap: 14px; padding-bottom: 8px; }
   .rooms li { width: 400px; }
   .rooms li:nth-child(even) { width: 330px; margin-top: 70px; }

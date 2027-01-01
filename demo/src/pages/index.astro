@@ -13,7 +13,6 @@ const DEC = "War unser Special im Dezember";
 const drinks = [
   { img: "/img/orange-cut.webp", w: 540, h: 700, name: "Orange Matcha", when: "Auf der Karte · 6,50", alt: "Iced Orange Matcha im Glas: Orangensaft, Matcha, Milchschaum und eine Orangenscheibe" },
   { img: "/img/dirty-cut.webp", w: 701, h: 545, name: "Iced Dirty Matcha Latte", when: "Auf der Karte · 6,80", alt: "Iced Dirty Matcha Latte im Glas auf einem Metallteller: Milch, Matcha und heller Schaum" },
-  { img: "/img/kokos-cut.webp", w: 504, h: 749, name: "Matcha-Kokos Cold Foam", when: "Iced Matcha mit Kokos", alt: "Becher mit dem Mellifluus-Logo, darauf Schaum mit Matchapulver" },
 ];
 // Past specials: only in their own section, never on the first screen.
 const older = [
@@ -41,7 +40,6 @@ const rooms = [
   { img: "theke", alt: "Theke mit Kuchen, Kerzen und zwei großen Glühlampen vor Holzlamellen" },
   { img: "ceiling", alt: "Decke mit orangen Lampen und geschwungener Lichtlinie an der Wand" },
   { img: "lamp", alt: "Große Glühlampe mit gedrehtem Leuchtfaden" },
-  { img: "latte", alt: "Latte Art in einem Edelstahlbecher" },
 ];
 ---
 <Site title="Mellifluus · Matcha & Specialty Coffee in Minden, 100 % halal" description={b.what} image="/img/og.webp">
@@ -109,6 +107,10 @@ const rooms = [
         )}
       </ul>
       <div class="picker" data-picker hidden></div>
+      {/* on a wide screen the stage stands before the first paint, so nothing jumps */}
+      <script is:inline>
+        (() => { const s = document.currentScript.parentElement; if (matchMedia("(min-width: 900px)").matches) s.classList.add("staged"); s.querySelector(".specials > li").classList.add("on"); })();
+      </script>
     </div>
   </section>
 
@@ -258,8 +260,14 @@ const rooms = [
   // ---------- room photos: arrows for a mouse ----------
   const rail = document.querySelector<HTMLElement>(".rooms")!;
   document.querySelector<HTMLElement>("[data-rail]")!.hidden = false;
-  document.querySelectorAll<HTMLButtonElement>("[data-slide]").forEach((b) => b.addEventListener("click", () =>
+  const slides = [...document.querySelectorAll<HTMLButtonElement>("[data-slide]")];
+  slides.forEach((b) => b.addEventListener("click", () =>
     rail.scrollBy({ left: Number(b.dataset.slide) * rail.clientWidth * 0.7, behavior: still ? "auto" : "smooth" })));
+  // an arrow that leads nowhere is switched off
+  const ends = () => slides.forEach((b) => { b.disabled = b.dataset.slide === "-1" ? rail.scrollLeft < 8 : rail.scrollLeft + rail.clientWidth > rail.scrollWidth - 8; });
+  rail.addEventListener("scroll", ends, { passive: true });
+  addEventListener("resize", ends);
+  ends();
 
   // ---------- wide screens: the way to the menu and the reservation stays at hand ----------
   const header = document.querySelector<HTMLElement>("[data-follow]");
