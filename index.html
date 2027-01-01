@@ -43,7 +43,9 @@
   },
   "openingHoursSpecification": [
     { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Wednesday", "Thursday"], "opens": "09:00", "closes": "18:00" },
-    { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Friday", "Saturday", "Sunday"], "opens": "09:00", "closes": "19:00" }
+    { "@type": "OpeningHoursSpecification", "dayOfWeek": ["Friday", "Saturday", "Sunday"], "opens": "09:00", "closes": "19:00" },
+    { "@type": "OpeningHoursSpecification", "dayOfWeek": "Tuesday", "opens": "00:00", "closes": "00:00" },
+    { "@type": "OpeningHoursSpecification", "dayOfWeek": "PublicHolidays", "opens": "09:00", "closes": "16:00" }
   ],
   "servesCuisine": ["Specialty Coffee", "Frühstück", "Halal"],
   "hasMenu": "https://www.mellifluus.de/#speisekarte",
@@ -61,21 +63,10 @@
      Leer = aus. Alle Texte (Popup, Notiz unter "Öffnungszeiten", roter Hinweis im Formular) werden aus diesen
      Daten erzeugt (js/script-source.js), auch der Tag der Wiedereröffnung (nächster Tag nach dem Urlaub, der
      kein Dienstag/Ruhetag ist). Nach dem letzten Urlaubstag blendet sich alles automatisch wieder aus.
+     Im HTML selbst steht kein Urlaubstext, damit Suchmaschinen außerhalb eines Urlaubs keinen finden.
      Das Popup erscheint bei jedem Besuch, OK / Escape / Klick daneben schließt es. Der Cookie-Banner bleibt
      darüber bedienbar. Das Reservierungsformular bleibt benutzbar, lehnt aber die Urlaubstage ab. -->
-<div class="closure-overlay" id="closureNotice" data-from="2027-01-01" data-to="2027-01-01" hidden>
-  <div class="closure-card" role="dialog" aria-labelledby="closureTitle">
-    <p class="closure-card-title" id="closureTitle">
-      <svg class="closure-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="4"></circle>
-        <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"></path>
-      </svg>
-      <span>Betriebsurlaub <span data-closure-range></span></span>
-    </p>
-    <p class="closure-card-text">Ab <span data-closure-reopen></span> sind wir wieder für Sie da. In dieser Zeit sind leider keine Reservierungen möglich.</p>
-    <button type="button" class="btn btn-dark" id="closureOkBtn">OK</button>
-  </div>
-</div>
+<div class="closure-overlay" id="closureNotice" data-from="2027-01-01" data-to="2027-01-01" hidden></div>
 
 <header class="site-header">
   <div class="container header-inner">
@@ -98,7 +89,10 @@
 <main id="main">
 <section class="hero" id="top">
   <video class="hero-video" autoplay muted loop playsinline poster="assets/images/hero/hero-poster.jpg" aria-hidden="true">
-    <source src="assets/video/hero-background.mp4" type="video/mp4">
+    <!-- Phones held upright get the second file: the middle strip of the same clip, about half the size.
+         The full one stays first, so a browser that ignores "media" gets the full picture. -->
+    <source src="assets/video/hero-background.mp4" type="video/mp4" media="(min-width: 481px), (min-aspect-ratio: 7/10)">
+    <source src="assets/video/hero-background-phone.mp4" type="video/mp4">
   </video>
   <div class="hero-overlay"></div>
   <div class="hero-content container">
@@ -483,7 +477,8 @@
         Kampstraße 7<br>
         32423 Minden (Altstadt)
       </p>
-      <!-- One row per weekday, Monday first (the script highlights today's row), then public holidays -->
+      <!-- One row per weekday, Monday first, then public holidays. The script marks today: the weekday,
+           on a holiday the last row, and during a Betriebsurlaub it replaces that day's hours. -->
       <ul class="hours-list" id="hoursList">
         <li><span class="hours-day">Montag</span><span class="hours-time">9:00 – 18:00</span></li>
         <li><span class="hours-day">Dienstag</span><span class="hours-time closed">Ruhetag</span></li>
@@ -515,7 +510,7 @@
           <span class="reservation-hours-label">Öffnungszeiten</span>
           <span>Mo, Mi, Do 9–18 Uhr · Fr–So 9–19 Uhr</span>
           <span class="reservation-hours-note">Dienstags ist Ruhetag – an diesem Tag sind leider keine Reservierungen möglich.</span>
-          <span class="reservation-hours-note reservation-closure-note" data-closure-note hidden><span data-closure-range data-capitalize></span> ist Betriebsurlaub – in dieser Zeit sind keine Reservierungen möglich.</span>
+          <span class="reservation-hours-note reservation-closure-note" data-closure-note hidden></span>
         </div>
       </div>
 
@@ -547,7 +542,7 @@
           </label>
         </div>
 
-        <p class="form-closure-warning" id="closureWarning" role="alert" hidden><span data-closure-range data-capitalize></span> ist Betriebsurlaub – an diesen Tagen sind keine Reservierungen möglich. Bitte wählen Sie einen anderen Tag. Ab <span data-closure-reopen></span> sind wir wieder für Sie da.</p>
+        <p class="form-closure-warning" id="closureWarning" role="alert" hidden></p>
 
         <label class="field">Nachricht (optional)
           <textarea id="message" name="Nachricht" rows="2" placeholder="Besondere Wünsche, Allergien, Anlass ..."></textarea>

@@ -102,9 +102,12 @@ form blocks those days.
 - **Only the two dates are set**, as `data-from` / `data-to` on `#closureNotice` (first and last closed
   day, `YYYY-MM-DD`, inclusive; both empty = off). `js/script-source.js` shows the popup and the note until
   the last closed day is over — then everything disappears by itself.
-- **All wording is generated from the dates**: `[data-closure-range]` becomes e.g. "vom 25. bis 30. November"
-  (with the year when the break crosses New Year), `[data-closure-reopen]` the first open day after it,
-  e.g. "Mittwoch, 2. Dezember" (a Tuesday is skipped, as it is the Ruhetag).
+- **All wording is generated from the dates** by `js/script-source.js`: the range, e.g. "vom 25. bis
+  30. November" (with the year when the break crosses New Year), and the first open day after it,
+  e.g. "Mittwoch, 2. Dezember" (a Tuesday is skipped, as it is the Ruhetag). `index.html` holds only empty
+  elements, so search engines and AI assistants find no closure text when there is no closure.
+- **"Heute" in the hours list** follows the same facts: on a public holiday it marks the holiday row, and
+  on a closed day it shows "Betriebsurlaub" instead of the hours.
 - **The popup appears on every visit/page load.** OK, Escape or a click on the backdrop closes it for that
   page view only; nothing is stored in the browser. The reservation note stays.
 - The cookie banner is shown at the same time and stays on top (higher `z-index`). On phones the popup
@@ -117,6 +120,14 @@ form blocks those days.
   enforce it.
 - **Next closure:** set `data-from` / `data-to` in `index.html` and deploy — nothing else to edit, no JS rebuild.
   After the break, the dates can stay (it is off once they are past) or be cleared.
+
+## Opening hours for search engines
+
+The JSON-LD block in `index.html` lists the normal week, Tuesday as closed and the public-holiday hours.
+On load, `js/script-source.js` adds dated entries for the current closure and for the NRW holidays of the
+next twelve months, from the same values the booking check uses (`CLOSING_TIMES`,
+`HOLIDAY_CLOSING_TIME`, the dates on `#closureNotice`). Google reads these; tools that run no JavaScript
+see only the static block.
 
 ## Analytics
 
@@ -177,10 +188,14 @@ page's footer, alongside a "Cookie-Einstellungen" button. The consent logic live
   loops reliably everywhere. This also dropped the file from ~38 MB to ~2.2 MB. If you
   ever replace this clip with a new export, re-encode it to H.264 the same way rather
   than dropping in a raw phone recording.
-- **Video resolution**: the source clip is 1080×608, and the hero stretches it
+- **Video resolution**: the clip is 1280×720, and the hero stretches it
   full-bleed across the whole viewport (`object-fit: cover` on `.hero-video`), so on
   very large screens it can look softly upscaled — that's inherent to the source
   footage, not a bug. A higher-resolution export would sharpen it further.
+- **Phone video**: narrow, tall screens (up to 480 px, narrower than 7:10) get `hero-background-phone.mp4`, the middle 576×720 of
+  the same clip (the part a phone shows), about half the size. Make it again after replacing the clip:
+  `ffmpeg -i assets/video/hero-background.mp4 -an -vf crop=576:720 -c:v libx264 -preset veryslow
+  -profile:v high -pix_fmt yuv420p -crf 27 -movflags +faststart assets/video/hero-background-phone.mp4`
 - **Map**: the embedded Google Map points at "Kampstraße 7, 32423 Minden" via a plain
   search query (no API key required). Verify the pin lands on the right building.
 - **Menu content**: prices/items are typed out in `index.html` (matched against the

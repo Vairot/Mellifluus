@@ -362,19 +362,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Opening hours: highlight today's row (the list starts on Monday)
-  const hoursList = document.getElementById('hoursList');
-  if (hoursList) {
-    const row = hoursList.children[(new Date().getDay() + 6) % 7];
-    if (row) {
-      row.classList.add('is-today');
-      const badge = document.createElement('span');
-      badge.className = 'hours-today';
-      badge.textContent = 'Heute';
-      row.querySelector('.hours-day').after(badge);
-    }
-  }
-
   // Hero background video: some mobile browsers (notably iOS Safari) silently
   // pause the video under memory/power pressure or after the tab is backgrounded,
   // and don't resume it on their own even with autoplay/loop — it just freezes
@@ -408,6 +395,18 @@ document.addEventListener('DOMContentLoaded', () => {
         heroVideo.play().catch(() => {});
       }
     };
+
+    // The video file is picked once, by screen shape. A phone turned sideways needs the full
+    // picture; it then keeps it, because the full one fits an upright screen too.
+    const fullSource = heroVideo.querySelector('source[media]');
+    if (fullSource) {
+      window.matchMedia(fullSource.media).addEventListener('change', (event) => {
+        if (!event.matches || heroVideo.currentSrc === fullSource.src) return;
+        heroVideo.autoplay = !heroVideoStopped;
+        heroVideo.load();
+        resumeHeroVideo();
+      });
+    }
 
     heroVideo.addEventListener('pause', resumeHeroVideo);
     heroVideo.addEventListener('stalled', resumeHeroVideo);
@@ -480,9 +479,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Until the last closed day is over, the popup is shown on every visit (OK / Escape /
   // a click on the backdrop closes it for that page view - nothing is stored), the note
   // in the reservation section is shown, and the form refuses those days (see validateDate).
-  // All texts are generated from the two dates: [data-closure-range] gets
-  // "vom 25. bis 30. November" ([data-capitalize] -> "Vom ..."), [data-closure-reopen]
-  // gets the first open day after the closure, e.g. "Mittwoch, 2. Dezember" (Tuesday is Ruhetag).
+  // All texts are written here from the two dates and put into the empty elements of
+  // index.html, so the page source never says "Betriebsurlaub" when there is none (search
+  // engines and AI assistants read hidden text too). They name the range ("vom 25. bis
+  // 30. November") and the first open day after it (Tuesday is Ruhetag).
   const closureNotice = document.getElementById('closureNotice');
   const closureFrom = closureNotice ? closureNotice.dataset.from || '' : '';
   const closureTo = closureNotice ? closureNotice.dataset.to || '' : '';
@@ -509,13 +509,28 @@ document.addEventListener('DOMContentLoaded', () => {
     do { d.setDate(d.getDate() + 1); } while (d.getDay() === 2); // skip the Tuesday Ruhetag
     return fmtDay(d, {weekday: 'long', day: 'numeric', month: 'long'});
   };
+  const capitalize = (text) => text[0].toUpperCase() + text.slice(1);
   if (closureActive) {
     const range = closureRangeText();
-    document.querySelectorAll('[data-closure-range]').forEach((el) => {
-      el.textContent = 'capitalize' in el.dataset ? range[0].toUpperCase() + range.slice(1) : range;
-    });
     const reopen = closureReopenText();
-    document.querySelectorAll('[data-closure-reopen]').forEach((el) => { el.textContent = reopen; });
+    closureNotice.innerHTML = `
+      <div class="closure-card" role="dialog" aria-labelledby="closureTitle">
+        <p class="closure-card-title" id="closureTitle">
+          <svg class="closure-card-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6"></path>
+          </svg>
+          <span>Betriebsurlaub ${range}</span>
+        </p>
+        <p class="closure-card-text">Ab ${reopen} sind wir wieder für Sie da. In dieser Zeit sind leider keine Reservierungen möglich.</p>
+        <button type="button" class="btn btn-dark" id="closureOkBtn">OK</button>
+      </div>`;
+    document.querySelectorAll('[data-closure-note]').forEach((el) => {
+      el.textContent = `${capitalize(range)} ist Betriebsurlaub – in dieser Zeit sind keine Reservierungen möglich.`;
+    });
+    if (closureWarning) {
+      closureWarning.textContent = `${capitalize(range)} ist Betriebsurlaub – an diesen Tagen sind keine Reservierungen möglich. Bitte wählen Sie einen anderen Tag. Ab ${reopen} sind wir wieder für Sie da.`;
+    }
 
     const closeClosureNotice = () => { closureNotice.hidden = true; };
     document.querySelectorAll('[data-closure-note]').forEach((el) => { el.hidden = false; });
@@ -568,6 +583,56 @@ document.addEventListener('DOMContentLoaded', () => {
     const regular = CLOSING_TIMES[localDate(dateStr).getDay()];
     return regular && isHoliday(dateStr) ? HOLIDAY_CLOSING_TIME : regular;
   };
+  // Machine-readable hours (the JSON-LD block in index.html) list the normal week. Add the
+  // dated exceptions from the same facts the booking check uses: the Betriebsurlaub and the
+  // public holidays of the next twelve months. "00:00 to 00:00" means closed all day.
+  const hoursData = document.querySelector('script[type="application/ld+json"]');
+  // Never let a typo in that hand-edited block stop the booking checks below.
+  if (hoursData) try {
+    const data = JSON.parse(hoursData.textContent);
+    const addHours = (validFrom, validThrough, closes) => data.openingHoursSpecification.push({
+      '@type': 'OpeningHoursSpecification',
+      opens: closes ? OPENING_TIME : '00:00',
+      closes: closes || '00:00',
+      validFrom,
+      validThrough,
+    });
+    if (closureActive) addHours(closureFrom, closureTo, null);
+    const d = new Date();
+    for (let i = 0; i < 366; i++, d.setDate(d.getDate() + 1)) {
+      const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const inClosure = closureActive && iso >= closureFrom && iso <= closureTo;
+      if (!inClosure && isHoliday(iso)) addHours(iso, iso, closingTimeForDate(iso));
+    }
+    hoursData.textContent = JSON.stringify(data);
+  } catch (error) {
+    console.error('Opening hours (JSON-LD):', error);
+  }
+
+  // Opening hours list: mark what applies today, from the same facts as the booking check.
+  // A public holiday has its own row; during the Betriebsurlaub the day's hours are replaced.
+  const hoursList = document.getElementById('hoursList');
+  if (hoursList) {
+    const today = todayStr();
+    const closingTime = closingTimeForDate(today); // null on the Ruhetag
+    const onLeave = closureActive && today >= closureFrom && today <= closureTo;
+    const row = !onLeave && closingTime && isHoliday(today)
+      ? hoursList.querySelector('.hours-holiday')
+      : hoursList.children[(new Date().getDay() + 6) % 7]; // the list starts on Monday
+    if (row) {
+      row.classList.add('is-today');
+      const badge = document.createElement('span');
+      badge.className = 'hours-today';
+      badge.textContent = 'Heute';
+      row.querySelector('.hours-day').after(badge);
+      if (onLeave && closingTime) {
+        const time = row.querySelector('.hours-time');
+        time.textContent = 'Betriebsurlaub';
+        time.classList.add('closed');
+      }
+    }
+  }
+
   const lastBookingMinutes = (closingTime) => toMinutes(closingTime) - LAST_BOOKING_BEFORE_CLOSING;
   // In minutes, so late in the evening it goes past 24:00 instead of wrapping to the morning
   const minMinutesForDate = (dateStr) => {
@@ -586,8 +651,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const inClosure = closureActive && dateInput.value >= closureFrom && dateInput.value <= closureTo;
     if (closureWarning) closureWarning.hidden = !inClosure;
     if (inClosure) {
-      const range = closureRangeText();
-      dateInput.setCustomValidity(`${range[0].toUpperCase() + range.slice(1)} sind wir im Betriebsurlaub. Bitte wählen Sie einen anderen Tag.`);
+      dateInput.setCustomValidity(`${capitalize(closureRangeText())} sind wir im Betriebsurlaub. Bitte wählen Sie einen anderen Tag.`);
       return;
     }
     const closingTime = closingTimeForDate(dateInput.value);
