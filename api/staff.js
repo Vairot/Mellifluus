@@ -8,7 +8,7 @@
 import {getItem} from '../lib/order/pricing.js';
 import {isTable} from '../lib/order/tables.js';
 import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, setCashPaid, shopState, openCalls, endCall, tableStates, occupyTable, freeTable, undoFree, UNDO_KEEP_MS,
-  closeSessions, sweep, dayRefunds, seenRefund} from '../lib/order/server.js';
+  closeSessions, sweep, allRefunds, seenRefund} from '../lib/order/server.js';
 
 const STATUS = ['neu', 'in-arbeit', 'fertig'];
 
@@ -34,7 +34,7 @@ export const GET = (request) => handle(request, async () => {
     const done = Math.max(o.times.served, o.payment.method === 'cash' ? o.payment.paidAt : 0);
     return recent(done) && !(o.previous && done <= visits.get(o.table));
   });
-  const refunds = (await dayRefunds()).filter((r) => !r.seen);
+  const refunds = (await allRefunds()).filter((r) => !r.seen);
   return json(200, {orders, calls, tables, refunds, ...(await shopState())});
 });
 

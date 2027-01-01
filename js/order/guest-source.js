@@ -612,6 +612,11 @@ async function pay(method, btn) {
       // Eine noch offene Bezahlseite schließen, sonst könnte später doppelt bezahlt werden.
       if (awaiting.stripe) {
         const closedPage = await cancelOrder(awaiting.id);
+        if (closedPage.refund) {
+          paying = false;
+          showRefund(closedPage.refund);
+          return;
+        }
         if (closedPage.order) {
           paying = false;
           finishOrder(closedPage.order);
@@ -702,11 +707,22 @@ async function closeAwaiting() {
   try {
     const result = await cancelOrder(was.id);
     if (result.order) { finishOrder(result.order, was.rows, was.name); return; }
+    if (result.refund) { showRefund(result.refund); return; }
     if (awaiting?.id === was.id) setAwaiting(null);
     sessionStorage.removeItem(KEY_KEY);
   } catch (err) {
     console.error(err);
   }
+}
+
+// Bezahlt, aber nicht bestellt: der Hinweis bleibt stehen, der Warenkorb auch.
+function showRefund(back) {
+  setAwaiting(null);
+  sessionStorage.removeItem(KEY_KEY);
+  setNotice(`Ihre Zahlung von ${euro(back.amount)} wird erstattet, es wurde nichts bestellt. ${back.reason}${back.done ? '' : ' Bitte sprechen Sie uns an.'}`);
+  closeSheet();
+  draw(true);
+  window.scrollTo(0, 0);
 }
 
 // ---------------------------------------------------------------- Status nach der Bestellung
@@ -979,11 +995,7 @@ function onState(s) {
   if (s.online && s.visit?.table === table && !paying && followVisit(s.visit)) { endVisit(s.visit.id); return; }
   const back = s.refunds?.find((r) => r.id === awaiting?.id);
   if (back && !paying) {
-    setAwaiting(null);
-    sessionStorage.removeItem(KEY_KEY);
-    setNotice(`Ihre Zahlung von ${euro(back.amount)} wird erstattet, es wurde nichts bestellt. ${back.reason}${back.done ? '' : ' Bitte sprechen Sie uns an.'}`);
-    draw(true);
-    window.scrollTo(0, 0);
+    showRefund(back);
     return;
   }
   const paid = s.orders.find((o) => o.id === awaiting?.id);

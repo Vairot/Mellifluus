@@ -10,7 +10,7 @@ import {priceCart} from '../lib/order/pricing.js';
 import {isTable} from '../lib/order/tables.js';
 import {cleanName, isTip, NAME_ERROR, TIP_ERROR, PAY_TEXT} from '../lib/order/pay.js';
 import {ID_RE, json, today, paymentMode, stripe, acceptOrder, getOrder, shopState, overLimit, clientIp, openCalls, callService, visitOf,
-  pendingOf, setPending, generation, closeSession, confirmPaid, dayRefunds} from '../lib/order/server.js';
+  pendingOf, setPending, generation, closeSession, confirmPaid, refundOf} from '../lib/order/server.js';
 
 const GONE = 'Der Tisch wurde inzwischen abgeschlossen. Bitte beginnen Sie neu.';
 
@@ -25,17 +25,16 @@ export async function GET(request) {
     for (const id of ids) {
       let order = await getOrder(id);
       if (order) { orders.push(order); continue; }
-      const refundOf = async () => (await dayRefunds(id.slice(0, 10))).find((r) => r.id === id);
-      let refunded = await refundOf();
+      let refunded = await refundOf(id);
       if (!refunded?.done) {
         // Stripe gerade nicht erreichbar: die übrigen Bestellungen trotzdem zeigen.
         try {
           if (await confirmPaid(id)) order = await getOrder(id);
         } catch (err) { console.error(err); }
-        refunded = await refundOf();
+        refunded = await refundOf(id);
       }
       if (order) orders.push(order);
-      else if (refunded) refunds.push({id, amount: refunded.amount, reason: refunded.reason, done: refunded.done});
+      else if (refunded) refunds.push(guestRefund(refunded));
     }
     const called = isTable(table) && (await openCalls()).some((c) => c.table === table) ? table : null;
     const visit = isTable(table) ? {table, id: await visitOf(table)} : null;
@@ -79,15 +78,26 @@ function checkoutForm({order, origin, expires}) {
   return form;
 }
 
+const guestRefund = ({id, amount, reason, done}) => ({id, amount, reason, done});
+
+// Was aus einer schon bezahlten oder erstatteten Bestellung wurde, oder null.
+async function outcome(id) {
+  const order = await getOrder(id);
+  if (order) return {order};
+  const back = await refundOf(id);
+  return back ? {refund: guestRefund(back)} : null;
+}
+
 // Abbrechen: die Bezahlseite dieser Bestellung schließen. War sie schon bezahlt, kommt die Bestellung zurück.
 async function cancel(id) {
-  const order = await getOrder(id);
-  if (order) return json(200, {order});
+  const before = await outcome(id);
+  if (before) return json(200, before);
   const pending = await pendingOf(id);
   if (!pending || paymentMode() !== 'stripe' || await closeSession(pending)) return json(200, {cancelled: true});
-  await confirmPaid(id);
-  const paid = await getOrder(id);
-  return json(200, paid ? {order: paid} : {cancelled: true});
+  // Nicht zu schließen: bezahlt, Zahlung läuft noch oder Stripe antwortet nicht.
+  await confirmPaid(id).catch((err) => console.error(err));
+  const after = await outcome(id);
+  return after ? json(200, after) : json(502, {error: 'Ihre frühere Zahlung wird noch geprüft. Bitte versuchen Sie es gleich noch einmal.'});
 }
 
 // Auch bei „Bestellungen pausiert“ möglich (dann erst recht), aber nicht außerhalb der Öffnungszeiten.
@@ -118,7 +128,7 @@ export async function POST(request) {
     if (isCall) return await call(request, String(table), body.visit);
     const done = await getOrder(id);
     if (done) return json(200, {order: done}); // Wiederholung derselben Bestellung
-    const back = (await dayRefunds()).find((r) => r.id === id);
+    const back = await refundOf(id);
     if (back) return json(409, {error: `${back.reason} Der Betrag wird erstattet.`, refunded: true});
     // Alle Gäste teilen sich meist die IP des Café-WLANs, deshalb großzügig.
     if (await overLimit(`order:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Bestellungen. Bitte bestellen Sie an der Theke.'});
@@ -153,7 +163,10 @@ export async function POST(request) {
       form: checkoutForm({order, origin: new URL(request.url).origin, expires}),
       idempotencyKey: `${id}:${order.total}:${tip}:${expires}:${await generation(id)}`,
     });
-    if (old && old.session !== session.id) await closeSession(old); // nie zwei bezahlbare Seiten
+    // Nie zwei bezahlbare Seiten: lässt sich die alte nicht schließen, bleibt sie vorgemerkt und die neue ungenutzt.
+    if (old && old.session !== session.id && !await closeSession(old)) {
+      return json(502, {error: 'Ihre frühere Zahlung wird noch geprüft. Bitte versuchen Sie es gleich noch einmal.'});
+    }
     await setPending(order, session.id);
     return json(200, {url: session.url, id});
   } catch (err) {

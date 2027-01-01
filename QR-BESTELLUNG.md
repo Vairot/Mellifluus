@@ -37,8 +37,9 @@ hat seinen eigenen Warenkorb. „Zurück“ und die Zurück-Taste gehen einen Sc
 | Tisch wird freigegeben, während bezahlt wird | Die Bestellung zählt für die Gäste, die jetzt dort sitzen. |
 
 Jede Erstattung steht am Service-Bildschirm unter „Nicht gemacht, Geld zurück“ (Tisch, Name, Betrag, Grund), bis jemand
-„Erledigt“ tippt; der Gast sieht den Hinweis auf seinem Handy. Steht dort „ERSTATTUNG OFFEN“, hat Stripe die Rückzahlung
-nicht angenommen: im Stripe-Dashboard prüfen und von Hand erstatten.
+„Erledigt“ tippt (auch über Nacht); der Gast sieht den Hinweis auf seinem Handy. Steht dort „ERSTATTUNG OFFEN“, hat Stripe die
+Rückzahlung noch nicht angenommen: der Service-Bildschirm versucht es jede Minute wieder. Klappt es nicht, im Stripe-Dashboard
+von Hand erstatten und erst dann „Erledigt“ tippen.
 
 ## Service rufen
 

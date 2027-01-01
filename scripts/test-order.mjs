@@ -463,7 +463,7 @@ Object.assign(oldPage, {status: 'complete', payment_status: 'paid', payment_inte
 assert.equal((await hookAt(oldPage)).status, 200);
 assert.equal((await hookAt(newPage)).status, 200);
 assert.equal(refunds.size, refundsBefore + 1);
-assert.equal(refunds.get('refund:pi_old'), 'pi_old');
+assert.equal(refunds.get('refund:pi_old:0'), 'pi_old');
 assert.equal((await viewOf(d1.id)).orders[0].payment.ref, 'pi_new');
 
 // Bezahlt, Webhook fehlt und das Handy ist weg: der Service-Bildschirm holt die Bestellung nach
@@ -508,6 +508,46 @@ assert.equal((await viewOf(h.id)).orders[0].held, undefined);
 assert.equal((await act({action: 'station', id: h.id, station: 'bar', status: 'in-arbeit'})).status, 200);
 delete process.env.ORDER_CASH_FIRST;
 assert.equal((await order('91cd91cd91cd91cd', {method: 'cash'})).order.held, undefined, 'Standard: sofort in Küche und Bar');
+// Webhook fehlt und die Erstattung scheitert: der Service-Bildschirm versucht es wieder, auch am nächsten Tag
+const s1 = await order('a1a1a1a1a1a1a1a1');
+pay(s1.id);
+await soldOut(true);
+refundFails = 2; // beim ersten Versuch und beim sofortigen zweiten
+const t4 = Date.now;
+Date.now = () => t4() + 24 * 3600000;
+const open1 = (await staffNow()).refunds.find((r) => r.id === s1.id);
+assert.equal(open1.done, false, 'auch von gestern sichtbar');
+Date.now = () => t4() + 24 * 3600000 + 61000;
+assert.equal((await staffNow()).refunds.find((r) => r.id === s1.id).done, true);
+assert.ok(refunds.has(`refund:pi_${s1.id}:2`), 'neuer Schlüssel nach einer Fehlerantwort');
+Date.now = t4;
+await soldOut(false);
+
+// Bezahlseite lässt sich nicht schließen (Zahlung läuft noch): weder „abgebrochen“ noch eine zweite Seite
+const q1 = await order('b2b2b2b2b2b2b2b2');
+pay(q1.id, 'unpaid');
+assert.equal((await cancel(q1.id)).status, 502);
+Date.now = () => t4() + 31 * 60000;
+assert.equal((await order('b2b2b2b2b2b2b2b2')).status, 502);
+Date.now = t4;
+// Abbrechen einer inzwischen erstatteten Zahlung nennt die Erstattung
+const q2 = await order('c3c3c3c3c3c3c3c3');
+pay(q2.id);
+await soldOut(true);
+assert.match((await cancel(q2.id)).refund.reason, /Ausverkauft/);
+await soldOut(false);
+
+process.env.ORDER_CASH_FIRST = '1';
+const k1 = (await order('d4d4d4d4d4d4d4d4', {method: 'cash'})).order;
+Date.now = () => t4() + 12 * 60000;
+await act({action: 'paid', ids: [k1.id], paid: true});
+const released = (await viewOf(k1.id)).orders[0];
+assert.ok(released.paidAt >= k1.paidAt + 12 * 60000 - 1000, 'Wartezeit ab dem Kassieren');
+Date.now = t4;
+await act({action: 'station', id: k1.id, station: 'bar', status: 'in-arbeit'});
+await act({action: 'paid', ids: [k1.id], paid: false, at: released.payment.paidAt});
+assert.equal((await viewOf(k1.id)).orders[0].held, undefined, 'Angefangenes bleibt sichtbar');
+delete process.env.ORDER_CASH_FIRST;
 console.error = errors;
 delete process.env.STRIPE_SECRET_KEY;
 

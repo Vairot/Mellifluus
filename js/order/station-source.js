@@ -219,8 +219,8 @@ const refundTicket = (r) => `
         <span class="s-meta">${euro(r.amount)}</span>
         <span class="s-guest">${esc(r.name)}</span>
       </header>
-      <p class="s-note">${esc(r.reason)} ${r.done ? 'Geld wird erstattet.' : 'ERSTATTUNG OFFEN: bitte in Stripe prüfen.'}</p>
-      <button type="button" class="s-btn" data-refund="${esc(r.key)}">Erledigt</button>
+      <p class="s-note">${esc(r.reason)} ${r.done ? 'Geld wird erstattet.' : 'ERSTATTUNG OFFEN: wird erneut versucht, sonst in Stripe von Hand erstatten.'}</p>
+      <button type="button" class="s-btn" data-refund="${esc(r.key)}"${r.done ? '' : ' data-open'}>Erledigt</button>
     </article>`;
 
 function renderService() {
@@ -373,6 +373,7 @@ if (!station && !isService) {
     const button = e.target.closest('button[data-set], button[data-served], button[data-unserve], button[data-call-done], button[data-pay], button[data-unpay], button[data-free], button[data-occupy], button[data-unfree], button[data-refund]');
     if (!button || Date.now() < lockUntil) return;
     if (button.dataset.free && !confirmFree(button.dataset.free)) return;
+    if (button.hasAttribute('data-open') && !confirm('Wurde der Betrag in Stripe von Hand erstattet? Danach wird es nicht mehr versucht.')) return;
     lockUntil = Date.now() + TAP_LOCK_MS;
     button.disabled = true;
     const {set, id, served, unserve, parts, callDone, t, pay, unpay, free, occupy, unfree, refund} = button.dataset;
