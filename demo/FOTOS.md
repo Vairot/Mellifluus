@@ -9,7 +9,9 @@ The drinks cut out from the specials posters are from there too (December: 29.11
 `lamp`, `ceiling`, `latte`, `pour` and the street pictures are frames from the café's own video.
 The film after the first screen and the soft light behind the drink (`video/reel/`) are cut from the same video
 (24 s, Full HD, on the Mac: `Work/Mellifluus-qrtest/assets/video/hero-background.mp4`): grinder, espresso, milk,
-latte art, lamp, slowed to 80 %. The owner confirms it like the photos.
+latte art, lamp, slowed down, each playing once. The owner confirms it like the photos.
+On a phone the clips are enlarged and a little soft: the video is wide, the screen is tall. A new take held upright
+(4K, 8 to 10 seconds per step) would make them sharp.
 
 **Still made with AI** (Google Flow, 31 December 2026), each marked on the page. With `live: true` they are never shown.
 
