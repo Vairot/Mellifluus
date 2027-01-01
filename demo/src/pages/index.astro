@@ -4,7 +4,7 @@ import Stories from "../components/Stories.astro";
 import Menu from "../components/Menu.astro";
 import Hours from "../components/Hours.astro";
 import Form from "../components/Form.astro";
-import { photos, shown, SAMPLE_FILM, POSTER } from "../data/photos.ts";
+import { photos, shown, SAMPLE, SAMPLE_FILM, POSTER } from "../data/photos.ts";
 import { business as b } from "../data/business.ts";
 
 // Names and pictures of the December specials come from the café's own Instagram poster (29.11.2026).
@@ -12,26 +12,29 @@ import { business as b } from "../data/business.ts";
 const DEC = "War unser Special im Dezember";
 const drinks = [
   { img: "/img/orange-cut.webp", w: 540, h: 700, name: "Orange Matcha", when: "Auf der Karte · 6,50", alt: "Iced Orange Matcha im Glas: Orangensaft, Matcha, Milchschaum und eine Orangenscheibe" },
+  { img: "/img/dirty-cut.webp", w: 701, h: 545, name: "Iced Dirty Matcha Latte", when: "Auf der Karte · 6,80", alt: "Iced Dirty Matcha Latte im Glas auf einem Metallteller: Milch, Matcha und heller Schaum" },
+  { img: "/img/kokos-cut.webp", w: 504, h: 749, name: "Matcha-Kokos Cold Foam", when: "Iced Matcha mit Kokos", alt: "Becher mit dem Mellifluus-Logo, darauf Schaum mit Matchapulver" },
+];
+// Past specials: only in their own section, never on the first screen.
+const older = [
   { img: "/img/berry.webp", w: 760, h: 776, name: "Blackberry Matcha Tonic", when: "War unser Special im September", alt: "Iced Blackberry Matcha Tonic mit Minze und Limette" },
   { img: "/img/spekulatius.webp", w: 796, h: 737, name: "Spekulatius Matcha", when: DEC, alt: "Matcha in der Tasse mit Spekulatiusstreuseln" },
   { img: "/img/kirsch.webp", w: 714, h: 818, name: "Granatapfel-Kirsch Mocktail", when: DEC, alt: "Granatapfel-Kirsch Mocktail mit Kokosrand, Zimt und Zuckerstange" },
   { img: "/img/nutella.webp", w: 760, h: 734, name: "Nutella Latte", when: DEC, alt: "Nutella Latte in der Tasse mit Herz im Milchschaum" },
-];
-// Past specials that are only shown with the other specials.
-const older = [
   { img: "/img/pumpkin.webp", w: 600, h: 752, name: "Iced Pumpkin Spice Latte", when: "War unser Special im Oktober", alt: "Iced Pumpkin Spice Latte mit Zimt" },
   { img: "/img/crumble.webp", w: 600, h: 848, name: "Apple Crumble Matcha Cloud", when: "War unser Special im Oktober", alt: "Apple Crumble Matcha Vanilla Cloud mit Streuseln" },
 ];
 // Newest first. No price and no text where the café did not give one.
 const specials = [
-  { ...drinks[3], month: "Dezember", price: "", with: "" },
-  { ...drinks[2], month: "Dezember", price: "", with: "" },
-  { ...drinks[4], month: "Dezember", price: "", with: "" },
-  { ...older[0], month: "Oktober", price: "7,50", with: "" },
-  { ...older[1], month: "Oktober", price: "8,00", with: "" },
-  { ...drinks[1], month: "September", price: "7,90", with: "Brombeerpüree, Tonic Water Berry, hausgemachte Limonade, Matcha, Minze und Limette." },
+  { ...older[2], month: "Dezember", price: "", with: "" },
+  { ...older[1], month: "Dezember", price: "", with: "" },
+  { ...older[3], month: "Dezember", price: "", with: "" },
+  { ...older[4], month: "Oktober", price: "7,50", with: "" },
+  { ...older[5], month: "Oktober", price: "8,00", with: "" },
+  { ...older[0], month: "September", price: "7,90", with: "Brombeerpüree, Tonic Water Berry, hausgemachte Limonade, Matcha, Minze und Limette." },
 ];
 const film = shown(photos.film, b.live);
+const next = shown(photos.special, b.live);
 const rooms = [
   { img: "olive", alt: "Gastraum mit großem Olivenbaum, runden Kugelsesseln und Holztischen" },
   { img: "neon", alt: "Sitzecke mit Olivenbaum unter dem Neon-Schriftzug Coffee" },
@@ -95,6 +98,15 @@ const rooms = [
             {s.price && <p class="price">{s.price}</p>}
           </li>
         ))}
+        {next && (
+          <li class="next" data-name="Nächstes Special" data-tag="Bald">
+            <img src={next} alt={photos.special.alt} width="907" height="907" loading="lazy" />
+            <p class="sample">{SAMPLE}</p>
+            <p class="month">Bald</p>
+            <h3>Nächstes Special</h3>
+            <p class="with">Hier steht das Getränk des nächsten Monats.</p>
+          </li>
+        )}
       </ul>
       <div class="picker" data-picker hidden></div>
     </div>
@@ -141,7 +153,7 @@ const rooms = [
 <script>
   import { business } from "../data/business.ts";
   import { addDays, berlin, longDate, spansOn } from "../lib/hours.ts";
-  import { holidays } from "../lib/holidays.ts";
+  import { holidays, holidayNames } from "../lib/holidays.ts";
 
   // ---------- open or closed, short: the full sentence stands with the opening hours ----------
   function openNow(now: Date): string {
@@ -254,6 +266,11 @@ const rooms = [
   const stories = document.querySelector<HTMLElement>(".stories");
   if (header && stories) new IntersectionObserver(([s]) => header.classList.toggle("shown", !s.isIntersecting && s.boundingClientRect.top < 0)).observe(stories);
 
+  // ---------- the bottom bar steps aside while the form is filled in ----------
+  const bar = document.querySelector<HTMLElement>(".bar");
+  const book = document.querySelector<HTMLElement>(".book");
+  if (bar && book) new IntersectionObserver(([s]) => bar.classList.toggle("away", s.isIntersecting), { rootMargin: "0px 0px -45% 0px" }).observe(book);
+
   // ---------- bottom bar: show where you are ----------
   const links = [...document.querySelectorAll<HTMLAnchorElement>(".bar a")];
   const watch = new IntersectionObserver((seen) => seen.forEach((s) => {
@@ -267,7 +284,8 @@ const rooms = [
   const date = berlin(new Date()).date;
   const holiday = !!business.holidays && holidays(Number(date.slice(0, 4)), business.holidays.state).includes(date) && spansOn(business, date).length > 0;
   const own = [...document.querySelectorAll<HTMLElement>("#zeiten .closure")].filter((p) => date >= p.dataset.from! && date <= p.dataset.until!);
-  own.forEach((p) => p.setAttribute("aria-current", "date"));
+  const holidayName = business.holidays ? holidayNames(Number(date.slice(0, 4)), business.holidays.state)[date] : undefined;
+  own.forEach((p) => { p.setAttribute("aria-current", "date"); if (holidayName) p.dataset.name = holidayName; });
   const days = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
   document.querySelectorAll<HTMLElement>("#zeiten .hours > div").forEach((row) => {
     if (own.length) return; // today has its own line below

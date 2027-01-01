@@ -92,9 +92,10 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .brand-name small { display: block; margin-top: 4px; font: 700 .6875rem/1.4 Karla, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--honey); }
 .top-nav { display: none; }
 .follow { display: none; }
-.bar { position: fixed; z-index: 30; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 4px; max-width: 520px; margin: 0 auto; padding: 6px; border-radius: 99px; background: rgb(251 248 241 / .94); backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgb(31 53 41 / .28); }
+.bar { position: fixed; z-index: 30; left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); display: flex; gap: 4px; max-width: 520px; margin: 0 auto; padding: 6px; border-radius: 99px; background: rgb(251 248 241 / .94); backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgb(31 53 41 / .28); transition: translate .3s var(--ease), visibility .3s; }
 .bar a { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 50px; padding: 0 8px; border-radius: 99px; font-weight: 700; font-size: min(.9375rem, 4.6vw); line-height: 1.15; text-align: center; text-decoration: none; transition: transform .16s var(--ease), background-color .2s; }
 .bar a:active { transform: scale(.96); }
+.bar.away { translate: 0 calc(100% + 30px); visibility: hidden; }
 .bar a[aria-current="true"] { background: var(--sand); }
 .bar a:last-child { flex-grow: 1.5; background: var(--gold); color: var(--night); }
 
@@ -123,11 +124,12 @@ input, select, textarea { font-size: max(1rem, 16px); }
 @media (min-width: 740px) { .side { display: block; } }
 .slide { position: absolute; inset: 0; }
 .slide > img, .slide > video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.slide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(8 18 12 / .5), transparent 16% 48%, rgb(8 18 12 / .92) 82%); pointer-events: none; }
+.slide::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(8 18 12 / .5), transparent 16% 40%, rgb(8 18 12 / .78) 64%, rgb(8 18 12 / .92) 82%); pointer-events: none; }
 .slide-cut { background: radial-gradient(120% 70% at 50% 34%, #f6e2ae, #b8934e 52%, #1f3529 100%); }
 .slide-cut > img { position: absolute; left: 7%; top: 12%; width: 86%; height: 52%; object-fit: contain; filter: drop-shadow(14px 22px 18px rgb(10 25 10 / .45)); animation: land .6s var(--ease); }
 @keyframes land { from { transform: translateY(-30px) rotate(-6deg); opacity: 0; } }
-.slide-words { position: absolute; z-index: 3; left: 20px; right: 20px; bottom: calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 8px; justify-items: start; }
+.slide-words { position: absolute; z-index: 3; left: 20px; right: 20px; bottom: calc(24px + env(safe-area-inset-bottom)); display: grid; gap: 8px; justify-items: start; text-shadow: 0 1px 3px rgb(0 0 0 / .6); }
+.slide-words .btn, .slide-words .sample { text-shadow: none; }
 /* phone turned sideways: the drink beside the words, not behind them */
 @media (max-height: 500px) {
   .slide-cut > img { z-index: 1; left: auto; right: 3%; width: 44%; height: 66%; top: 18%; }
@@ -149,7 +151,7 @@ input, select, textarea { font-size: max(1rem, 16px); }
 
 /* ---------- hero ---------- */
 .hero { max-width: 1180px; margin: 0 auto; padding: 16px 0 0; }
-.hero h1 { font: 700 clamp(2rem, 9.3vw, 3.4rem)/1.08 var(--heading); letter-spacing: -.01em; color: var(--night); padding: 6px var(--pad) 0; }
+.hero h1 { font: 700 min(clamp(2rem, 9.3vw, 3.4rem), 12vw)/1.08 var(--heading); letter-spacing: -.01em; color: var(--night); padding: 6px var(--pad) 0; }
 .hero h1 span { font-style: italic; font-weight: 400; color: var(--amber); }
 .sub { padding: 8px var(--pad) 12px; color: var(--soft); }
 /* the café itself behind the drink: the counter under the green of the live site, lamp light, a wooden top */
@@ -176,7 +178,7 @@ input, select, textarea { font-size: max(1rem, 16px); }
 
 /* ---------- sections ---------- */
 .block { max-width: 1180px; margin: 0 auto; padding: 64px var(--pad) 0; }
-.block h2 { font: 700 clamp(2.1rem, 10vw, 4rem)/1.05 var(--heading); color: var(--night); }
+.block h2 { font: 700 min(clamp(2.1rem, 10vw, 4rem), 12vw)/1.05 var(--heading); color: var(--night); }
 .lede { margin-top: 8px; font: italic 400 1.125rem/1.45 var(--heading); color: var(--soft); }
 .lead { margin-top: 12px; max-width: 34rem; color: var(--soft); }
 
@@ -190,10 +192,11 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .tabbed .panel.on { animation: settle .35s var(--ease); }
 @keyframes settle { from { transform: translateY(14px); opacity: 0; } }
 .panel-head { position: relative; display: flex; align-items: flex-end; min-height: 240px; margin-bottom: 10px; padding: 20px 18px; border-radius: var(--card); background: var(--night); color: var(--cream); isolation: isolate; overflow: clip; }
-.panel-head h3 { font: 700 clamp(1.7rem, 8vw, 2.4rem)/1.1 var(--heading); hyphens: manual; }
+.panel-head h3 { font: 700 min(clamp(1.7rem, 8vw, 2.4rem), 11vw)/1.1 var(--heading); hyphens: manual; }
 .panel-head h3 span { display: block; margin-top: 6px; font: 400 .9375rem/1.35 Karla, sans-serif; }
 .panel-head > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; z-index: -2; }
-[data-panel="matcha"] .panel-head > img { object-position: 50% 80%; } /* the slice and the powder, not the glass from the first screen again */
+[data-panel="matcha"] .panel-head { min-height: 320px; }
+[data-panel="matcha"] .panel-head > img { object-position: 50% 40%; } /* the cup with the café's name on it, above the title */
 .panel-head::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 44%, rgb(18 32 24 / .86)); }
 .panel-head.empty { flex-direction: column; align-items: stretch; justify-content: space-between; gap: 18px; min-height: 0; }
 .panel-head.empty::after { display: none; }
@@ -229,9 +232,11 @@ em.tag { position: static; display: inline-block; margin-left: 8px; padding: 1px
 .specials h3 { font: 600 1.3rem/1.25 var(--heading); color: var(--night); }
 .specials .with { margin-top: 6px; font-size: .875rem; }
 .specials .price { margin-top: auto; padding-top: 10px; font: 600 1.6rem/1.2 var(--heading); }
-.specials .film { position: relative; margin-top: -44px; padding: 0 0 22px; overflow: hidden; }
+.specials :is(.next, .film) { position: relative; margin-top: -44px; padding: 0 0 22px; overflow: hidden; }
+.specials .next > img { align-self: stretch; width: 100%; height: 232px; margin: 0; object-fit: cover; object-position: 50% 40%; filter: none; } /* only with the AI set (photos.ts) */
 .reel { position: relative; align-self: stretch; height: 330px; }
 .reel video { width: 100%; height: 100%; object-fit: cover; object-position: 50% 72%; }
+.specials .next > :not(img, .sample), .specials .film > :not(.reel, .sample) { margin-inline: 18px; }
 .pause { position: absolute; right: 10px; bottom: 10px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(251 248 241 / .92); color: var(--night); font-size: .8125rem; }
 .pause[hidden] { display: none; }
 .slide-words .sample { position: static; }
@@ -248,7 +253,7 @@ em.tag { position: static; display: inline-block; margin-left: 8px; padding: 1px
 .visit { border-radius: var(--card); overflow: hidden; background: var(--night); color: var(--cream); }
 .visit > img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
 .visit-body { padding: 26px 18px; }
-.visit h2 { font-size: clamp(1.9rem, 9vw, 3.2rem); color: var(--cream); }
+.visit h2 { font-size: min(clamp(1.9rem, 9vw, 3.2rem), 10vw); color: var(--cream); }
 .visit address { margin-top: 14px; font-size: 1.0625rem; }
 .visit .now { margin-top: 16px; font-weight: 700; color: var(--honey); }
 .hours { margin-top: 12px; }
@@ -258,9 +263,9 @@ em.tag { position: static; display: inline-block; margin-left: 8px; padding: 1px
 .visit-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 
 /* ---------- booking form ---------- */
-.demo { display: inline-block; margin-top: 14px; padding: 6px 14px; border-radius: 99px; background: var(--honey); color: var(--night); font-size: .875rem; font-weight: 700; }
+.demo { display: inline-block; margin-top: 14px; padding: 8px 14px; border-radius: var(--radius); background: var(--honey); color: var(--night); font-size: .875rem; font-weight: 700; }
 .book-head { padding: 26px 18px 22px; border-radius: var(--card) var(--card) 0 0; background: var(--night); color: var(--cream); max-width: 36rem; }
-.block .book-head h2 { font-size: clamp(1.9rem, 9vw, 3.2rem); color: var(--cream); }
+.block .book-head h2 { font-size: min(clamp(1.9rem, 9vw, 3.2rem), 10vw); color: var(--cream); }
 .book-head .lead { color: var(--cream); }
 .book { padding: 20px 14px; border-radius: 0 0 var(--card) var(--card); background: var(--paper); max-width: 36rem; }
 /* tablets: the booking block stands in the middle, and a menu picture is more than a strip */
@@ -269,6 +274,7 @@ em.tag { position: static; display: inline-block; margin-left: 8px; padding: 1px
   .panel-head:not(.empty) { min-height: 360px; }
 }
 .closure[aria-current]::before { content: "Heute · "; font-weight: 700; }
+.closure[aria-current][data-name]::before { content: "Heute (" attr(data-name) ") · "; }
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .form legend { font: 600 1.3rem var(--heading); color: var(--night); margin-bottom: 8px; }
 .form p { margin: 0; }
@@ -317,13 +323,25 @@ main > p { margin-top: 8px; }
   .bar a { min-height: 44px; }
 }
 
-/* ---------- phone turned sideways: words left, drink right ---------- */
+/* ---------- phone turned sideways: words left, drink right, open or closed without scrolling ---------- */
 @media (max-width: 899px) and (max-height: 500px) and (min-width: 600px) {
-  .hero { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; align-items: start; }
-  .hero h1 { grid-area: 1 / 1; }
-  .fact { grid-area: 2 / 1; margin: 6px var(--pad) 0; }
-  .stage { grid-area: 1 / 2 / 3 / 3; height: 250px; }
-  .bar { left: auto; right: max(10px, env(safe-area-inset-right)); width: 360px; margin: 0; }
+  .top { padding-top: calc(6px + env(safe-area-inset-top)); }
+  .brand img { width: 40px; height: 40px; }
+  .brand-name small, .drip { display: none; }
+  .stories { padding-top: 4px; }
+  .ring { width: 48px; height: 42px; }
+  .story { font-size: .75rem; }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; align-items: start; padding-top: 8px; }
+  .hero h1 { grid-area: 1 / 1; font-size: 1.75rem; padding-bottom: 4px; }
+  .fact { grid-area: 2 / 1; margin: 4px var(--pad) 0; padding: 8px 14px; }
+  .stage { grid-area: 1 / 2 / 3 / 3; height: clamp(210px, calc(100svh - 140px), 320px); }
+  .glasses { inset-block-start: 56px; }
+  .bar { left: max(10px, env(safe-area-inset-left)); right: auto; width: calc(50% - 20px); margin: 0; }
+  .bar a { font-size: min(.9375rem, 18px); }
+  .visit { display: grid; grid-template-columns: 1fr 1.6fr; }
+  .visit-body { padding: 14px 18px; }
+  .visit h2 { font-size: 1.5rem; }
+  .visit > img { height: 100%; aspect-ratio: auto; }
 }
 
 /* ---------- motion that follows the reader: only transform, and only where the browser can tie it to the scrolling ---------- */
@@ -407,6 +425,9 @@ main > p { margin-top: 8px; }
   .staged .specials li.film.on > .reel { grid-area: 1 / 1 / 7 / 2; height: 100%; }
   .staged .specials .reel video { position: absolute; inset: 0; } /* the film must not set the height of the stage */
   .staged .specials li.film.on > :not(.reel, .sample) { margin-inline: 0; }
+  .staged .specials li.next.on { position: relative; padding: 0 48px 0 0; }
+  .staged .specials li.next.on > img { width: 100%; height: 100%; min-height: 540px; object-fit: cover; animation: none; }
+  .staged .specials li.next.on > .sample { grid-area: 1 / 1; position: static; justify-self: start; align-self: start; margin: 14px; z-index: 1; }
   .staged .picker { display: grid; align-content: stretch; gap: 8px; }
   .picker button { display: grid; align-content: center; justify-items: start; gap: 2px; padding: 12px 22px; border: 0; border-radius: var(--card); background: var(--paper); text-align: left; font: 600 1.0625rem/1.3 var(--heading); color: var(--night); transition: background-color .2s, transform .16s var(--ease); }
   .picker button:hover { background: var(--sand); }

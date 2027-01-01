@@ -32,7 +32,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
         <legend>Personen</legend>
         <div class="times">{Array.from({ length: f.people.max }, (_, i) => <label><input type="radio" name="people" value={f.people!.more && i + 1 === f.people!.max ? `${i + 1}+` : i + 1} checked={i === 0} />{f.people!.more && i + 1 === f.people!.max ? `${i + 1}+` : i + 1}</label>)}</div>
       </fieldset>
-      {f.people.more && <p class="wide note">{f.people.more}</p>}
+      {f.people.more && <p class="field wide" data-more hidden><label for="f-count">Wie viele Personen?</label><input id="f-count" name="count" type="number" inputmode="numeric" min={f.people.max} max="999" data-empty="Bitte die Personenzahl eingeben." disabled /></p>}
     </>}
   </>}
   <p class="field"><label for="f-name">Name</label><input id="f-name" data-empty="Bitte Ihren Namen eingeben." name="name" autocomplete="name" required maxlength="100" /></p>
@@ -152,6 +152,20 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
     get("[data-times]").addEventListener("input", (event) => { time = (event.target as HTMLInputElement).value; });
   }
 
+  // ---------- a large group says how many ----------
+  const more = form.querySelector<HTMLElement>("[data-more]");
+  function group() {
+    if (!more) return;
+    const many = !!(form.elements.namedItem("people") as RadioNodeList).value.endsWith("+");
+    const input = more.querySelector("input")!;
+    more.hidden = !many;
+    input.disabled = !many;
+    input.required = many;
+    if (!many) input.value = "";
+  }
+  form.addEventListener("change", (event) => { if ((event.target as HTMLInputElement).name === "people") group(); });
+  group();
+
   // ---------- errors ----------
   const parts: HTMLElement[] = [...form.querySelectorAll<HTMLElement>("#f-date, #f-time, .field :is(input, textarea, select)")]; // as on the page
   function problem(e: HTMLElement): string {
@@ -207,12 +221,14 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
         if (!response.ok) throw new Error(String(response.status));
       }
       const day = values.date && new Date(`${values.date}T12:00:00`).toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-      const people = values.people && `, ${values.people.replace("+", " oder mehr")} ${values.people === "1" ? "Person" : "Personen"}`;
+      const count = values.count || values.people;
+      const people = count && `, ${count} ${count === "1" ? "Person" : "Personen"}`;
       const answer = b.form.answerBy === "phone" ? `Rückruf unter ${values.phone}.` : `Antwort an ${values.email}.`;
       const chosen = day ? `${day}, ${values.time} Uhr${people ?? ""}, auf den Namen ${values.name}. ` : "";
       // The demo shows what was chosen, and never says that it arrived.
       sent.querySelector("[data-summary]")!.textContent = b.form.endpoint ? `${chosen}${answer}` : chosen && `Ihre Auswahl: ${chosen}`;
       form.reset();
+      group();
       if (booking) choose("", "");
       tried = false;
       form.hidden = true;

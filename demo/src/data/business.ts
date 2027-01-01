@@ -57,7 +57,7 @@ export const business = {
     answerBy: "mail" as "mail" | "phone",
     email: "required" as Need,
     phone: "required" as Need,
-    people: { max: 8, more: "8+ steht für 8 oder mehr Personen. Die genaue Zahl schreiben Sie bitte in die Nachricht." } as { max: number; more: string } | null,
+    people: { max: 8, more: "Bei 8+ fragen wir gleich nach der genauen Zahl." } as { max: number; more: string } | null,
     minNotice: { minutes: 0 } as Notice | Todo,
     // 60 days is our own sample for the demo (2026-12-31), not confirmed by the café. A live page asks again.
     maxDaysAhead: (live ? "TODO: Wie weit im Voraus?" : 60) as number | Todo,
