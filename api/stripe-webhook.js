@@ -4,7 +4,7 @@
 
 import {createHmac, timingSafeEqual} from 'node:crypto';
 import {toPay} from '../lib/order/pay.js';
-import {json, db, acceptOrder, getOrder, ID_RE} from '../lib/order/server.js';
+import {json, pendingOf, settle, getOrder, ID_RE} from '../lib/order/server.js';
 
 export function validSignature(payload, header, secret, now = Date.now()) {
   const parts = (header || '').split(',').map((p) => p.split('='));
@@ -25,17 +25,17 @@ export async function POST(request) {
   const id = s.metadata?.order_id;
   if (s.payment_status !== 'paid' || !ID_RE.test(id || '')) return json(200, {ok: true});
   // Fehler hier ergeben Status 500: Stripe versucht es dann erneut.
-  const [raw] = await db(['GET', `mf:pending:${id}`]);
-  if (!raw) {
+  const pending = await pendingOf(id);
+  if (!pending) {
     if (await getOrder(id)) return json(200, {ok: true});
     console.error(`Bezahlt, aber Bestellung unbekannt: ${id} ${s.payment_intent}`);
     return json(500, {error: 'Bestellung unbekannt.'});
   }
-  const {order} = JSON.parse(raw);
+  const {order} = pending;
   if (s.amount_total !== toPay(order)) {
     console.error(`Betrag passt nicht: ${id} ${s.payment_intent}`);
     return json(500, {error: 'Betrag passt nicht.'});
   }
-  await acceptOrder(order, {method: 'stripe', ref: s.payment_intent || s.id, test: !event.livemode});
+  await settle(order, s.payment_intent || s.id, !event.livemode);
   return json(200, {ok: true});
 }

@@ -7,7 +7,8 @@
 
 import {getItem} from '../lib/order/pricing.js';
 import {isTable} from '../lib/order/tables.js';
-import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, setCashPaid, shopState, openCalls, endCall, tableStates, occupyTable, freeTable, undoFree, UNDO_KEEP_MS} from '../lib/order/server.js';
+import {ID_RE, json, db, checkStaff, dayOrders, getOrder, setStation, setServed, setCashPaid, shopState, openCalls, endCall, tableStates, occupyTable, freeTable, undoFree, UNDO_KEEP_MS,
+  closeSessions, sweep, dayRefunds, seenRefund} from '../lib/order/server.js';
 
 const STATUS = ['neu', 'in-arbeit', 'fertig'];
 
@@ -22,6 +23,7 @@ async function handle(request, run) {
 
 export const GET = (request) => handle(request, async () => {
   const recent = (t) => Date.now() - t < UNDO_KEEP_MS;
+  await sweep();
   const all = await dayOrders();
   const calls = await openCalls();
   const tables = await tableStates(all, calls);
@@ -32,7 +34,8 @@ export const GET = (request) => handle(request, async () => {
     const done = Math.max(o.times.served, o.payment.method === 'cash' ? o.payment.paidAt : 0);
     return recent(done) && !(o.previous && done <= visits.get(o.table));
   });
-  return json(200, {orders, calls, tables, ...(await shopState())});
+  const refunds = (await dayRefunds()).filter((r) => !r.seen);
+  return json(200, {orders, calls, tables, refunds, ...(await shopState())});
 });
 
 export const POST = (request) => handle(request, async () => {
@@ -40,6 +43,8 @@ export const POST = (request) => handle(request, async () => {
   try { body = await request.json(); } catch { body = null; }
   const {action, id, station, status, served, item, on, table, t, ids, paid, at} = body || {};
   const bad = () => json(400, {error: 'Ungültige Anfrage.'});
+  // Fällt Stripe aus, gilt Ausverkauft bzw. Pause trotzdem; bezahlte Bestellungen werden dann beim Annehmen geprüft.
+  const closeOpen = (match) => closeSessions(match).catch((err) => console.error(err));
   if (action === 'call-done') {
     if (!isTable(table)) return bad();
     await endCall(String(table), t);
@@ -55,14 +60,20 @@ export const POST = (request) => handle(request, async () => {
     const orders = await Promise.all(ids.map((x) => getOrder(x)));
     if (!orders.every((o) => o?.payment.method === 'cash')) return bad();
     await setCashPaid(ids, paid, at);
+  } else if (action === 'refund-seen') {
+    if (typeof body.key !== 'string') return bad();
+    await seenRefund(body.key);
   } else if (action === 'soldout') {
     if (!getItem(item)) return bad();
     await db([on ? 'SADD' : 'SREM', 'mf:soldout', item]);
+    if (on) await closeOpen((order) => order.lines.some((l) => l.id === item));
   } else if (action === 'pause') {
     await db(['SET', 'mf:paused', on ? '1' : '0']);
+    if (on) await closeOpen();
   } else if (action === 'station' || action === 'served') {
     const order = ID_RE.test(id || '') ? await getOrder(id) : null;
     if (!order || !Object.hasOwn(order.stations, station)) return bad();
+    if (order.held) return json(409, {error: 'Erst kassieren: diese Bestellung ist noch nicht bezahlt.'});
     if (action === 'station') {
       if (!STATUS.includes(status)) return bad();
       await setStation(id, station, status);

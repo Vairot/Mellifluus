@@ -8,20 +8,11 @@
 
 import {priceCart} from '../lib/order/pricing.js';
 import {isTable} from '../lib/order/tables.js';
-import {cleanName, isTip, toPay, NAME_ERROR, TIP_ERROR, PAY_TEXT} from '../lib/order/pay.js';
-import {ID_RE, KEEP, json, db, today, paymentMode, stripe, acceptOrder, getOrder, shopState, overLimit, clientIp, openCalls, callService, visitOf} from '../lib/order/server.js';
+import {cleanName, isTip, NAME_ERROR, TIP_ERROR, PAY_TEXT} from '../lib/order/pay.js';
+import {ID_RE, json, today, paymentMode, stripe, acceptOrder, getOrder, shopState, overLimit, clientIp, openCalls, callService, visitOf,
+  pendingOf, setPending, generation, closeSession, confirmPaid, dayRefunds} from '../lib/order/server.js';
 
 const GONE = 'Der Tisch wurde inzwischen abgeschlossen. Bitte beginnen Sie neu.';
-
-// Kam die Zahlung an, aber (noch) kein Webhook? Dann bei Stripe nachfragen.
-async function confirm(id) {
-  const [raw] = await db(['GET', `mf:pending:${id}`]);
-  if (!raw || paymentMode() !== 'stripe') return null;
-  const {order, session} = JSON.parse(raw);
-  const s = await stripe(`checkout/sessions/${session}`);
-  if (s.payment_status !== 'paid' || s.amount_total !== toPay(order)) return null;
-  return acceptOrder(order, {method: 'stripe', ref: s.payment_intent || s.id, test: true});
-}
 
 export async function GET(request) {
   const query = new URL(request.url).searchParams;
@@ -30,13 +21,23 @@ export async function GET(request) {
   const ids = [...new Set((query.get('ids') || '').split(','))].filter((id) => ID_RE.test(id)).slice(-20);
   try {
     const orders = [];
+    const refunds = [];
     for (const id of ids) {
-      const order = await getOrder(id) || (await confirm(id) && await getOrder(id));
+      let order = await getOrder(id);
+      let refunded = (await dayRefunds(id.slice(0, 10))).filter((r) => r.id === id);
+      if (!order && !refunded.some((r) => r.done)) {
+        // Stripe gerade nicht erreichbar: die übrigen Bestellungen trotzdem zeigen.
+        try {
+          if (await confirmPaid(id)) order = await getOrder(id);
+        } catch (err) { console.error(err); }
+        refunded = (await dayRefunds(id.slice(0, 10))).filter((r) => r.id === id);
+      }
       if (order) orders.push(order);
+      else if (refunded.length) refunds.push({id, amount: refunded[0].amount, reason: refunded[0].reason, done: refunded[0].done});
     }
     const called = isTable(table) && (await openCalls()).some((c) => c.table === table) ? table : null;
     const visit = isTable(table) ? {table, id: await visitOf(table)} : null;
-    return json(200, {orders, ...(await shopState()), payment: paymentMode(), called, visit});
+    return json(200, {orders, refunds, ...(await shopState()), payment: paymentMode(), called, visit});
   } catch (err) {
     console.error(err);
     return json(502, {error: 'Gerade nicht erreichbar.'});
@@ -76,6 +77,17 @@ function checkoutForm({order, origin, expires}) {
   return form;
 }
 
+// Abbrechen: die Bezahlseite dieser Bestellung schließen. War sie schon bezahlt, kommt die Bestellung zurück.
+async function cancel(id) {
+  const order = await getOrder(id);
+  if (order) return json(200, {order});
+  const pending = await pendingOf(id);
+  if (!pending || paymentMode() !== 'stripe' || await closeSession(pending)) return json(200, {cancelled: true});
+  await confirmPaid(id);
+  const paid = await getOrder(id);
+  return json(200, paid ? {order: paid} : {cancelled: true});
+}
+
 // Auch bei „Bestellungen pausiert“ möglich (dann erst recht), aber nicht außerhalb der Öffnungszeiten.
 async function call(request, table, seen) {
   if (await overLimit(`call:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Rufe. Bitte sprechen Sie uns an der Theke an.'});
@@ -91,6 +103,10 @@ export async function POST(request) {
   if (!mode) return json(503, {error: 'Online-Bestellung ist noch nicht freigeschaltet. Bitte bestellen Sie an der Theke.'});
   let body;
   try { body = await request.json(); } catch { return json(400, {error: 'Ungültige Anfrage.'}); }
+  if (typeof body?.cancel === 'string') {
+    if (!ID_RE.test(body.cancel)) return json(400, {error: 'Ungültige Anfrage.'});
+    try { return await cancel(body.cancel); } catch (err) { console.error(err); return json(502, {error: 'Gerade nicht erreichbar.'}); }
+  }
   const {table, cart, key, method, call: isCall} = body || {};
   const tip = method === 'cash' ? 0 : body?.tip === undefined ? 0 : body.tip; // bar geht das Trinkgeld direkt an den Service
   const id = `${today()}_${key}`;
@@ -100,6 +116,8 @@ export async function POST(request) {
     if (isCall) return await call(request, String(table), body.visit);
     const done = await getOrder(id);
     if (done) return json(200, {order: done}); // Wiederholung derselben Bestellung
+    const back = (await dayRefunds()).find((r) => r.id === id);
+    if (back) return json(409, {error: `${back.reason} Der Betrag wird erstattet.`, refunded: true});
     // Alle Gäste teilen sich meist die IP des Café-WLANs, deshalb großzügig.
     if (await overLimit(`order:${clientIp(request)}`, 300, 600)) return json(429, {error: 'Zu viele Bestellungen. Bitte bestellen Sie an der Theke.'});
     const visit = await visitOf(String(table));
@@ -120,14 +138,21 @@ export async function POST(request) {
       await acceptOrder(order, method === 'cash' ? {method: 'cash', test: true} : {method: 'test', ref: id.slice(-8), test: true});
       return json(200, {order: await getOrder(id)});
     }
+    // Schon eine Bezahlseite für genau diese Bestellung? Erst nachsehen, ob sie bezahlt wurde.
+    const old = await pendingOf(id);
+    if (old && await confirmPaid(id)) {
+      const paid = await getOrder(id);
+      return paid ? json(200, {order: paid}) : json(409, {error: 'Diese Zahlung wird erstattet. Bitte bestellen Sie neu.', refunded: true});
+    }
     // 31 bis 61 Minuten gültig (Stripe verlangt mindestens 30, die Minute ist Reserve für Laufzeit und Uhrenabweichung);
     // auf halbe Stunden gerundet, damit eine Wiederholung dieselbe Stripe-Anfrage ist.
     const expires = (Math.ceil((Date.now() + 60000) / 1800000) + 1) * 1800;
     const session = await stripe('checkout/sessions', {
       form: checkoutForm({order, origin: new URL(request.url).origin, expires}),
-      idempotencyKey: `${id}:${order.total}:${tip}:${expires}`,
+      idempotencyKey: `${id}:${order.total}:${tip}:${expires}:${await generation(id)}`,
     });
-    await db(['SET', `mf:pending:${id}`, JSON.stringify({order, session: session.id})], ['EXPIRE', `mf:pending:${id}`, KEEP]);
+    if (old && old.session !== session.id) await closeSession(old); // nie zwei bezahlbare Seiten
+    await setPending(order, session.id);
     return json(200, {url: session.url, id});
   } catch (err) {
     console.error(err);

@@ -6,7 +6,7 @@ import {GROUPS, ITEMS} from '../lib/order/menu-data.js';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const menu = html.slice(html.indexOf('id="speisekarte"'), html.indexOf('id="lage"'));
 const text = (s) => s.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').trim();
-const cents = (s) => Math.round(Number(s) * 100);
+const cents = (s) => Math.round(Number(s.replace(',', '.')) * 100);
 const bare = (s) => s.replace(/\s*\(.*?\)/g, ''); // Zusatz wie "(Mercimek)"
 
 const shown = [];
@@ -22,8 +22,8 @@ for (const panel of menu.split(/(?=class="menu-panel[ "][^>]*id=)/).slice(1)) {
       const key = `${category}|${group}|${text(name)}`;
       shown.push(`${key}|${price[0]}`);
       if (price[1]) extras.push(`${key}|Double|${price[1] - price[0]}`);
-      for (const [, extra, p] of li.matchAll(/<li><span>\+ ([^<]*)<\/span><span>([\d.]+)/g)) extras.push(`${key}|${extra}|${cents(p)}`);
-      for (const [, extra, p] of li.matchAll(/mit cremigem (Ei) \+([\d.]+)/g)) extras.push(`${key}|Cremiges ${extra}|${cents(p)}`);
+      for (const [, extra, p] of li.matchAll(/<li><span>\+ ([^<]*)<\/span><span>([\d.,]+)/g)) extras.push(`${key}|${extra}|${cents(p)}`);
+      for (const [, extra, p] of li.matchAll(/mit cremigem (Ei) \+([\d.,]+)/g)) extras.push(`${key}|Cremiges ${extra}|${cents(p)}`);
     }
   }
 }
@@ -42,8 +42,8 @@ assert.deepEqual(ITEMS.map((i) => `${keyOf(i)}|${i.price}`).sort(), shown.sort()
 const own = ITEMS.flatMap((i) => i.options.filter((o) => o.id === 'size' || o.id === 'extras')
   .flatMap((o) => o.choices.filter((c) => c.price).map((c) => `${keyOf(i)}|${c.name}|${c.price}`)));
 assert.deepEqual(own.sort(), extras.sort(), 'Größen/Extras wie index.html');
-const milk = cents(menu.match(/menu-milk-price">\+([\d.]+)/)[1]);
-const bean = cents(menu.match(/Spezialitätenkaffee erhältlich \(\+([\d.]+)\)/)[1]);
+const milk = cents(menu.match(/menu-milk-price">\+([\d.,]+)/)[1]);
+const bean = cents(menu.match(/Spezialitätenkaffee erhältlich \(\+([\d.,]+)\)/)[1]);
 for (const item of ITEMS) {
   for (const option of item.options) {
     for (const c of option.choices) {
