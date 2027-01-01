@@ -106,6 +106,8 @@ form blocks those days.
   30. November" (with the year when the break crosses New Year), and the first open day after it,
   e.g. "Mittwoch, 2. Dezember" (a Tuesday is skipped, as it is the Ruhetag). `index.html` holds only empty
   elements, so search engines and AI assistants find no closure text when there is no closure.
+- **"Heute" in the hours list** follows the same facts: on a public holiday it marks the holiday row, and
+  on a closed day it shows "Betriebsurlaub" instead of the hours.
 - **The popup appears on every visit/page load.** OK, Escape or a click on the backdrop closes it for that
   page view only; nothing is stored in the browser. The reservation note stays.
 - The cookie banner is shown at the same time and stays on top (higher `z-index`). On phones the popup

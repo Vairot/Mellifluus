@@ -362,19 +362,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Opening hours: highlight today's row (the list starts on Monday)
-  const hoursList = document.getElementById('hoursList');
-  if (hoursList) {
-    const row = hoursList.children[(new Date().getDay() + 6) % 7];
-    if (row) {
-      row.classList.add('is-today');
-      const badge = document.createElement('span');
-      badge.className = 'hours-today';
-      badge.textContent = 'Heute';
-      row.querySelector('.hours-day').after(badge);
-    }
-  }
-
   // Hero background video: some mobile browsers (notably iOS Safari) silently
   // pause the video under memory/power pressure or after the tab is backgrounded,
   // and don't resume it on their own even with autoplay/loop — it just freezes
@@ -620,6 +607,30 @@ document.addEventListener('DOMContentLoaded', () => {
     hoursData.textContent = JSON.stringify(data);
   } catch (error) {
     console.error('Opening hours (JSON-LD):', error);
+  }
+
+  // Opening hours list: mark what applies today, from the same facts as the booking check.
+  // A public holiday has its own row; during the Betriebsurlaub the day's hours are replaced.
+  const hoursList = document.getElementById('hoursList');
+  if (hoursList) {
+    const today = todayStr();
+    const closingTime = closingTimeForDate(today); // null on the Ruhetag
+    const onLeave = closureActive && today >= closureFrom && today <= closureTo;
+    const row = !onLeave && closingTime && isHoliday(today)
+      ? hoursList.querySelector('.hours-holiday')
+      : hoursList.children[(new Date().getDay() + 6) % 7]; // the list starts on Monday
+    if (row) {
+      row.classList.add('is-today');
+      const badge = document.createElement('span');
+      badge.className = 'hours-today';
+      badge.textContent = 'Heute';
+      row.querySelector('.hours-day').after(badge);
+      if (onLeave && closingTime) {
+        const time = row.querySelector('.hours-time');
+        time.textContent = 'Betriebsurlaub';
+        time.classList.add('closed');
+      }
+    }
   }
 
   const lastBookingMinutes = (closingTime) => toMinutes(closingTime) - LAST_BOOKING_BEFORE_CLOSING;
