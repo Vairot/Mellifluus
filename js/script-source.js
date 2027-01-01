@@ -337,16 +337,28 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  tabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
-      panels.forEach(p => p.classList.remove('active'));
+  // WAI-ARIA tabs: only the active tab is in the Tab order, arrow keys move between tabs
+  const selectTab = (tab) => {
+    tabs.forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); t.tabIndex = -1; });
+    panels.forEach(p => p.classList.remove('active'));
 
-      tab.classList.add('active');
-      tab.setAttribute('aria-selected', 'true');
-      const panel = document.getElementById(tab.dataset.target);
-      panel.classList.add('active');
-      openFirstGroup(panel);
+    tab.classList.add('active');
+    tab.setAttribute('aria-selected', 'true');
+    tab.tabIndex = 0;
+    const panel = document.getElementById(tab.dataset.target);
+    panel.classList.add('active');
+    openFirstGroup(panel);
+  };
+  tabs.forEach((tab, i) => {
+    tab.tabIndex = tab.classList.contains('active') ? 0 : -1;
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (e) => {
+      const keys = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 };
+      if (!(e.key in keys)) return;
+      e.preventDefault();
+      const next = tabs[(keys[e.key] + tabs.length) % tabs.length];
+      selectTab(next);
+      next.focus();
     });
   });
 
@@ -367,12 +379,32 @@ document.addEventListener('DOMContentLoaded', () => {
   // pause the video under memory/power pressure or after the tab is backgrounded,
   // and don't resume it on their own even with autoplay/loop — it just freezes
   // on whatever frame it stopped at. Nudge it back to playing whenever that happens.
+  // Visitors who ask for reduced motion get the still poster; everyone can pause
+  // the video with the button in the hero's corner.
   const heroVideo = document.querySelector('.hero-video');
+  const heroVideoToggle = document.getElementById('heroVideoToggle');
   if (heroVideo) {
     heroVideo.muted = true;
+    let heroVideoStopped = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (heroVideoStopped) heroVideo.pause();
+
+    if (heroVideoToggle) {
+      const label = heroVideoToggle.querySelector('.visually-hidden');
+      const syncToggle = () => {
+        heroVideoToggle.classList.toggle('is-stopped', heroVideoStopped);
+        label.textContent = heroVideoStopped ? 'Hintergrundvideo abspielen' : 'Hintergrundvideo anhalten';
+      };
+      heroVideoToggle.addEventListener('click', () => {
+        heroVideoStopped = !heroVideoStopped;
+        if (heroVideoStopped) heroVideo.pause(); else heroVideo.play().catch(() => {});
+        syncToggle();
+      });
+      syncToggle();
+      heroVideoToggle.hidden = false;
+    }
 
     const resumeHeroVideo = () => {
-      if (document.visibilityState === 'visible' && heroVideo.paused) {
+      if (!heroVideoStopped && document.visibilityState === 'visible' && heroVideo.paused) {
         heroVideo.play().catch(() => {});
       }
     };
@@ -382,6 +414,15 @@ document.addEventListener('DOMContentLoaded', () => {
     heroVideo.addEventListener('suspend', resumeHeroVideo);
     document.addEventListener('visibilitychange', resumeHeroVideo);
     window.addEventListener('pageshow', resumeHeroVideo);
+
+    // Safari blocks autoplay in Low Power Mode (Mac and iPhone) but allows play()
+    // from a user gesture, so start the video on the visitor's first tap, click or key.
+    const gestureEvents = ['pointerdown', 'touchstart', 'keydown'];
+    const playOnGesture = () => resumeHeroVideo();
+    gestureEvents.forEach(type => document.addEventListener(type, playOnGesture, { passive: true }));
+    heroVideo.addEventListener('playing', () => {
+      gestureEvents.forEach(type => document.removeEventListener(type, playOnGesture));
+    }, { once: true });
   }
 
   // Footer year (not present on danke.html)
@@ -423,8 +464,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const reservationForm = document.getElementById('reservationForm');
   const formStatus = document.getElementById('formStatus');
 
-  // Reservation date & time: block Tuesdays, past dates, and same-day times
-  // less than two hours from now (the kitchen needs at least that much notice).
+  // Reservation date & time: block Tuesdays, past dates, same-day times less than
+  // two hours from now (the kitchen needs at least that much notice), and times
+  // later than LAST_BOOKING_BEFORE_CLOSING minutes before that day's closing time.
   const dateInput = document.getElementById('date');
   const timeInput = document.getElementById('time');
   const pad = (n) => String(n).padStart(2, '0');
@@ -478,6 +520,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeClosureNotice = () => { closureNotice.hidden = true; };
     document.querySelectorAll('[data-closure-note]').forEach((el) => { el.hidden = false; });
     closureNotice.hidden = false;
+    document.getElementById('closureOkBtn')?.focus({ preventScroll: true });
     document.getElementById('closureOkBtn')?.addEventListener('click', closeClosureNotice);
     closureNotice.addEventListener('click', (event) => {
       if (event.target === closureNotice) closeClosureNotice();
@@ -487,11 +530,51 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const minTimeForDate = (dateStr) => {
-    if (dateStr !== todayStr()) return '09:00';
-    const min = new Date(Date.now() + 2 * 60 * 60 * 1000);
-    const hhmm = `${pad(min.getHours())}:${pad(min.getMinutes())}`;
-    return hhmm > '09:00' ? hhmm : '09:00';
+  // Opening hours for reservations. Keep in sync with the hours shown in index.html.
+  const LAST_BOOKING_BEFORE_CLOSING = 30; // minutes
+  const OPENING_TIME = '09:00';
+  const CLOSING_TIMES = ['19:00', '18:00', null, '18:00', '18:00', '19:00', '19:00']; // Sunday first, null = Ruhetag
+  const HOLIDAY_CLOSING_TIME = '16:00';
+
+  const toMinutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+  const toTime = (minutes) => `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
+
+  // Easter Sunday (Gregorian calendar, anonymous algorithm)
+  const easterSunday = (year) => {
+    const a = year % 19;
+    const b = Math.floor(year / 100);
+    const c = year % 100;
+    const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+    const m = Math.floor((a + 11 * h + 22 * l) / 451);
+    const n = h + l - 7 * m + 114;
+    return new Date(year, Math.floor(n / 31) - 1, (n % 31) + 1);
+  };
+  // Public holidays in Nordrhein-Westfalen
+  const FIXED_HOLIDAYS = ['01-01', '05-01', '10-03', '11-01', '12-25', '12-26'];
+  // Days after Easter Sunday: Karfreitag, Ostermontag, Christi Himmelfahrt, Pfingstmontag, Fronleichnam
+  const EASTER_HOLIDAYS = [-2, 1, 39, 50, 60];
+  const isHoliday = (dateStr) => {
+    if (FIXED_HOLIDAYS.includes(dateStr.slice(5))) return true;
+    const easter = easterSunday(Number(dateStr.slice(0, 4)));
+    return EASTER_HOLIDAYS.some((offset) => {
+      const d = new Date(easter.getFullYear(), easter.getMonth(), easter.getDate() + offset);
+      return dateStr.slice(5) === `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    });
+  };
+  // Closing time of a day, null on the Ruhetag. No date chosen yet -> the latest one of the week.
+  const closingTimeForDate = (dateStr) => {
+    if (!dateStr) return CLOSING_TIMES.filter(Boolean).sort().pop();
+    const regular = CLOSING_TIMES[localDate(dateStr).getDay()];
+    return regular && isHoliday(dateStr) ? HOLIDAY_CLOSING_TIME : regular;
+  };
+  const lastBookingMinutes = (closingTime) => toMinutes(closingTime) - LAST_BOOKING_BEFORE_CLOSING;
+  // In minutes, so late in the evening it goes past 24:00 instead of wrapping to the morning
+  const minMinutesForDate = (dateStr) => {
+    const opening = toMinutes(OPENING_TIME);
+    if (dateStr !== todayStr()) return opening;
+    const now = new Date();
+    return Math.max(opening, now.getHours() * 60 + now.getMinutes() + 2 * 60);
   };
   const validateDate = () => {
     if (!dateInput) return;
@@ -507,24 +590,37 @@ document.addEventListener('DOMContentLoaded', () => {
       dateInput.setCustomValidity(`${range[0].toUpperCase() + range.slice(1)} sind wir im Betriebsurlaub. Bitte wählen Sie einen anderen Tag.`);
       return;
     }
-    const day = new Date(dateInput.value + 'T00:00:00').getDay();
-    if (day === 2) {
+    const closingTime = closingTimeForDate(dateInput.value);
+    if (!closingTime) {
       dateInput.setCustomValidity('Dienstags ist Ruhetag. Bitte wählen Sie einen anderen Tag.');
+    } else if (minMinutesForDate(dateInput.value) > lastBookingMinutes(closingTime)) {
+      dateInput.setCustomValidity('Für heute sind leider keine Reservierungen mehr möglich. Bitte wählen Sie einen anderen Tag.');
     } else {
       dateInput.setCustomValidity('');
     }
   };
   const validateTime = () => {
     if (!dateInput || !timeInput) return;
-    const minTime = minTimeForDate(dateInput.value);
+    const closingTime = closingTimeForDate(dateInput.value);
+    const minMinutes = minMinutesForDate(dateInput.value);
+    // Ruhetag, or too late for today: validateDate already refuses the day itself
+    if (!closingTime || minMinutes > lastBookingMinutes(closingTime)) {
+      timeInput.setCustomValidity('');
+      return;
+    }
+    const minTime = toTime(minMinutes);
+    const maxTime = toTime(lastBookingMinutes(closingTime));
     timeInput.setAttribute('min', minTime);
+    timeInput.setAttribute('max', maxTime);
     if (!timeInput.value) { timeInput.setCustomValidity(''); return; }
     if (timeInput.value < minTime) {
       timeInput.setCustomValidity(dateInput.value === todayStr()
         ? 'Bitte wählen Sie eine Uhrzeit mindestens zwei Stunden im Voraus.'
-        : 'Bitte wählen Sie eine Uhrzeit ab 09:00 Uhr.');
-    } else if (timeInput.value > '19:00') {
-      timeInput.setCustomValidity('Bitte wählen Sie eine Uhrzeit bis 19:00 Uhr.');
+        : `Bitte wählen Sie eine Uhrzeit ab ${OPENING_TIME} Uhr.`);
+    } else if (timeInput.value > maxTime) {
+      timeInput.setCustomValidity(dateInput.value
+        ? `An diesem Tag schließen wir um ${closingTime} Uhr. Reservierungen sind bis ${maxTime} Uhr möglich.`
+        : `Bitte wählen Sie eine Uhrzeit bis ${maxTime} Uhr.`);
     } else {
       timeInput.setCustomValidity('');
     }
