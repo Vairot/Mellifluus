@@ -1,0 +1,112 @@
+---
+// The café's own film (24 s, Full HD, shot in the café), cut into five shots. Scrolling leads from one to the next;
+// inside a shot the video runs. Without JavaScript, with reduced motion or with data saving the five stills stand one under the other.
+import { business as b } from "../data/business.ts";
+const shots = [
+  { id: "mahlen", words: "Frisch gemahlen.", alt: "Die Kaffeemühle mahlt direkt in den Siebträger" },
+  { id: "bruehen", words: "Espresso, Tropfen für Tropfen.", alt: "Espresso läuft aus dem Siebträger in zwei Becher" },
+  { id: "milch", words: "Milch, fein aufgeschäumt.", alt: "Milch wird in der Kanne aufgeschäumt" },
+  { id: "herz", words: "Und dann für Sie.", alt: "Eine Tasse mit Milchschaum-Muster auf der Kaffeemaschine" },
+  { id: "licht", words: "Kommen Sie vorbei.", alt: "Große Glühlampe vor dem Neon-Schriftzug Café Mellifluus" },
+];
+---
+<section class="movie" id="film" data-reel aria-label="Film aus unserem Café">
+  <div class="movie-stage">
+    {shots.map((s, i) => (
+      <figure class="shot">
+        <div class="shot-picture">
+          <picture>
+            <source media="(min-width: 900px)" srcset={`/video/reel/${s.id}-l.webp`} />
+            <img src={`/video/reel/${s.id}-p.webp`} alt={s.alt} width="810" height="1080" loading="lazy" />
+          </picture>
+          <video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" data-shot={`/video/reel/${s.id}`}></video>
+        </div>
+        <figcaption>
+          {i === 0 && <span class="label">Aus unserem Café</span>}
+          <span class="words">{s.words}</span>
+          {i === shots.length - 1 && <span class="movie-end"><span class="now" data-today hidden></span><a class="btn" href="#reservieren">Tisch reservieren</a></span>}
+        </figcaption>
+      </figure>
+    ))}
+    <button type="button" class="movie-pause" data-reel-pause hidden aria-label="Film anhalten">❚❚</button>
+    <p class="movie-steps" aria-hidden="true">{shots.map(() => <i></i>)}</p>
+  </div>
+</section>
+
+<script>
+  const reel = document.querySelector<HTMLElement>("[data-reel]");
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const saving = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (reel && !calm && !saving) {
+    const stage = reel.querySelector<HTMLElement>(".movie-stage")!;
+    const shots = [...reel.querySelectorAll<HTMLElement>(".shot")];
+    const videos = shots.map((s) => s.querySelector("video")!);
+    const steps = [...reel.querySelectorAll<HTMLElement>(".movie-steps i")];
+    const pause = reel.querySelector<HTMLButtonElement>("[data-reel-pause]")!;
+    const wide = matchMedia("(min-width: 900px)");
+    reel.classList.add("on");
+    pause.hidden = false;
+
+    let seen = false, stopped = false, target = 0, at = 0, raf = 0, last = 0;
+    const load = (v: HTMLVideoElement) => {
+      const src = `${v.dataset.shot}-${wide.matches ? "l" : "p"}.mp4`;
+      if (v.getAttribute("src") !== src) v.src = src;
+    };
+    v_ready();
+    function v_ready() { videos.forEach((v) => v.addEventListener("playing", () => v.classList.add("ready"))); }
+    /** Only the shot in view and the one coming run. */
+    function play() {
+      const i = Math.floor(at + 0.001), next = Math.ceil(at - 0.001);
+      videos.forEach((v, n) => {
+        if (seen && !stopped && !document.hidden && (n === i || n === next)) { load(v); v.play().catch(() => {}); }
+        else v.pause();
+      });
+    }
+    /** at = 0 is the first shot, 1 the second; between them the next one wipes up over the one before. */
+    function draw() {
+      shots.forEach((s, n) => {
+        const t = Math.min(1, Math.max(0, at - n + 1)); // how far this shot has arrived
+        const out = Math.min(1, Math.max(0, at - n)); // how far the next one covers it
+        s.style.setProperty("--in", t.toFixed(4));
+        s.style.setProperty("--out", out.toFixed(4));
+        s.style.visibility = at - n > -1 && at - n < 1 ? "visible" : "hidden";
+        s.toggleAttribute("inert", Math.round(at) !== n);
+      });
+      steps.forEach((d, n) => d.style.setProperty("--fill", String(Math.min(1, Math.max(0, at - n + 1)))));
+    }
+    let shown = -1;
+    function tick(now: number) {
+      raf = 0;
+      const dt = last ? Math.min(64, now - last) : 16;
+      last = now;
+      at += (target - at) * (1 - Math.exp(-dt / 110));
+      if (Math.abs(target - at) < 0.002) at = target;
+      draw();
+      const pair = Math.floor(at + 0.001) * 10 + Math.ceil(at - 0.001);
+      if (pair !== shown) { shown = pair; play(); }
+      if (at !== target) raf = requestAnimationFrame(tick);
+    }
+    function move() {
+      const box = reel!.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, -box.top / (box.height - stage.offsetHeight || 1)));
+      // each shot rests for a moment before the next one comes
+      const raw = p * (shots.length - 1), i = Math.floor(raw), f = raw - i;
+      const eased = Math.min(1, Math.max(0, (f - 0.18) / 0.64));
+      target = i + eased * eased * (3 - 2 * eased);
+      if (!raf) { last = 0; raf = requestAnimationFrame(tick); }
+    }
+    addEventListener("scroll", () => { if (seen) move(); }, { passive: true });
+    addEventListener("resize", move);
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; move(); play(); }, { rootMargin: "40% 0px" }).observe(reel);
+    document.addEventListener("visibilitychange", play);
+    wide.addEventListener("change", play);
+    pause.addEventListener("click", () => {
+      stopped = !stopped;
+      pause.textContent = stopped ? "▶" : "❚❚";
+      pause.setAttribute("aria-label", stopped ? "Film abspielen" : "Film anhalten");
+      play();
+    });
+    move();
+    draw();
+  }
+</script>

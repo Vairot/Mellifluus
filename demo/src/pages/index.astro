@@ -3,6 +3,7 @@ import Site from "../layouts/Site.astro";
 import Stories from "../components/Stories.astro";
 import Menu from "../components/Menu.astro";
 import Hours from "../components/Hours.astro";
+import Reel from "../components/Reel.astro";
 import Form from "../components/Form.astro";
 import { photos, shown, SAMPLE, SAMPLE_FILM, POSTER } from "../data/photos.ts";
 import { business as b } from "../data/business.ts";
@@ -48,6 +49,8 @@ const rooms = [
     <h1>Matcha,<br /> <span>zwölf Mal</span> auf&nbsp;Eis.</h1>
     <p class="sub">Specialty Coffee, Frühstück und Waffeln in der Mindener Altstadt.</p>
     <div class="stage" data-stage>
+      <div class="glow" aria-hidden="true"><video muted loop playsinline preload="none" poster="/video/reel/glow.webp" data-glow></video></div>
+      <button type="button" class="glow-pause" data-glow-pause hidden aria-label="Bewegung anhalten">❚❚</button>
       <svg class="comb" viewBox="-30 -30 300 200" aria-hidden="true"><path fill="#fdf3d6" fill-opacity=".55" d="M117 0L104 23L76 23L63 0L76 -23L104 -23ZM162 78L148 101L122 101L108 78L121 55L148 55ZM207 52L194 75L166 75L153 52L166 29L194 29Z"/><path fill="none" stroke="#fdf3d6" stroke-width="3" d="M72 78L58 101L32 101L18 78L31 55L58 55ZM117 52L104 75L76 75L63 52L76 29L104 29ZM162 26L148 49L122 49L108 26L121 3L148 3ZM207 0L194 23L166 23L153 0L166 -23L194 -23ZM252 26L238 49L212 49L198 26L212 3L238 3ZM252 78L238 101L212 101L198 78L212 55L238 55ZM207 104L194 127L166 127L153 104L166 81L194 81Z"/></svg>
       <div class="glasses" data-glasses>
         {drinks.map((d, i) => <img class:list={["glass", i === 0 && "on"]} src={d.img} alt={d.alt} width={d.w} height={d.h} data-name={d.name} data-when={d.when} draggable="false" />)}
@@ -65,6 +68,7 @@ const rooms = [
       <p>{b.street}, {b.zip} {b.city}</p>
     </div>
   </section>
+  <Reel />
   <div class="drip" aria-hidden="true"></div>
 
   <section class="block" id="karte">
@@ -179,6 +183,39 @@ const rooms = [
   setInterval(showOpen, 60000);
 
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const saving = !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+
+  // ---------- behind the glass: runs while the first screen is in view, a button stops it ----------
+  const glow = document.querySelector<HTMLVideoElement>("[data-glow]");
+  if (glow && !still && !saving) {
+    const button = document.querySelector<HTMLButtonElement>("[data-glow-pause]")!;
+    let wanted = true, seen = true;
+    const run = () => { if (wanted && seen) glow.play().catch(() => {}); else glow.pause(); };
+    glow.src = "/video/reel/glow.mp4";
+    glow.playbackRate = 0.7;
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      wanted = !wanted;
+      button.textContent = wanted ? "❚❚" : "▶";
+      button.setAttribute("aria-label", wanted ? "Bewegung anhalten" : "Bewegung abspielen");
+      run();
+    });
+    new IntersectionObserver(([e]) => { seen = e.isIntersecting; run(); }).observe(glow);
+  }
+
+  // ---------- entrances: what is still below the screen comes in once ----------
+  if (!still) {
+    const arrive = new IntersectionObserver((found) => found.forEach((f) => {
+      if (!f.isIntersecting) return;
+      f.target.classList.add("in");
+      arrive.unobserve(f.target);
+    }), { rootMargin: "0px 0px -8% 0px" });
+    document.querySelectorAll<HTMLElement>(".block > h2, .block > .lede, .title-row, .rooms li, .visit > img, .visit-body, .book-head").forEach((e) => {
+      if (e.getBoundingClientRect().top < innerHeight) return;
+      e.classList.add("wait");
+      arrive.observe(e);
+    });
+  }
   // ---------- the glass on the hero: swipe or tap the arrows ----------
   const stage = document.querySelector<HTMLElement>("[data-stage]")!;
   const arrows = [...stage.querySelectorAll<HTMLButtonElement>("[data-turn-drink]")];

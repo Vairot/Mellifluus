@@ -7,6 +7,9 @@ First screen: `orange-cut.webp` (cut out). Menu: `orange.webp` (Matcha), `espres
 `waffel.webp` (Süßes, cut from a poster, the paper behind it is continued above and below).
 The drinks cut out from the specials posters are from there too (December: 29.11.2026).
 `lamp`, `ceiling`, `latte`, `pour` and the street pictures are frames from the café's own video.
+The film after the first screen and the soft light behind the drink (`video/reel/`) are cut from the same video
+(24 s, Full HD, on the Mac: `Work/Mellifluus-qrtest/assets/video/hero-background.mp4`): grinder, espresso, milk,
+latte art, lamp, slowed to 80 %. The owner confirms it like the photos.
 
 **Still made with AI** (Google Flow, 31 December 2026), each marked on the page. With `live: true` they are never shown.
 
