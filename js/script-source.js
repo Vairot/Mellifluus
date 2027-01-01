@@ -409,10 +409,12 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
-    // The video file is picked once, by screen shape: pick again when a phone is turned.
+    // The video file is picked once, by screen shape. A phone turned sideways needs the full
+    // picture; it then keeps it, because the full one fits an upright screen too.
     const fullSource = heroVideo.querySelector('source[media]');
     if (fullSource) {
-      window.matchMedia(fullSource.media).addEventListener('change', () => {
+      window.matchMedia(fullSource.media).addEventListener('change', (event) => {
+        if (!event.matches || heroVideo.currentSrc === fullSource.src) return;
         heroVideo.autoplay = !heroVideoStopped;
         heroVideo.load();
         resumeHeroVideo();
