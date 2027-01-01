@@ -2,6 +2,7 @@
 // The café's own film (24 s, Full HD, shot in the café), cut into five shots. Scrolling leads from one to the next;
 // inside a shot the video runs. Without JavaScript, with reduced motion or with data saving the five stills stand one under the other.
 import { business as b } from "../data/business.ts";
+import { blur } from "../data/blur.ts";
 const shots = [
   { id: "mahlen", words: "Frisch gemahlen.", alt: "Die Kaffeemühle mahlt direkt in den Siebträger" },
   { id: "bruehen", words: "Espresso, Tropfen für Tropfen.", alt: "Espresso läuft aus dem Siebträger in zwei Becher" },
@@ -14,12 +15,12 @@ const shots = [
   <div class="movie-stage">
     {shots.map((s, i) => (
       <figure class="shot">
-        <div class="shot-picture">
+        <div class="shot-picture" style={`--lq:url(${blur[s.id].p});--lq-wide:url(${blur[s.id].l})`}>
           <picture>
             <source media="(min-width: 900px)" srcset={`/video/reel/${s.id}-l.webp`} />
             <img src={`/video/reel/${s.id}-p.webp`} alt={s.alt} width="810" height="1080" loading="lazy" />
           </picture>
-          <video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" data-shot={`/video/reel/${s.id}`}></video>
+          <video muted playsinline preload="none" aria-hidden="true" tabindex="-1" data-shot={`/video/reel/${s.id}`}></video>
         </div>
         <figcaption>
           {i === 0 && <span class="label">Aus unserem Café</span>}
@@ -54,12 +55,18 @@ const shots = [
     };
     v_ready();
     function v_ready() { videos.forEach((v) => v.addEventListener("playing", () => v.classList.add("ready"))); }
+    const running = new Set<number>();
     /** Only the shot in view and the one coming run. */
     function play() {
       const i = Math.floor(at + 0.001), next = Math.ceil(at - 0.001);
       videos.forEach((v, n) => {
-        if (seen && !stopped && !document.hidden && (n === i || n === next)) { load(v); v.play().catch(() => {}); }
-        else v.pause();
+        // the first picture of the page goes first: no film is fetched before it is there
+        if (seen && document.readyState === "complete" && !document.hidden && (n === i || n === next)) {
+          load(v);
+          // each clip plays once and rests on its last picture; when its shot comes again, it starts over
+          if (!running.has(n)) { running.add(n); v.currentTime = 0; }
+          if (stopped) v.pause(); else if (!v.ended) v.play().catch(() => {});
+        } else { v.pause(); if (n !== i && n !== next) running.delete(n); }
       });
     }
     /** at = 0 is the first shot, 1 the second; between them the next one wipes up over the one before. */
@@ -99,6 +106,7 @@ const shots = [
     addEventListener("resize", move);
     new IntersectionObserver(([e]) => { seen = e.isIntersecting; move(); play(); }, { rootMargin: "40% 0px" }).observe(reel);
     document.addEventListener("visibilitychange", play);
+    addEventListener("load", play);
     wide.addEventListener("change", play);
     pause.addEventListener("click", () => {
       stopped = !stopped;

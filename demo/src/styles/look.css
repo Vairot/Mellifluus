@@ -183,6 +183,8 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .movie { background: #0f1c14; color: var(--cream); }
 .movie-stage { position: relative; display: grid; gap: 4px; }
 .shot { position: relative; margin: 0; overflow: hidden; }
+.shot-picture { background: var(--lq) center / cover; }
+@media (min-width: 900px) { .shot-picture { background-image: var(--lq-wide); } }
 .shot-picture img { width: 100%; height: 56svh; min-height: 300px; object-fit: cover; }
 .shot video { display: none; }
 .shot::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(15 28 20 / .45), transparent 22% 48%, rgb(8 16 11 / .86)); pointer-events: none; }
@@ -194,7 +196,7 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .movie-steps { display: none; }
 /* the green of the first screen melts into the film; the last words sit over the lamp, so that shot is darker below */
 .shot:first-child::after { background: linear-gradient(var(--night), rgb(31 53 41 / 0) 20% 48%, rgb(8 16 11 / .86)); }
-.shot:last-of-type::after { background: linear-gradient(rgb(15 28 20 / .45), transparent 22% 30%, rgb(8 16 11 / .72) 62%, rgb(8 16 11 / .94)); }
+.shot:last-of-type::after { background: linear-gradient(rgb(15 28 20 / .3), transparent 20% 48%, rgb(8 16 11 / .68) 72%, rgb(8 16 11 / .9)); }
 .movie.on { height: 420svh; }
 .movie.on .movie-stage { position: sticky; top: 0; display: block; height: 100svh; overflow: hidden; }
 /* each shot rises over the one before, its corners still round while it travels */

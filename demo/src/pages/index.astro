@@ -53,7 +53,7 @@ const rooms = [
       <button type="button" class="glow-pause" data-glow-pause hidden aria-label="Bewegung anhalten">❚❚</button>
       <svg class="comb" viewBox="-30 -30 300 200" aria-hidden="true"><path fill="#fdf3d6" fill-opacity=".55" d="M117 0L104 23L76 23L63 0L76 -23L104 -23ZM162 78L148 101L122 101L108 78L121 55L148 55ZM207 52L194 75L166 75L153 52L166 29L194 29Z"/><path fill="none" stroke="#fdf3d6" stroke-width="3" d="M72 78L58 101L32 101L18 78L31 55L58 55ZM117 52L104 75L76 75L63 52L76 29L104 29ZM162 26L148 49L122 49L108 26L121 3L148 3ZM207 0L194 23L166 23L153 0L166 -23L194 -23ZM252 26L238 49L212 49L198 26L212 3L238 3ZM252 78L238 101L212 101L198 78L212 55L238 55ZM207 104L194 127L166 127L153 104L166 81L194 81Z"/></svg>
       <div class="glasses" data-glasses>
-        {drinks.map((d, i) => <img class:list={["glass", i === 0 && "on"]} src={d.img} alt={d.alt} width={d.w} height={d.h} data-name={d.name} data-when={d.when} draggable="false" />)}
+        {drinks.map((d, i) => <img class:list={["glass", i === 0 && "on"]} src={d.img} alt={d.alt} width={d.w} height={d.h} fetchpriority={i === 0 ? "high" : "low"} data-name={d.name} data-when={d.when} draggable="false" />)}
         <div class="shade" aria-hidden="true"></div>
       </div>
       <div class="choose">
@@ -220,6 +220,9 @@ const rooms = [
   const stage = document.querySelector<HTMLElement>("[data-stage]")!;
   const arrows = [...stage.querySelectorAll<HTMLButtonElement>("[data-turn-drink]")];
   arrows.forEach((b) => (b.hidden = false)); // without JavaScript there are no dead arrows
+  // on a slow line the glass arrives late: let it land then, not before anyone could see it
+  const first = stage.querySelector<HTMLImageElement>(".glass")!;
+  if (!first.complete) first.addEventListener("load", () => { first.style.animation = "none"; void first.offsetWidth; first.style.animation = ""; }, { once: true });
   const box = stage.querySelector<HTMLElement>("[data-glasses]")!;
   const glasses = [...box.querySelectorAll<HTMLImageElement>(".glass")];
   const name = stage.querySelector(".drink-tag strong")!, when = stage.querySelector(".drink-tag span")!;

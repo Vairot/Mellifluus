@@ -34,7 +34,7 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
 <nav class="stories" aria-label="Auf einen Blick">
   {stories.map((s) => (
     <a class="story" href={s.href} data-open={s.id}>
-      <span class:list={["ring", s.cut && "cut"]}><img src={s.icon} alt="" width="200" height="200" /></span>{s.label}
+      <span class:list={["ring", s.cut && "cut"]}><img src={s.icon.replace("/img/", "/img/ic/")} alt="" width="200" height="200" /></span>{s.label}
     </a>
   ))}
 </nav>
