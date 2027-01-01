@@ -14,6 +14,9 @@ hat seinen eigenen Warenkorb. „Zurück“ und die Zurück-Taste gehen einen Sc
 
 - Der Name steht auf den Bons von Küche, Bar und Service, damit alles an die richtige Person geht.
 - Barzahlung geht **sofort** in Küche und Bar, also wird gekocht, bevor kassiert ist. Wer geht, ohne zu zahlen, hat schon gegessen.
+- **Schalter „erst kassieren“:** Mit `ORDER_CASH_FIRST=1` (Vercel → Environment Variables, neu deployen) geht eine Bar-Bestellung erst
+  nach „Bezahlt“ in Küche und Bar. Bis dahin steht beim Gast „Wartet auf Zahlung“ und „Kassieren (Bar)“ oben am
+  Service-Bildschirm (mit Ton). Ohne die Variable bleibt alles wie oben. Welche Regel gilt, entscheidet der Küchenchef.
 - Der Service-Bildschirm listet unter „Kassieren (Bar)“ je Tisch und Name, was offen ist (alle Positionen aus allen Bestellungen, eine Summe), mit Tischsumme. „Bezahlt“ hakt genau
   die angezeigten Bestellungen ab, „Zurücknehmen“ korrigiert einen Fehltipp (15 Minuten lang). Offenes bleibt auch nach dem
   Servieren stehen, allerdings nur **bis Mitternacht**: vor Ladenschluss prüfen, dass die Liste leer ist.
@@ -21,6 +24,21 @@ hat seinen eigenen Warenkorb. „Zurück“ und die Zurück-Taste gehen einen Sc
 - **Trinkgeld** gibt es nur bei digitaler Zahlung (bar bekommt es der Service direkt). Es ist freiwillig und nicht vorausgewählt (Keins, 1 €, 2 €, 10 % oder eigener Betrag, höchstens 50 €). Es steht
   getrennt von Positionen, Summe und MwSt.; bei Stripe als eigene Position.
 - Die Texte zur Zahlart stehen in `lib/order/pay.js`.
+
+## Wenn beim Bezahlen etwas schiefgeht
+
+| Fall | Was passiert |
+| --- | --- |
+| Gast bricht auf der Stripe-Seite ab oder geht zurück | Die Bezahlseite wird geschlossen, der Warenkorb bleibt. |
+| Artikel wird „ausverkauft“ oder Bestellen wird pausiert, während jemand bezahlt | Offene Bezahlseiten werden geschlossen. War schon bezahlt und der Artikel ist aus: nichts geht in die Küche, der **ganze** Betrag wird erstattet. |
+| Zahlung kommt erst nach Ladenschluss (über 15 Minuten) oder am nächsten Tag an | Ebenso: nicht gemacht, Geld zurück. |
+| Zweimal bezahlt | Eine Bestellung, die zweite Zahlung wird erstattet. |
+| Stripe-Webhook kommt spät, doppelt oder gar nicht | Das Handy fragt nach, dazu prüft der Service-Bildschirm jede Minute die offenen Zahlungen. Nichts entsteht doppelt. |
+| Tisch wird freigegeben, während bezahlt wird | Die Bestellung zählt für die Gäste, die jetzt dort sitzen. |
+
+Jede Erstattung steht am Service-Bildschirm unter „Nicht gemacht, Geld zurück“ (Tisch, Name, Betrag, Grund), bis jemand
+„Erledigt“ tippt; der Gast sieht den Hinweis auf seinem Handy. Steht dort „ERSTATTUNG OFFEN“, hat Stripe die Rückzahlung
+nicht angenommen: im Stripe-Dashboard prüfen und von Hand erstatten.
 
 ## Service rufen
 
@@ -107,7 +125,7 @@ kleine Code-Änderung in `lib/order/server.js`, sobald TSE und Steuerberater gek
 
 ## Noch nicht enthalten
 
-Storno und Rückerstattung (derzeit über das Stripe-Dashboard), Beleg per E-Mail.
+Storno und Rückerstattung durch das Personal (über das Stripe-Dashboard; automatisch erstattet wird nur in den Fällen oben), Beleg per E-Mail.
 
 ## Öffnungszeiten
 

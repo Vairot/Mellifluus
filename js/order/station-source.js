@@ -234,18 +234,21 @@ function renderService() {
   const tables = state.tables || []; // noch nicht neu gestarteter Server: ohne Tische statt leerem Bildschirm
   const free = tables.filter((x) => !x.occupied).length;
   showSummary(open, state.calls.length, tables.length ? free : undefined);
+  // „Erst kassieren“: wartet eine Bestellung auf Geld, steht das Kassieren oben.
+  const collectFirst = state.orders.some((o) => o.held);
   setHtml(board, `
     ${state.calls.length ? `<h2 class="s-done-title s-call-title">Service gerufen</h2><section class="s-open s-calls">${state.calls.map(callTicket).join('')}</section>` : ''}
+    ${state.refunds?.length ? `<h2 class="s-done-title s-call-title">Nicht gemacht, Geld zurück</h2><section class="s-open">${state.refunds.map(refundTicket).join('')}</section>` : ''}
+    ${collectFirst ? cashSection() : ''}
     <section class="s-open" aria-label="Jetzt bringen">
       ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
     </section>
     ${tables.length ? `<h2 class="s-done-title">Tische · ${free} von ${tables.length} frei</h2><ul class="s-tables">${tables.map(tableTile).join('')}</ul>` : ''}
-    ${state.refunds?.length ? `<h2 class="s-done-title s-call-title">Nicht gemacht, Geld zurück</h2><section class="s-open">${state.refunds.map(refundTicket).join('')}</section>` : ''}
-    ${cashSection()}
+    ${collectFirst ? '' : cashSection()}
     ${cooking.length ? `<h2 class="s-done-title">In Zubereitung</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
     ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)}${o.name ? ` · ${esc(o.name)}` : ''} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')} ${previous(o)}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}
     ${cashUndo()}`);
-  return ready.length + state.calls.length;
+  return ready.length + state.calls.length + (state.refunds?.length || 0);
 }
 
 const viewName = isService ? 'Service' : STATION_NAMES[station];
