@@ -598,7 +598,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // dated exceptions from the same facts the booking check uses: the Betriebsurlaub and the
   // public holidays of the next twelve months. "00:00 to 00:00" means closed all day.
   const hoursData = document.querySelector('script[type="application/ld+json"]');
-  if (hoursData) {
+  // Never let a typo in that hand-edited block stop the booking checks below.
+  if (hoursData) try {
     const data = JSON.parse(hoursData.textContent);
     const addHours = (validFrom, validThrough, closes) => data.openingHoursSpecification.push({
       '@type': 'OpeningHoursSpecification',
@@ -615,6 +616,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!inClosure && isHoliday(iso)) addHours(iso, iso, closingTimeForDate(iso));
     }
     hoursData.textContent = JSON.stringify(data);
+  } catch (error) {
+    console.error('Opening hours (JSON-LD):', error);
   }
 
   const lastBookingMinutes = (closingTime) => toMinutes(closingTime) - LAST_BOOKING_BEFORE_CLOSING;

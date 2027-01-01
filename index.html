@@ -89,9 +89,9 @@
 <main id="main">
 <section class="hero" id="top">
   <video class="hero-video" autoplay muted loop playsinline poster="assets/images/hero/hero-poster.jpg" aria-hidden="true">
-    <!-- Upright phones get the second file: the middle strip of the same clip, about half the size.
+    <!-- Phones held upright get the second file: the middle strip of the same clip, about half the size.
          The full one stays first, so a browser that ignores "media" gets the full picture. -->
-    <source src="assets/video/hero-background.mp4" type="video/mp4" media="(min-width: 481px), (orientation: landscape)">
+    <source src="assets/video/hero-background.mp4" type="video/mp4" media="(min-width: 481px), (min-aspect-ratio: 7/10)">
     <source src="assets/video/hero-background-phone.mp4" type="video/mp4">
   </video>
   <div class="hero-overlay"></div>

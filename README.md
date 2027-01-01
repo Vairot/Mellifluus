@@ -190,7 +190,7 @@ page's footer, alongside a "Cookie-Einstellungen" button. The consent logic live
   full-bleed across the whole viewport (`object-fit: cover` on `.hero-video`), so on
   very large screens it can look softly upscaled — that's inherent to the source
   footage, not a bug. A higher-resolution export would sharpen it further.
-- **Phone video**: upright screens up to 480 px get `hero-background-phone.mp4`, the middle 576×720 of
+- **Phone video**: narrow, tall screens (up to 480 px, narrower than 7:10) get `hero-background-phone.mp4`, the middle 576×720 of
   the same clip (the part a phone shows), about half the size. Make it again after replacing the clip:
   `ffmpeg -i assets/video/hero-background.mp4 -an -vf crop=576:720 -c:v libx264 -preset veryslow
   -profile:v high -pix_fmt yuv420p -crf 27 -movflags +faststart assets/video/hero-background-phone.mp4`
