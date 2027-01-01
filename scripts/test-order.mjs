@@ -1,4 +1,5 @@
 // Prüft die Server-Regeln der Tisch-Bestellung (Speicher im Arbeitsspeicher, keine Netzzugriffe).
+import {infoText, NOT_ENTERED} from '../lib/order/food-info.js';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {readFileSync} from 'node:fs';
@@ -548,6 +549,31 @@ await act({action: 'station', id: k1.id, station: 'bar', status: 'in-arbeit'});
 await act({action: 'paid', ids: [k1.id], paid: false, at: released.payment.paidAt});
 assert.equal((await viewOf(k1.id)).orders[0].held, undefined, 'Angefangenes bleibt sichtbar');
 delete process.env.ORDER_CASH_FIRST;
+// „Erledigt“ bei offener Erstattung: danach wird nicht mehr zurückgezahlt
+const e1 = await order('e5e5e5e5e5e5e5e5');
+pay(e1.id);
+await soldOut(true);
+refundFails = 1;
+assert.equal((await hook(e1.id)).status, 500);
+await act({action: 'refund-seen', key: (await staffNow()).refunds.find((r) => r.id === e1.id).key});
+const paidBack = refunds.size;
+Date.now = () => t4() + 61000;
+await staffNow();
+await viewOf(e1.id);
+assert.equal((await hook(e1.id)).status, 200);
+Date.now = t4;
+assert.equal(refunds.size, paidBack, 'von Hand erstattet: nicht noch einmal');
+await soldOut(false);
+
+// Alter Küchenbildschirm: Serviertes bleibt serviert
+const v1 = (await order('f6f6f6f6f6f6f6f6', {method: 'cash'})).order;
+await act({action: 'station', id: v1.id, station: 'bar', status: 'fertig'});
+await act({action: 'served', id: v1.id, station: 'bar', served: true});
+assert.equal((await act({action: 'station', id: v1.id, station: 'bar', status: 'in-arbeit'})).status, 409);
+
+// Allergene: nichts eingetragen ist nicht dasselbe wie „keine“
+assert.deepEqual([infoText(undefined), infoText([]), infoText(['keine']), infoText(['Milch', 'Gluten'])],
+  [NOT_ENTERED, NOT_ENTERED, 'keine', 'Milch, Gluten']);
 console.error = errors;
 delete process.env.STRIPE_SECRET_KEY;
 

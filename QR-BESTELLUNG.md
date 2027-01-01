@@ -118,11 +118,22 @@ npm test        # Regeln des Bestell-Servers
 | Kasse/TSE: wie die Online-Verkäufe in die Kasse bzw. TSE kommen (z. B. fiskaly), Belegpflicht, DSFinV-K | Inhaber + Steuerberater + Kassenanbieter |
 | Datenschutzerklärung um Bestellung (inkl. Name des Gasts, mit der Bestellung 30 Tage gespeichert), Stripe und Upstash ergänzen; AGB/Widerruf prüfen | Inhaber + Rechtsberatung |
 | Trinkgeld getrennt erfassen: Kasse und steuerliche Behandlung, vor allem digitales Trinkgeld, das an das Personal weitergegeben wird | Inhaber + Steuerberater |
-| Allergene und Zusatzstoffe je Artikel (`allergens: [...]` in `lib/order/menu-data.js`) | Küche |
+| Allergene und Zusatzstoffe je Artikel eintragen (siehe unten), dazu eine schriftliche Liste im Café | Küche |
 | Anzahl und Namen der Tische | Café |
 
+**Blocker vor echtem Einsatz: Barzahlung und TSE.** Eine App, die Barzahlungen erfasst, gilt nach unserer Recherche sehr
+wahrscheinlich als elektronisches Kassensystem (§ 146a AO) und braucht dann eine zertifizierte TSE, Belege und einen Export.
+Das gilt schon, weil „Bar“ als Zahlart angeboten wird: nur den Knopf „Bezahlt“ zu entfernen reicht nicht. Entweder „Bar“
+fällt als Zahlart in der App weg, oder es wird eine TSE angebunden. Entscheidung: Inhaber mit Steuerberater. Bis dahin
+nicht mit echten Gästen und echtem Geld nutzen. (Recherche, keine Rechtsberatung.)
+
+**Allergene und Zusatzstoffe:** je Artikel in `lib/order/menu-data.js` die Felder `allergens` und `additives`, z. B.
+`"allergens": ["Milch", "Gluten (Hafer)"], "additives": ["koffeinhaltig"]`; auch die Milchsorten zur Auswahl berücksichtigen.
+Gibt es wirklich keine: `["keine"]`. Fehlt das Feld, zeigt das Artikelfenster „noch nicht eingetragen“. Danach `npm run build`.
+Keine Angaben raten: sie kommen vom Café.
+
 **Echte Zahlungen sind gesperrt:** Live-Schlüssel (`sk_live_…`) werden absichtlich ignoriert. Die Freischaltung ist eine
-kleine Code-Änderung in `lib/order/server.js`, sobald TSE und Steuerberater geklärt sind.
+kleine Code-Änderung in `lib/order/server.js`, sobald TSE und Steuerberater geklärt sind. Derzeit nimmt die echte Seite deshalb gar keine Bestellungen an, auch nicht mit „Bar“.
 
 ## Noch nicht enthalten
 

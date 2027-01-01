@@ -6,6 +6,7 @@
 import {CATEGORIES, GROUPS, ITEMS} from '../../lib/order/menu-data.js';
 import {priceCart, resolveOptions, euro, MAX_QTY} from '../../lib/order/pricing.js';
 import {watchGuest, placeOrder, findOrder, callService, cancelOrder, offlineBadge} from './store.js';
+import {FOOD_INFO, infoText} from '../../lib/order/food-info.js';
 import {TABLES, isTable} from '../../lib/order/tables.js';
 import {PAY_TEXT, NAME_MAX, NAME_ERROR, TIP_ERROR, cleanName, parseTip, toPay} from '../../lib/order/pay.js';
 import {receiptHtml, GUEST_STATION_NAMES, STATUS_TEXT, esc, setHtml, berlinDay} from './shared.js';
@@ -329,7 +330,8 @@ function openItem(id) {
       <button type="button" class="o-close" data-close aria-label="Schließen">×</button>
     </div>
     ${descOf(item) ? `<p class="o-sheet-desc">${esc(descOf(item))}</p>` : ''}
-    ${item.allergens?.length ? `<p class="o-sheet-desc">Allergene: ${esc(item.allergens.join(', '))}</p>` : ''}
+    <p class="o-sheet-desc">${FOOD_INFO.map(([field, label]) => `${label}: ${esc(infoText(item[field]))}`).join('<br>')}
+      ${FOOD_INFO.every(([field]) => item[field]?.length) ? '' : '<br>Bitte fragen Sie vor dem Bestellen unser Personal.'}</p>
     ${opts}
     <label class="o-note-label">Hinweis zum ${item.station === 'kitchen' ? 'Essen' : 'Getränk'} <small>(optional)</small>
       <input type="text" name="note" maxlength="140" placeholder="${item.station === 'kitchen' ? 'z. B. ohne Zwiebeln' : 'z. B. extra heiß, wenig Eis'}">
@@ -407,14 +409,6 @@ function suggestHtml(cart) {
 }
 
 // Mit Auswahl (Milch, Sorte …) öffnet sich der normale Dialog.
-function addSuggestion(id) {
-  const item = ITEMS.find((i) => i.id === id);
-  if (item.options.length) { openItem(id); return; }
-  addToCart({item, sel: {}, qty: 1, note: ''});
-  draw();
-  app.querySelector('h1').focus({preventScroll: true});
-}
-
 function reviewHtml() {
   const cart = basket().rows;
   const priced = price(cart);
@@ -635,6 +629,8 @@ async function pay(method, btn) {
     const result = await placeOrder({table: at, cart: rows, key, name, method, tip, visit});
     if (result.url) {
       setAwaiting(result.id, rows, name, {...from, stripe: true});
+      mine.push(result.id); // auch in localStorage: Tab zu und neu gescannt zeigt die bezahlte Bestellung
+      saveMine();
       location.href = result.url;
       return;
     }
@@ -903,7 +899,7 @@ app.addEventListener('click', (e) => {
   if (t.hasAttribute('data-call')) ringService(t);
   if (t.dataset.cat) showCategory(t.dataset.cat);
   if (t.dataset.item) openItem(t.dataset.item);
-  if (t.dataset.suggest) addSuggestion(t.dataset.suggest);
+  if (t.dataset.suggest) openItem(t.dataset.suggest); // Allergene vor dem Hinzufügen sehen
   if (t.dataset.cartQty) changeCartQty(Number(t.dataset.cartQty), Number(t.dataset.delta));
   if (t.dataset.remove) changeCartQty(Number(t.dataset.remove), -MAX_QTY);
   if (t.hasAttribute('data-pick-table')) openTablePicker();

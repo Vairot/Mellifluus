@@ -76,6 +76,8 @@ export const POST = (request) => handle(request, async () => {
     if (order.held) return json(409, {error: 'Erst kassieren: diese Bestellung ist noch nicht bezahlt.'});
     if (action === 'station') {
       if (!STATUS.includes(status)) return bad();
+      // Ein Bildschirm mit altem Stand darf Serviertes nicht zurück in die Küche holen.
+      if (order.stationServed[station]) return json(409, {error: 'Dieser Teil ist schon serviert.'});
       await setStation(id, station, status);
     } else {
       if (served && order.stations[station] !== 'fertig') return json(409, {error: 'Dieser Teil ist noch nicht fertig.'});
