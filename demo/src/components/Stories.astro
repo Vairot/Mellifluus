@@ -17,12 +17,13 @@ const stories: { id: string; label: string; icon: string; cut?: boolean; href: s
     { img: "/img/s-milk.webp", alt: "Milch wird für den Kaffee aufgeschäumt", title: "Ihre Milch", text: "Hafer, Kokos-Reis oder Vanille, +0,30.", go: { label: "Kaffee-Karte", href: "#karte", tab: "kaffee" } },
   ] },
   { id: "special", label: "Specials", icon: "/img/kirsch.webp", cut: true, href: "#special", pages: [
-    { ...(film ? { video: film, img: POSTER, alt: photos.film.alt, sample: SAMPLE_FILM } : { cut: "/img/kirsch.webp", alt: "Granatapfel-Kirsch Mocktail mit Zuckerstange" }), title: "Granatapfel-Kirsch", text: "Mocktail, Monatsspecial im Dezember.", go: { label: "Alle Specials", href: "#special" } },
-    { cut: "/img/spekulatius.webp", alt: "Spekulatius Matcha", title: "Spekulatius Matcha", text: "Monatsspecial im Dezember.", go: { label: "Alle Specials", href: "#special" } },
-    { cut: "/img/nutella.webp", alt: "Nutella Latte", title: "Nutella Latte", text: "Monatsspecial im Dezember.", go: { label: "Alle Specials", href: "#special" } },
+    { ...(film ? { video: film, img: POSTER, alt: photos.film.alt, sample: SAMPLE_FILM } : { cut: "/img/kirsch.webp", alt: "Granatapfel-Kirsch Mocktail mit Zuckerstange" }), title: "Granatapfel-Kirsch", text: "Mocktail, unser Special im Dezember.", go: { label: "Alle Specials", href: "#special" } },
+    { cut: "/img/spekulatius.webp", alt: "Spekulatius Matcha", title: "Spekulatius Matcha", text: "War unser Special im Dezember.", go: { label: "Alle Specials", href: "#special" } },
+    { cut: "/img/nutella.webp", alt: "Nutella Latte", title: "Nutella Latte", text: "War unser Special im Dezember.", go: { label: "Alle Specials", href: "#special" } },
   ] },
-  { id: "raum", label: "Raum", icon: "/img/lounge.webp", href: "#raum", pages: [
-    { img: "/img/s-lounge.webp", alt: "Sitzecke mit Olivenbaum", title: "Sitzecke", text: "Unter warmem Licht.", go: { label: "Mehr vom Raum", href: "#raum" } },
+  { id: "raum", label: "Raum", icon: "/img/olive.webp", href: "#raum", pages: [
+    { img: "/img/s-olive.webp", alt: "Großer Olivenbaum zwischen Holztischen und runden Sesseln", title: "Unter Oliven", text: "Unser Gastraum bei Tageslicht.", go: { label: "Mehr vom Raum", href: "#raum" } },
+    { img: "/img/s-neon.webp", alt: "Sitzecke mit Olivenbaum und Neon-Schriftzug Coffee", title: "Die Ecke", text: "Mit Olivenbaum und Neonschrift.", go: { label: "Mehr vom Raum", href: "#raum" } },
     { img: "/img/s-ceiling.webp", alt: "Decke mit Lampen und geschwungener Lichtlinie", title: "Lichtlinie", text: "Schauen Sie beim nächsten Besuch nach oben.", go: { label: "Tisch reservieren", href: "#reservieren" } },
   ] },
   { id: "weg", label: "Anfahrt", icon: "/img/street.webp", href: "#zeiten", pages: [

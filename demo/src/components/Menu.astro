@@ -16,9 +16,9 @@ const pick = (panel: (typeof menu)[number], title: string, as?: string): Group =
 const calm = (note: string) => note.replace("ohne Aufpreis mit Haferdrink", "mit Haferdrink");
 const coffeeNotes = pick(hot, "Specialty Coffee").notes;
 const tabs: { id: string; label: string; groups: Group[]; art?: { src: string }; slot?: keyof typeof photos; line: string; milk?: boolean; foot?: boolean }[] = [
-  { id: "matcha", label: "Matcha", line: "Heiß oder auf Eis.", milk: true, art: { src: "/img/milk.webp" },
+  { id: "matcha", label: "Matcha", line: "Heiß oder auf Eis.", milk: true, art: { src: "/img/orange.webp" },
     groups: [pick(cold, "Iced Matcha"), pick(hot, "Matcha", "Matcha heiß")] },
-  { id: "kaffee", label: "Kaffee", line: "Specialty Coffee.", milk: true, art: { src: "/img/pour.webp" },
+  { id: "kaffee", label: "Kaffee", line: "Specialty Coffee.", milk: true, art: { src: "/img/espresso.webp" },
     groups: [{ ...pick(hot, "Specialty Coffee", "Heiß"), notes: [] }, { ...pick(cold, "Iced Coffee", "Auf Eis"), notes: coffeeNotes }] },
   { id: "signature", label: "Signatures", line: "Süß, würzig, cremig.", milk: true, art: { src: "/img/latte.webp" },
     groups: [pick(hot, "Signature & Klassiker", "Heiß"), pick(cold, "Iced Signatures", "Auf Eis"), pick(cold, "Erfrischendes")] },

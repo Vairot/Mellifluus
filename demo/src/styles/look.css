@@ -154,7 +154,7 @@ input, select, textarea { font-size: max(1rem, 16px); }
 .sub { padding: 8px var(--pad) 12px; color: var(--soft); }
 /* the café itself behind the drink: the counter under the green of the live site, lamp light, a wooden top */
 .stage { position: relative; isolation: isolate; margin: 0 max(10px, env(safe-area-inset-left)) 0 max(10px, env(safe-area-inset-right)); height: clamp(300px, calc(100svh - 478px), 560px); border-radius: var(--card); overflow: hidden; background: var(--night); }
-.stage::before { content: ""; position: absolute; z-index: -3; inset: -12px; background: url(/img/counter.webp) 50% 38% / cover; filter: blur(2px); }
+.stage::before { content: ""; position: absolute; z-index: -3; inset: -12px; background: url(/img/theke.webp) 30% 40% / cover; filter: blur(2px); }
 .stage::after { content: ""; position: absolute; z-index: -2; inset: 0; background: linear-gradient(transparent 80%, rgb(62 40 12 / .88) 80% 81%, rgb(40 27 10 / .9) 81%), radial-gradient(52% 48% at 50% 58%, rgb(255 214 130 / .5), transparent 100%), linear-gradient(rgb(20 40 29 / .6), rgb(31 53 41 / .28) 55%, rgb(20 36 27 / .52)); }
 .comb { position: absolute; z-index: -1; opacity: .34; top: -20px; right: -34px; width: 78%; max-width: 420px; height: auto; translate: calc(var(--sun, 0px) * -.35) calc(var(--sun, 0px) * .2); }
 .shade { position: absolute; z-index: -1; left: 50%; bottom: 7%; width: 46%; max-width: 260px; height: 5%; border-radius: 50%; background: rgb(0 0 0 / .55); filter: blur(9px); translate: calc(-42% - var(--sun, 0px) * .5) 0; }

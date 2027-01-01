@@ -10,7 +10,7 @@ import { business as b } from "../data/business.ts";
 
 // Names and pictures of the December specials come from the café's own Instagram poster (29.11.2026).
 // It gives no prices; the mocktail's caption says rosemary where the picture shows mint, so no ingredient list.
-const DEC = "Monatsspecial Dezember";
+const DEC = "War unser Special im Dezember";
 const drinks = [
   { img: "/img/spekulatius.webp", w: 796, h: 737, name: "Spekulatius Matcha", when: DEC, alt: "Matcha in der Tasse mit Spekulatiusstreuseln" },
   { img: "/img/kirsch.webp", w: 714, h: 818, name: "Granatapfel-Kirsch Mocktail", when: DEC, alt: "Granatapfel-Kirsch Mocktail mit Kokosrand, Zimt und Zuckerstange" },
@@ -31,12 +31,12 @@ const specials = [
 const next = shown(photos.special, b.live);
 const film = shown(photos.film, b.live);
 const rooms = [
-  { img: "lounge", alt: "Sitzecke mit Kissen, Olivenbaum und gerahmten Bildern" },
+  { img: "olive", alt: "Gastraum mit großem Olivenbaum, runden Kugelsesseln und Holztischen" },
+  { img: "neon", alt: "Sitzecke mit Olivenbaum unter dem Neon-Schriftzug Coffee" },
+  { img: "theke", alt: "Theke mit Kuchen, Kerzen und zwei großen Glühlampen vor Holzlamellen" },
   { img: "ceiling", alt: "Decke mit orangen Lampen und geschwungener Lichtlinie an der Wand" },
-  { img: "counter", alt: "Siebträgermaschine unter dem Neon-Schriftzug" },
   { img: "lamp", alt: "Große Glühlampe mit gedrehtem Leuchtfaden" },
   { img: "latte", alt: "Latte Art in einem Edelstahlbecher" },
-  { img: "grinder", alt: "Frisch gemahlener Kaffee im Siebträger" },
 ];
 ---
 <Site title="Mellifluus · Matcha & Specialty Coffee in Minden, 100 % halal" description={b.what} image="/img/og.webp">
