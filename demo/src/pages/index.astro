@@ -44,21 +44,19 @@ const rooms = [
 ---
 <Site title="Mellifluus · Matcha & Specialty Coffee in Minden, 100 % halal" description={b.what} image="/img/og.webp">
   <Stories />
-  <div class="drip" aria-hidden="true"></div>
-
   <section class="hero" id="start">
     <h1>Matcha,<br /> <span>zwölf Mal</span> auf&nbsp;Eis.</h1>
     <p class="sub">Specialty Coffee, Frühstück und Waffeln in der Mindener Altstadt.</p>
     <div class="stage" data-stage>
       <svg class="comb" viewBox="-30 -30 300 200" aria-hidden="true"><path fill="#fdf3d6" fill-opacity=".55" d="M117 0L104 23L76 23L63 0L76 -23L104 -23ZM162 78L148 101L122 101L108 78L121 55L148 55ZM207 52L194 75L166 75L153 52L166 29L194 29Z"/><path fill="none" stroke="#fdf3d6" stroke-width="3" d="M72 78L58 101L32 101L18 78L31 55L58 55ZM117 52L104 75L76 75L63 52L76 29L104 29ZM162 26L148 49L122 49L108 26L121 3L148 3ZM207 0L194 23L166 23L153 0L166 -23L194 -23ZM252 26L238 49L212 49L198 26L212 3L238 3ZM252 78L238 101L212 101L198 78L212 55L238 55ZM207 104L194 127L166 127L153 104L166 81L194 81Z"/></svg>
-      <div class="shade" aria-hidden="true"></div>
       <div class="glasses" data-glasses>
         {drinks.map((d, i) => <img class:list={["glass", i === 0 && "on"]} src={d.img} alt={d.alt} width={d.w} height={d.h} data-name={d.name} data-when={d.when} draggable="false" />)}
+        <div class="shade" aria-hidden="true"></div>
       </div>
-      <p class="drink-tag" aria-live="polite"><strong>{drinks[0].name}</strong><span>{drinks[0].when}</span></p>
-      <div class="turn" data-turns hidden>
-        <button type="button" data-turn-drink="-1" aria-label="Voriges Getränk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <button type="button" data-turn-drink="1" aria-label="Nächstes Getränk"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="choose">
+        <button type="button" data-turn-drink="-1" aria-label="Voriges Getränk" hidden><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <p class="drink-tag" aria-live="polite"><strong>{drinks[0].name}</strong><span>{drinks[0].when}</span></p>
+        <button type="button" data-turn-drink="1" aria-label="Nächstes Getränk" hidden><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
     </div>
     <div class="fact">
@@ -67,6 +65,7 @@ const rooms = [
       <p>{b.street}, {b.zip} {b.city}</p>
     </div>
   </section>
+  <div class="drip" aria-hidden="true"></div>
 
   <section class="block" id="karte">
     <h2>Speisekarte</h2>
@@ -181,8 +180,9 @@ const rooms = [
 
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // ---------- the glass on the hero: swipe or tap the arrows ----------
-  document.querySelector<HTMLElement>("[data-turns]")!.hidden = false; // without JavaScript there are no dead arrows
   const stage = document.querySelector<HTMLElement>("[data-stage]")!;
+  const arrows = [...stage.querySelectorAll<HTMLButtonElement>("[data-turn-drink]")];
+  arrows.forEach((b) => (b.hidden = false)); // without JavaScript there are no dead arrows
   const box = stage.querySelector<HTMLElement>("[data-glasses]")!;
   const glasses = [...box.querySelectorAll<HTMLImageElement>(".glass")];
   const name = stage.querySelector(".drink-tag strong")!, when = stage.querySelector(".drink-tag span")!;
@@ -202,7 +202,7 @@ const rooms = [
     name.textContent = to.dataset.name!;
     when.textContent = to.dataset.when!;
   }
-  stage.querySelectorAll<HTMLButtonElement>("[data-turn-drink]").forEach((b) => b.addEventListener("click", () => turn(Number(b.dataset.turnDrink))));
+  arrows.forEach((b) => b.addEventListener("click", () => turn(Number(b.dataset.turnDrink))));
   let x0: number | null = null;
   box.addEventListener("pointerdown", (e) => { x0 = e.clientX; box.setPointerCapture(e.pointerId); box.classList.add("drag"); });
   box.addEventListener("pointermove", (e) => {
@@ -218,9 +218,6 @@ const rooms = [
   };
   box.addEventListener("pointerup", drop);
   box.addEventListener("pointercancel", drop);
-  // The window light wanders while the page is scrolled, like the sun over the day.
-  if (!still) addEventListener("scroll", () => { if (scrollY < innerHeight * 1.5) stage.style.setProperty("--sun", `${Math.min(200, scrollY * 0.55)}px`); }, { passive: true });
-
   // ---------- the film of the special: runs while it is in view, a button stops it ----------
   document.querySelectorAll<HTMLVideoElement>("[data-film]").forEach((v) => {
     const btn = v.parentElement!.querySelector<HTMLButtonElement>("[data-film-toggle]")!;
