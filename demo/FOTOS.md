@@ -17,5 +17,11 @@ The drinks cut out from the specials posters are from there too (December: 29.11
 How to take them: by the window in daylight, no flash and no filter, phone held upright, the same spot for all of them.
 Send the original files. Then put the file into `public/img/`, its path into `src/data/photos.ts` and set `sample: false`.
 
-Also useful later: the next month's drink for the first screen (on a plain background, so it can be cut out),
-and hands at work.
+**The four shots that would lift the page most** (1 January 2027; daylight by the window, original files):
+
+| Shot | How | Where it goes |
+|---|---|---|
+| 3 or 4 more listed iced drinks, one glass each | same spot, plain table, camera a little above the rim, upright | first screen (cut out) |
+| The front of the café with its sign | straight on, sun not behind it, wide | opening hours |
+| Matcha being poured, one take of 5 to 10 seconds | upright film, hands only, no faces | stories and specials |
+| The next month's drink | same setup as the first row | specials and first screen |
