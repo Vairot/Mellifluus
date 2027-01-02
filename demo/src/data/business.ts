@@ -49,11 +49,11 @@ export const business = {
     endpoint: "", // the demo never sends; the live site uses Web3Forms
     extra: {} as Record<string, string>,
     title: "Tisch reservieren",
-    button: "Jetzt reservieren",
+    button: "Anfrage senden", // the form only sends a mail and counts no seats: a request, not a booking
     message: "Nachricht",
     messageRequired: false,
-    sent: "Ihre Reservierung ist angekommen.",
-    next: "Nur bei Rückfragen melden wir uns.",
+    sent: "Ihre Anfrage ist angekommen.",
+    next: "Wir bestätigen Ihnen den Tisch per E-Mail oder Telefon.",
     answerBy: "mail" as "mail" | "phone",
     email: "required" as Need,
     phone: "required" as Need,

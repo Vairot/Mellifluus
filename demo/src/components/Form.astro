@@ -72,6 +72,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
   // ---------- day and time: empty until the visitor chooses ----------
   const booking = b.form.kind === "booking";
   let date = "", time = "", month = "";
+  let gone = false; // the chosen time passed while the page was open
   const days = get("[data-days]");
 
   function drawMonth() {
@@ -119,11 +120,19 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
     drawMonth();
     drawTimes();
   }
+  /** A page that was left open offers no time that is over. */
+  function refresh() {
+    const had = time;
+    if (date) choose(date); else drawMonth();
+    gone ||= !!had && !time;
+  }
   if (booking) {
     choose("");
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
     get("[data-next]").addEventListener("click", () => {
       const next = nextSlot(b, b.form, new Date());
       if (next) choose(next.date, next.time);
+      gone = false;
       changed();
     });
     days.addEventListener("click", (event) => {
@@ -149,7 +158,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
       drawMonth();
       if (turn.disabled) turns.find((t) => t !== turn)!.focus(); // a disabled button would lose the keyboard
     }));
-    get("[data-times]").addEventListener("input", (event) => { time = (event.target as HTMLInputElement).value; });
+    get("[data-times]").addEventListener("input", (event) => { time = (event.target as HTMLInputElement).value; gone = false; });
   }
 
   // ---------- a large group says how many ----------
@@ -170,13 +179,13 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
   const parts: HTMLElement[] = [...form.querySelectorAll<HTMLElement>("#f-date, #f-time, .field :is(input, textarea, select)")]; // as on the page
   function problem(e: HTMLElement): string {
     if (e.id === "f-date" || e.id === "f-time") {
-      if (!(e.id === "f-date" ? date : time)) return e.dataset.empty!;
+      if (!(e.id === "f-date" ? date : time)) return e.id === "f-time" && gone ? "Diese Uhrzeit ist inzwischen vorbei. Bitte wählen Sie eine andere." : e.dataset.empty!;
       const wrong = bookingProblem(b, date, time, b.form, new Date());
       return wrong && `f-${wrong.field}` === e.id ? wrong.text : "";
     }
     const f = e as Field;
     if (f.required && !f.value.trim()) return f.dataset.empty ?? "Bitte ausfüllen.";
-    return contactProblem(f.name, f.value) || (f.validity.valid ? "" : "Bitte die Eingabe prüfen.");
+    return contactProblem(f.name, f.value) || (f.validity.valid ? "" : f.name === "count" ? `Bitte eine Zahl von ${b.form.people!.max} bis 999 eingeben.` : "Bitte die Eingabe prüfen.");
   }
   /** Draws every error and the summary at the button together, so that they always agree. */
   function review(): HTMLElement[] {
@@ -192,7 +201,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
       if (text) e.setAttribute("aria-describedby", note.id); else e.removeAttribute("aria-describedby");
       return text;
     });
-    const names = wrong.map((e) => (e.querySelector("legend") ?? (e as Field).labels![0]).textContent!.replace(" (freiwillig)", ""));
+    const names = wrong.map((e) => (e.querySelector("legend") ?? (e as Field).labels![0]).textContent!.replace(" (freiwillig)", "").replace(/\?$/, ""));
     const text = names.length ? `Bitte noch prüfen: ${names.join(", ")}.` : "";
     if (result.textContent !== text) result.textContent = text;
     return wrong;
@@ -204,6 +213,7 @@ const free = (required: boolean) => (required ? "" : " (freiwillig)");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     tried = true;
+    if (booking) refresh();
     const [wrong] = review();
     if (wrong) return (wrong.tagName !== "FIELDSET" ? wrong : wrong.querySelector<HTMLElement>("input, [data-day]:enabled") ?? get("[data-day]:enabled, [data-turn]:enabled")).focus();
     if ((form.elements.namedItem("website") as HTMLInputElement).value) return;
