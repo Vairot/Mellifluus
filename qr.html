@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Am Tisch bestellen: Tische und Tablets – Mellifluus</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="assets/images/logo/mellifluus-logo.jpg">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/order.css">
+</head>
+<body class="tables-body">
+
+<main class="t-main">
+  <header class="t-head no-print">
+    <h1>Bestellen am Tisch</h1>
+    <p>Jeder Tisch hat seinen eigenen QR-Code. Gäste bestellen am Handy und zahlen digital oder bar, das Personal bringt alles an den Tisch.</p>
+    <p>Bildschirme (beim ersten Mal den privaten Link öffnen):
+      <a class="o-btn" href="station.html?s=kueche" target="_blank" rel="noopener">Küchen-Tablet</a>
+      <a class="o-btn" href="station.html?s=bar" target="_blank" rel="noopener">Bar-Tablet</a>
+      <a class="o-btn" href="station.html?s=service" target="_blank" rel="noopener">Service-Tablet</a></p>
+    <p class="t-note" id="originNote" hidden></p>
+    <div class="t-tools"><button type="button" class="o-btn" onclick="print()">Tisch-Aufsteller drucken</button></div>
+  </header>
+  <section class="t-grid" id="grid" aria-label="QR-Aufsteller"></section>
+</main>
+
+<script src="js/qr.js"></script>
+</body>
+</html>
