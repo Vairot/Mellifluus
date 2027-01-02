@@ -243,11 +243,11 @@ function renderService() {
     <section class="s-open" aria-label="Jetzt bringen">
       ${ready.length ? ready.map(serviceTicket).join('') : '<p class="s-empty">Gerade nichts zu bringen.</p>'}
     </section>
-    ${tables.length ? `<h2 class="s-done-title">Tische · ${free} von ${tables.length} frei</h2><ul class="s-tables">${tables.map(tableTile).join('')}</ul>` : ''}
     ${collectFirst ? '' : cashSection()}
     ${cooking.length ? `<h2 class="s-done-title">In Zubereitung</h2><section class="s-done">${cooking.map(serviceTicket).join('')}</section>` : ''}
     ${undo.length ? `<h2 class="s-done-title">Gerade serviert</h2>${undo.map((o) => `<div class="s-undo"><span>${tableTitle(o)}${o.name ? ` · ${esc(o.name)}` : ''} · Nr. ${o.number} · ${lastParts(o).map((s) => PART_NAMES[s]).join(', ')} ${previous(o)}</span><button type="button" class="s-btn" data-unserve="${o.id}" data-parts="${lastParts(o).join(',')}">Zurücknehmen</button></div>`).join('')}` : ''}
-    ${cashUndo()}`);
+    ${cashUndo()}
+    ${tables.length ? `<h2 class="s-done-title">Tische · ${free} von ${tables.length} frei</h2><ul class="s-tables">${tables.map(tableTile).join('')}</ul>` : ''}`);
   return ready.length + state.calls.length + (state.refunds?.length || 0);
 }
 

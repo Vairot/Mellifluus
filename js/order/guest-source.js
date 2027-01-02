@@ -244,9 +244,8 @@ function menuHtml() {
   }).join('');
 
   return `
-    ${backHtml()}${closedHtml()}
+    <div class="o-topline">${backHtml()}${callHtml()}</div>${closedHtml()}
     ${heading(`Hallo ${esc(guest)}, was darf es sein?`)}
-    ${callHtml()}
     <nav class="o-tabs" aria-label="Kategorien">${tabs}</nav>
     ${picksHtml(soldOut)}
     ${groups}
@@ -309,7 +308,7 @@ function renderCartBar() {
   const off = new Set(state.soldOut);
   try { total = priceCart(cart.filter((r) => !off.has(r.id))).total; } catch { /* veraltete Position, wird im Warenkorb gemeldet */ }
   document.getElementById('cartCount').textContent = count;
-  document.getElementById('cartTotal').textContent = euro(total);
+  document.getElementById('cartTotal').textContent = total ? euro(total) : ''; // alles ausverkauft: kein „0,00“
 }
 
 // ---------------------------------------------------------------- Artikel-Auswahl
@@ -751,7 +750,8 @@ function orderHtml(id) {
   const steps = Object.entries(o.stations).map(([st, s]) => `
     <li class="o-step o-step-${s}">
       <span class="o-step-name">${GUEST_STATION_NAMES[st]}</span>
-      <span class="o-step-items">${esc(o.lines.filter((l) => l.station === st).map((l) => `${l.qty}× ${l.name}`).join(', '))}</span>
+      <span class="o-step-items">${o.lines.filter((l) => l.station === st).map((l) => `<span>${esc(`${l.qty}× ${l.name}`
+        + `${l.options.length ? ` · ${l.options.map((x) => x.choice).join(', ')}` : ''}${l.note ? ` · „${l.note}“` : ''}`)}</span>`).join('')}</span>
       <span class="o-status o-status-${s}">${o.stationServed?.[st] ? 'Serviert' : o.held ? 'Wartet auf Zahlung' : STATUS_TEXT[s]}</span>
     </li>`).join('');
   const lead = o.served

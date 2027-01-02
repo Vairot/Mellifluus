@@ -373,3 +373,36 @@ h1, h2 { font-family: var(--font-heading); font-weight: 600; line-height: 1.2; }
 .s-tile-busy { border: 2px solid var(--gold); background: #fff; }
 .s-tile .s-btn:first-of-type { margin-top: auto; }
 .s-prev { display: inline-block; padding: 1px 8px; border-radius: 6px; background: var(--closed); color: #fff; font-size: .85rem; font-weight: 700; }
+
+/* ------------------------------------------------------------ Tablets aus ein paar Metern lesbar */
+@media (min-width: 700px) {
+  .s-open, .s-done { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .s-ticket { gap: 10px; padding: 14px; }
+  .s-table { font-size: 2rem; }
+  .s-guest { font-size: 1.5rem; }
+  .s-meta { font-size: 1.15rem; }
+  .s-items, .s-part .s-items { font-size: 1.45rem; }
+  .s-opts { font-size: 1.25rem; }
+  .s-note { font-size: 1.3rem; }
+  .s-other { font-size: 1.05rem; }
+  .s-part h3 { font-size: 1.1rem; }
+  .s-totals { font-size: 1.45rem; }
+  .s-summary { font-size: 1.2rem; }
+  .s-ticket .s-btn { min-height: 60px; font-size: 1.25rem; }
+  .s-done-title { font-size: 1.3rem; }
+  .s-cash-row { font-size: 1.4rem; }
+}
+/* Der Ton-Knopf verdeckt nichts: darunter bleibt Platz zum Weiterschieben. */
+.station-body:has(.s-sound-hint:not([hidden])) .s-board { padding-bottom: 130px; }
+/* Ohne Verbindung unübersehbar, sonst wirkt der alte Stand aktuell. */
+.station-body .o-live-off { left: 0; right: 0; bottom: 0; border-radius: 0; padding: 12px; font-size: 1.3rem; font-weight: 800; text-align: center; opacity: 1; }
+.station-body:has(.o-live-off:not([hidden])) .s-sound-hint { bottom: 70px; }
+
+/* Bestellseite: alle drei Kategorien sichtbar, der Kaffee früher im Bild */
+.o-tabs { gap: 6px; }
+.o-tab { flex: 1 1 auto; padding: 6px 8px; font-size: .92rem; line-height: 1.2; }
+.s-items .s-name { flex: 1 1 0; min-width: 0; } /* Anzahl und Name bleiben in einer Zeile */
+.o-topline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.o-topline .o-call { margin: 0 0 0 auto; }
+.o-topline .o-call .o-btn { min-height: 44px; padding: 8px 14px; font-size: .92rem; }
+.o-step-items span { display: block; }
